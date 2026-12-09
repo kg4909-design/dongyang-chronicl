@@ -1,0 +1,16 @@
+# 수동 백업용 배포(Cloudflare Workers Builds로 자동 배포를 쓰면 이 파일은 안 써도 돼요)
+# 쓰려면: 저장소 Settings → Secrets and variables → Actions 에
+#   CLOUDFLARE_API_TOKEN (권한: Edit Cloudflare Workers) 과 CLOUDFLARE_ACCOUNT_ID 를 등록 → Actions 탭에서 "Deploy" 실행
+name: Deploy
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy

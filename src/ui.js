@@ -1,0 +1,347 @@
+/* ===================== UI ===================== */
+const $ = function (id) { return document.getElementById(id); };
+const bus = {};
+UI.on = function (n, f) { (bus[n] = bus[n] || []).push(f); };
+UI.emit = function (n) { (bus[n] || []).forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); };
+let toastTimer = 0;
+UI.toast = function (m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2600); };
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function pl() { return human(); }
+
+/* ---- 모달 ---- */
+const M = { open: false, mand: false, node: null, tab: null, quiz: null, onClose: null };
+function showModal(html, mand) { M.open = true; M.mand = !!mand; $('modal').hidden = false; $('mc').innerHTML = html; $('mc').scrollTop = 0; }
+function closeModal(force) {
+  if (!M.open) return; if (M.mand && !force) return;
+  M.open = false; M.node = null; M.quiz = null; $('modal').hidden = true; $('mc').innerHTML = ''; const f = M.onClose; M.onClose = null; if (f) f();
+}
+function card(title, sub, body, noX) {
+  return '<div class="mh"><div><div class="mt">' + title + '</div>' + (sub ? '<div class="ms">' + sub + '</div>' : '') + '</div>' + (noX ? '' : '<button class="btn x" data-act="close" aria-label="닫기">✕</button>') + '</div>' + body;
+}
+function bar(pct, cls) { return '<div class="bar ' + (cls || '') + '"><i style="width:' + clamp(pct, 0, 100).toFixed(0) + '%"></i></div>'; }
+function statsLine(p) { return SKEYS.map(function (k) { return '<span class="chip">' + STATS[k].ic + ' ' + STATS[k].n + ' <b>' + p.stats[k] + '</b></span>'; }).join(''); }
+
+/* ---- 마을 / 랜드마크 팝업 ---- */
+function nodeTabs(n, p) {
+  const tabs = [];
+  const tq = targetQuests(p, n.id); if (tq.length) tabs.push(['do', '🎯 의뢰 수행']);
+  if (n.t === 'town') { tabs.push(['tavern', '🏮 주점']); tabs.push(['train', '📚 단련']); tabs.push(['market', '💰 시장']); }
+  return tabs;
+}
+function targetQuests(p, nodeId) {
+  const r = p.quests.map(questById).filter(function (q) { return q && q.to === nodeId; });
+  if (S.coop && !S.coop.done && questById(S.coop.id).to === nodeId) r.push(questById(S.coop.id));
+  return r;
+}
+UI.openNode = function (id, tab) {
+  const n = NODEMAP[id], p = pl(); M.node = id; M.quiz = null;
+  const tabs = nodeTabs(n, p); M.tab = tab || (tabs.length ? tabs[0][0] : 'info');
+  if (!tab && n.t === 'town' && tabs[0][0] === 'do') M.tab = 'do';
+  else if (!tab && n.t === 'town') { M.tab = (p.tut <= 1 || QUESTS.some(function (q) { return q.era === S.era && q.at === id && !q.coop && p.quests.indexOf(q.id) < 0 && p.done.indexOf(q.id) < 0; })) ? 'tavern' : 'train'; }
+  renderNode();
+};
+function renderNode() {
+  const n = NODEMAP[M.node], p = pl(); if (!n) return;
+  const tabs = nodeTabs(n, p); if (M.tab !== 'info' && !tabs.some(function (t) { return t[0] === M.tab; })) M.tab = tabs.length ? tabs[0][0] : 'info';
+  let body = '<p class="lore">' + n.d + '</p>';
+  if (tabs.length) body += '<div class="tabs">' + tabs.map(function (t) { return '<button class="btn tab' + (t[0] === M.tab ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+  if (M.quiz) body += quizHtml();
+  else if (M.tab === 'tavern') body += tavernHtml(n, p);
+  else if (M.tab === 'train') body += trainHtml(p);
+  else if (M.tab === 'market') body += marketHtml(n, p);
+  else if (M.tab === 'do') body += doHtml(n, p);
+  else body += '<p>이곳에서 더 할 수 있는 일은 없어요. 의뢰를 받으면 이곳이 목적지가 될 수도 있어요.</p>';
+  showModal(card(esc(n.n[S.era - 1]), REGN[n.reg] + ' · ' + ERAS[S.era - 1].short, body));
+}
+function tavernHtml(n, p) {
+  const list = QUESTS.filter(function (q) { return q.era === S.era && q.at === n.id; });
+  if (!list.length) return '<div class="note">이 주점에는 오늘 새 의뢰가 없어요. 지도에서 ❗ 표시가 있는 마을을 찾아가 보세요!</div>';
+  return list.map(function (q) {
+    const mine = p.quests.indexOf(q.id) >= 0, done = p.done.indexOf(q.id) >= 0 || S.coopDone.indexOf(q.id) >= 0, coopRun = S.coop && S.coop.id === q.id && !S.coop.done;
+    let act = '<button class="btn pri" data-act="accept" data-q="' + q.id + '">📜 의뢰 받기</button>';
+    if (done) act = '<span class="tag ok">✅ 완료</span>'; else if (mine || coopRun) act = '<span class="tag">진행 중 → ' + esc(nname(q.to)) + '</span>';
+    return '<div class="qcard"><div class="face">' + q.giver[1] + '</div><div class="qb"><div class="who">' + esc(q.giver[0]) + '</div><div class="qtt">' + esc(q.title) + '</div><div class="say">' + esc(q.text) + '</div>' +
+      '<div class="rw">보상: 엽전 ' + q.r.coin + ' · ' + STATS[q.r.stat].ic + STATS[q.r.stat].n + ' +' + q.r.amt + (q.coop ? ' · 🤝 ' + q.coop.n + '명 이상 필요' : '') + '</div><div class="row">' + act + '</div></div></div>';
+  }).join('');
+}
+function remaining(p, stat) { const out = []; QUIZ[S.era].forEach(function (q, i) { if (q.s === stat && p.seen['t:' + S.era + ':' + stat + ':' + i] !== 'done') out.push(i); }); return out; }
+function trainHtml(p) {
+  return '<div class="note">짧은 역사 퀴즈를 풀면 능력치와 엽전을 얻어요. 처음에 맞히면 보너스! (한 문제는 한 번만 보상)</div><div class="grid2">' +
+    SKEYS.map(function (k) { const r = remaining(p, k).length; return '<button class="btn big' + (r ? '' : ' dis') + '" data-act="train" data-s="' + k + '"' + (r ? '' : ' disabled') + '>' + STATS[k].ic + ' ' + (k === 'mu' ? '훈련장' : k === 'ji' ? '서당' : k === 'jeong' ? '관청' : '시장 교류') + '<small>' + STATS[k].n + ' 단련 · 남은 문제 ' + r + '</small></button>'; }).join('') + '</div>';
+}
+function marketHtml(n, p) {
+  const reg = n.reg, P = PROD[S.era][reg];
+  let h = '<div class="note">짐 ' + invCount(p) + '/' + CARRY + ' · 엽전 <b>' + p.coin + '</b> · 매력이 높을수록 싸게 사고 비싸게 팔아요. 나라마다 값이 달라요!</div><h4>🛒 ' + REGN[reg] + '의 특산물 사기</h4>';
+  h += P.map(function (g) { const pr = price(g, reg, true, p), pm = pr / GOODS[g].b; return '<div class="trow"><span class="ti">' + GOODS[g].ic + '</span><span class="tn"><b>' + GOODS[g].n + '</b><small>' + GOODS[g].d + '</small></span><span class="tp">' + pr + '냥 <small>' + (pm < 0.97 ? '싸요' : pm > 1.1 ? '비싸요' : '보통') + '</small></span><button class="btn pri" data-act="buy" data-g="' + g + '">사기</button></div>'; }).join('');
+  h += '<h4>🎒 내 짐 팔기</h4>';
+  const gs = Object.keys(p.inv);
+  h += gs.length ? gs.map(function (g) { const pr = price(g, reg, false, p), lb = p.lastBuy && p.lastBuy[g]; return '<div class="trow"><span class="ti">' + GOODS[g].ic + '</span><span class="tn"><b>' + GOODS[g].n + ' ×' + p.inv[g] + '</b><small>' + (lb ? '산 값 ' + lb + '냥' : '') + '</small></span><span class="tp">' + pr + '냥 <small>' + (lb ? (pr > lb ? '이익!' : pr < lb ? '손해' : '본전') : '') + '</small></span><button class="btn" data-act="sell" data-g="' + g + '">팔기</button></div>'; }).join('') : '<div class="note">가진 물건이 없어요. 다른 나라의 특산물을 사 와서 비싸게 팔아 보세요!</div>';
+  if (reg === 'kr') {
+    const needs = craftNeeds();
+    h += '<h4>🏺 가문의 보물(가보) 만들기</h4><div class="note">재료 ' + needs.map(function (g) { return GOODS[g].ic + GOODS[g].n + (p.inv[g] ? '✅' : '❌'); }).join(' + ') + ' + 엽전 100 → 후손의 모든 능력치 +1 (시대마다 1개)</div><button class="btn pri" data-act="craft"' + (p.crafted ? ' disabled' : '') + '>' + (p.crafted ? '이번 시대 가보 완성 ✅' : '🏺 가보 만들기') + '</button>';
+  }
+  return h;
+}
+function doHtml(n, p) {
+  const tq = targetQuests(p, n.id);
+  return tq.map(function (q) {
+    if (q.coop) {
+      const C = S.coop; const need = q.coop.n; const pr = C.present || 0;
+      return '<div class="qcard"><div class="face">' + q.giver[1] + '</div><div class="qb"><div class="who">' + esc(q.giver[0]) + '</div><div class="qtt">' + esc(q.title) + '</div><div class="say">' + esc(q.text) + '</div>' +
+        '<div id="coopLive">' + coopLive(q) + '</div><div class="note">💬 아래 말풍선 버튼에서 “도와줘!”를 누르면 AI 파티원이 달려와요.</div></div></div>';
+    }
+    return '<div class="qcard"><div class="face">' + q.giver[1] + '</div><div class="qb"><div class="who">' + esc(q.giver[0]) + '</div><div class="qtt">' + esc(q.title) + '</div><div class="say">' + esc(q.text) + '</div><div class="row"><button class="btn pri" data-act="doquest" data-q="' + q.id + '">🎯 의뢰 수행하기</button></div></div></div>';
+  }).join('');
+}
+function coopLive(q) { const C = S.coop; const pr = C ? (C.present || 0) : 0; return '<div class="rw">모인 사람 ' + pr + ' / ' + q.coop.n + '명 이상 ' + (pr >= q.coop.n ? '👍 힘을 합치는 중!' : '— 더 모여 주세요') + '</div>' + bar(C ? C.gauge : 0, 'blue') + '<div class="rw">진행 ' + Math.floor(C ? C.gauge : 0) + '%</div>'; }
+
+/* ---- 퀴즈 ---- */
+function startQuiz(kind, q, key, stat, qid) {
+  const p = pl(); const order = q.ox ? q.c.map(function (_, i) { return i; }) : shuffle(q.c.map(function (_, i) { return i; }));
+  M.quiz = { kind: kind, q: q, key: key, stat: stat, qid: qid, order: order, hid: [], state: 'ask', picked: -1, first: !p.wrong[key], hint: false };
+  renderNode();
+}
+function quizHtml() {
+  const Z = M.quiz, q = Z.q, p = pl(); const st = STATS[Z.stat];
+  let h = '<div class="quiz"><div class="qk">' + st.ic + ' ' + st.n + (Z.kind === 'quest' ? ' · 의뢰 퀴즈' : ' · 단련 퀴즈') + (Z.first ? '' : ' · 다시 도전(보상 줄어요)') + '</div><p class="qt">' + esc(q.t) + '</p><div class="choices">';
+  Z.order.forEach(function (i) {
+    let cls = 'btn choice'; let dis = '';
+    if (Z.hid.indexOf(i) >= 0) { cls += ' gone'; dis = ' disabled'; }
+    if (Z.state === 'right' && i === q.a) cls += ' right'; if (Z.state === 'wrong' && i === Z.picked) cls += ' wrong'; if (Z.state === 'right') dis = ' disabled';
+    h += '<button class="' + cls + '" data-act="ans" data-i="' + i + '"' + dis + '>' + esc(q.c[i]) + '</button>';
+  });
+  h += '</div>';
+  if (Z.state === 'ask' || Z.state === 'wrong') {
+    const free = p.stats.ji >= 12; h += '<div class="row"><button class="btn" data-act="hint"' + (q.ox || Z.hint ? ' disabled' : '') + '>💡 힌트 (' + (free ? '무료' : '10냥') + ')</button></div>';
+  }
+  if (Z.state === 'wrong') h += '<div class="fb bad"><b>아쉬워요!</b> ' + (Z.shieldNow ? '📚 학자 파티원 덕분에 방어! 보상은 그대로예요. ' : '') + '해설을 읽고 다시 도전해 보세요.<br>' + esc(q.e) + '</div>';
+  if (Z.state === 'right') h += '<div class="fb good"><b>정답!</b> ' + esc(q.e) + '</div><div class="row"><button class="btn pri" data-act="qdone">계속하기</button></div>';
+  return h + '</div>';
+}
+function answer(i) {
+  const Z = M.quiz, p = pl(); if (!Z || Z.state === 'right') return;
+  if (i === Z.q.a) {
+    Z.state = 'right'; Z.picked = i;
+    if (Z.kind === 'train') GSM.dispatch('TRAIN_OK', { slot: p.id, stat: Z.stat, key: Z.key, first: Z.first });
+    else GSM.dispatch('QUEST_OK', { slot: p.id, qid: Z.qid, first: Z.first });
+  } else {
+    Z.state = 'wrong'; Z.picked = i; Z.hid.push(i); Z.shieldNow = false;
+    if (GSM.buffs().shield && p.shieldEra !== S.era) { p.shieldEra = S.era; Z.shieldNow = true; } else { p.wrong[Z.key] = true; Z.first = false; }
+  }
+  renderNode();
+}
+
+/* ---- 가방 / 의뢰 / 연대기 / 지도 ---- */
+function openBag() {
+  const p = pl(); const gs = Object.keys(p.inv);
+  let b = '<div class="chips">' + statsLine(p) + '</div><div class="rw">엽전 <b>' + p.coin + '</b> · 직업 ' + JOBS[p.job].ic + JOBS[p.job].n + ' · ' + p.gen + '대손</div>';
+  b += '<h4>🎒 짐 (' + invCount(p) + '/' + CARRY + ')</h4>' + (gs.length ? '<div class="chips">' + gs.map(function (g) { return '<span class="chip">' + GOODS[g].ic + GOODS[g].n + ' ×' + p.inv[g] + '</span>'; }).join('') + '</div>' : '<div class="note">비어 있어요.</div>');
+  b += '<h4>🏺 가보</h4>' + (p.heir.length ? '<div class="chips">' + p.heir.map(function (x) { return '<span class="chip">' + x.name + '</span>'; }).join('') + '</div>' : '<div class="note">아직 없어요. 한반도 마을 시장에서 만들 수 있어요.</div>');
+  b += '<h4>🏅 칭호</h4>' + (p.titles.length ? '<div class="chips">' + p.titles.map(function (x) { return '<span class="chip">' + x.name + '</span>'; }).join('') + '</div>' : '<div class="note">시대 위기 사건과 의뢰를 해결하면 칭호를 얻어요.</div>');
+  const bf = GSM.buffs(); b += '<h4>✨ 파티 시너지</h4><div class="note">' + (bf.jobs.mae ? '💰 상인이 있어 이동 속도 +15%<br>' : '') + (bf.jobs.ji ? '📚 학자가 있어 퀴즈 오답 1회 방어(시대마다)<br>' : '') + (bf.jobs.mu ? '⚔️ 무장이 있어 협동 게이지 +20%<br>' : '') + (bf.jobs.jeong ? '🏛️ 관리가 있어 엽전 보상 +10%' : '') + '</div>';
+  showModal(card('🎒 가방 · ' + p.fam + '가문', null, b));
+}
+function openQuests() {
+  const p = pl(); let b = '';
+  const act = p.quests.map(questById);
+  b += '<h4>📜 진행 중인 의뢰</h4>' + (act.length ? act.map(function (q) { return '<div class="qcard"><div class="face">' + q.giver[1] + '</div><div class="qb"><div class="qtt">' + esc(q.title) + '</div><div class="rw">목적지: ' + esc(nname(q.to)) + '</div></div></div>'; }).join('') : '<div class="note">주점(🏮)에서 의뢰를 받아 보세요. 지도에 ❗가 있는 마을이에요.</div>');
+  if (S.coop && !S.coop.done) { const q = questById(S.coop.id); b += '<h4>🤝 파티 협동 의뢰</h4><div class="qcard"><div class="face">' + q.giver[1] + '</div><div class="qb"><div class="qtt">' + esc(q.title) + '</div><div class="rw">목적지: ' + esc(nname(q.to)) + '</div>' + bar(S.coop.gauge, 'blue') + '</div></div>'; }
+  const c = ERAS[S.era - 1].crisis; b += '<h4>⚠️ 시대 위기 사건</h4><div class="qcard"><div class="face">⚠️</div><div class="qb"><div class="qtt">' + esc(c.title) + '</div><div class="say">' + esc(c.desc) + '</div><div class="rw">장소: ' + esc(nname(c.node)) + '</div>' + bar(S.event.gauge, 'red') + (S.event.done ? '<div class="tag ok">✅ 해결!</div>' : '') + '</div></div>';
+  showModal(card('📜 의뢰와 사건', null, b));
+}
+function chronHtml(p) {
+  let h = ''; p.chron.forEach(function (c) { h += chronEntry(c, p); });
+  h += '<div class="era-ent now"><div class="et">▶ ' + ERAS[S.era - 1].name + ' · ' + p.gen + '대손 (진행 중)</div><div class="chips">' + statsLine(p) + '</div><div class="rw">엽전 ' + p.coin + ' · ' + JOBS[p.job].ic + JOBS[p.job].n + '</div>' + (p.deeds.filter(function (d) { return d.era === S.era; }).map(function (d) { return '<div class="dd">• ' + esc(d.text) + '</div>'; }).join('')) + '</div>';
+  return h;
+}
+function chronEntry(c, p) {
+  return '<div class="era-ent"><div class="et">' + c.era + '시대 · ' + ERAS[c.era - 1].name + ' · ' + c.gen + '대손 (' + JOBS[c.job].ic + JOBS[c.job].n + ')</div><div class="chips">' + SKEYS.map(function (k) { return '<span class="chip">' + STATS[k].ic + c.stats[k] + '</span>'; }).join('') + '<span class="chip">엽전 ' + c.coin + '</span></div>' +
+    (c.titles.length ? '<div class="chips">' + c.titles.map(function (t) { return '<span class="chip gold">🏅 ' + esc(t) + '</span>'; }).join('') + '</div>' : '') + c.deeds.map(function (d) { return '<div class="dd">• ' + esc(d) + '</div>'; }).join('') + '</div>';
+}
+function openChron() { const p = pl(); showModal(card('🏯 가문 연대기 · ' + p.fam + '가문', '시대가 바뀌면 후손이 이어받아요', chronHtml(p))); }
+function openMap() { showModal(card('🗺️ 동아시아 지도', '● 우리 파티 · 빨간 점은 위기 사건', '<canvas id="mmBig" width="480" height="284" class="mmbig"></canvas>')); drawMiniTo($('mmBig')); }
+function drawMiniTo(c) {
+  const g = c.getContext('2d'), w = c.width, k = w / W; g.fillStyle = '#34aea4'; g.fillRect(0, 0, w, c.height); g.fillStyle = '#ecdcae'; g.strokeStyle = '#a88548'; g.lineWidth = 1.5;
+  Object.keys(LAND).forEach(function (kk) { g.beginPath(); LAND[kk].forEach(function (q, i) { i ? g.lineTo(q[0] * k, q[1] * k) : g.moveTo(q[0] * k, q[1] * k); }); g.closePath(); g.fill(); g.stroke(); });
+  g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#5b4020';
+  NODES.forEach(function (n) { if (n.t !== 'town') return; g.beginPath(); g.arc(n.x * k, n.y * k, 3, 0, 7); g.fill(); });
+  [['cn', 340, 700, '중원'], ['kr', 1560, 150, '한반도'], ['jp', 2560, 560, '일본 열도']].forEach(function (r) { g.fillStyle = 'rgba(70,45,10,.65)'; g.fillText(r[3], r[1] * k, r[2] * k); });
+  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { g.fillStyle = '#d62828'; g.beginPath(); g.arc(cn.x * k, cn.y * k, 6, 0, 7); g.fill(); }
+  S.players.forEach(function (p) { g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(p.x * k, p.y * k, 6, 0, 7); g.fill(); g.stroke(); });
+}
+
+/* ---- 시작 · 시대 전환 · 사건 결과 · 엔딩 ---- */
+function jobPicker() { return '<div class="grid2">' + SKEYS.map(function (k) { return '<button class="btn big" data-act="job" data-j="' + k + '">' + JOBS[k].ic + ' ' + JOBS[k].n + '<small>' + STATS[k].n + '이(가) 높게 시작해요</small></button>'; }).join('') + '</div>'; }
+function openWelcome() {
+  const p = pl(); const e = ERAS[S.era - 1];
+  showModal(card('🏯 ' + p.fam + '가문의 이야기', e.short + ' · ' + e.name,
+    '<p class="lore">' + e.intro + '</p><div class="note">나는 <b>' + p.fam + '가문</b>의 ' + p.gen + '대손이에요. 어떤 인물로 살아 볼까요?</div>' + jobPicker(), true), true);
+}
+function openEra() {
+  const p = pl(); if (S.ended) return; const e = ERAS[S.era - 1], last = p.chron[p.chron.length - 1];
+  let b = '<p class="lore">' + e.intro + '</p>';
+  if (last) b += '<div class="note"><b>선대(' + last.gen + '대)의 기록</b>이 가문 연대기에 남았어요. 능력치의 일부(40%)와 엽전의 절반, 가보 보너스를 이어받았어요.</div><div class="chips">' + statsLine(p) + '<span class="chip">엽전 ' + p.coin + '</span></div>';
+  b += '<h4>후손의 직업을 골라요</h4>' + jobPicker();
+  showModal(card('🌅 ' + e.short + ' 시작! ' + e.name, e.period, b, true), true);
+}
+function openCrisisWin() {
+  const p = pl(), c = ERAS[S.era - 1].crisis;
+  showModal(card('🎉 ' + c.short + ' 성공!', c.title, '<p class="lore">' + c.win + '</p><div class="note">칭호 <b>🏅 ' + c.tname + '</b> · 엽전 +' + (p.reward || 0) + ' · ' + STATS[c.stat].n + ' +2</div><div class="row"><button class="btn pri" data-act="close">멋져요!</button></div>'));
+  p.reward = 0;
+}
+function openEnding() {
+  let b = '<p class="lore">고조선부터 조선까지, 4개 시대를 가문이 이어 왔어요. 우리 모둠의 가문 연대기를 확인해 보세요!</p>';
+  S.players.forEach(function (p) { b += '<h4>' + p.fam + '가문</h4>' + p.chron.map(function (c) { return chronEntry(c, p); }).join(''); });
+  showModal(card('🏆 동양사 연대기 — 여행의 끝', null, b));
+}
+
+/* ---- HUD ---- */
+function locOf(p) { const n = nearNode(p, 210); return n ? n.n[S.era - 1] : (p.boat ? '바다 위 ⛵' : '들판'); }
+function updateHUD() {
+  const p = human(), e = ERAS[S.era - 1];
+  $('hudL').innerHTML = '<div class="hl1"><b>' + p.fam + '가문</b> <span class="gen">' + p.gen + '대손 ' + JOBS[p.job].ic + '</span></div>' +
+    '<div class="era" style="background:' + e.color + '">' + e.short + ' · ' + e.name + '</div>' +
+    '<div class="sgrid">' + SKEYS.map(function (k) { return '<span title="' + STATS[k].n + '">' + STATS[k].ic + '<b>' + p.stats[k] + '</b></span>'; }).join('') + '</div><div class="coin">🪙 ' + p.coin + ' 엽전</div>';
+  const bf = GSM.buffs();
+  $('party').innerHTML = S.players.map(function (q) {
+    return '<div class="prow' + (q.id === humanSlot() ? ' me' : '') + '"><i style="background:' + q.color + '"></i><span class="pn">' + q.fam + ' ' + JOBS[q.job].ic + '</span><span class="pl">' + esc(locOf(q)) + '</span></div>';
+  }).join('') + '<div class="syn">' + (bf.jobs.mae ? '<span title="이동 속도 +15%">💰+속도</span>' : '') + (bf.jobs.ji ? '<span title="오답 방어">📚방어</span>' : '') + (bf.jobs.mu ? '<span title="협동 게이지 +20%">⚔️+협동</span>' : '') + (bf.jobs.jeong ? '<span title="엽전 +10%">🏛️+엽전</span>' : '') + '</div>';
+  const g = lastGuide || guide(p); let top = '<div class="card gd">' + esc(g.text) + '</div>';
+  const E = S.event, cr = e.crisis;
+  if (E.active && !E.done && (E.near > 1 || (E.present || 0) > 0)) top += '<div class="card gg red"><b>⚠️ ' + esc(cr.title) + '</b>' + bar(E.gauge, 'red') + '<small>' + ((E.present || 0) >= 2 ? '힘을 합치는 중! ' + Math.floor(E.gauge) + '%' : '혼자서는 막기 어려워요! 2명 이상 모여요 (💬 도와줘!)') + '</small></div>';
+  else if (S.coop && !S.coop.done) { const q = questById(S.coop.id); if ((S.coop.present || 0) > 0) top += '<div class="card gg"><b>🤝 ' + esc(q.title.replace('[협동] ', '')) + '</b>' + bar(S.coop.gauge, 'blue') + '<small>' + ((S.coop.present || 0) >= q.coop.n ? '함께 하는 중! ' + Math.floor(S.coop.gauge) + '%' : q.coop.n + '명 이상 모여야 해요') + '</small></div>'; }
+  $('top').innerHTML = top;
+  $('aiBtn').textContent = '🤖 AI 파티 ' + (S.aiOn ? 'ON' : 'OFF'); $('aiBtn').classList.toggle('on', S.aiOn);
+  $('eraBtn').textContent = S.ended ? '🏆 끝' : '⏭ ' + (S.era < 4 ? '다음 시대' : '엔딩');
+  document.querySelectorAll('#simbar [data-view]').forEach(function (b) { b.classList.toggle('on', String(S.view) === b.dataset.view); });
+  $('hudL').hidden = $('hudR').hidden = $('top').hidden = $('bottom').hidden = $('joy').hidden = S.view === 'teacher';
+}
+/* ---- 교사 대시보드 ---- */
+function renderTeacher() {
+  const e = ERAS[S.era - 1]; const nm = function (id) { return NODEMAP[id].n[S.era - 1]; };
+  const live = S.players.reduce(function (s, p) { return s + p.deeds.filter(function (d) { return d.era === S.era; }).length; }, 0);
+  let h = '<div class="trow0"><div><div class="mt">👩‍🏫 교사 대시보드</div><div class="ms">학급 코드를 학생에게 알려 주세요</div></div><div class="code">' + S.code + '</div><button class="btn" data-act="reset">🔄 처음부터</button></div>';
+  h += '<div class="tgrid"><div class="card tc"><h4>🕰️ 시대 잠금 · 전환</h4><div class="eras">' + ERAS.map(function (x) { const st = x.id < S.era ? 'done' : x.id === S.era ? 'now' : 'lock'; return '<div class="ebtn ' + st + '"><b>' + x.short + '</b><small>' + x.name + '</small><span>' + (st === 'done' ? '✅ 끝' : st === 'now' ? '▶ 진행 중' : '🔒 잠김') + '</span></div>'; }).join('') + '</div>' +
+    '<button class="btn pri big1" data-act="nexterA"' + (S.ended ? ' disabled' : '') + '>' + (S.era < 4 ? '⏭ ' + ERAS[S.era].short + '(' + ERAS[S.era].name + ') 열기 · 모든 학생을 후손으로 계승' : '🏆 마지막 시대 마치기 (엔딩)') + '</button><div class="note">전환하면 학생들의 업적이 가문 연대기에 기록되고, 후손이 능력치 일부와 엽전을 이어받아요.</div></div>' +
+    '<div class="card tc"><h4>📣 수업 집중</h4><button class="btn big1 ' + (S.focus ? 'warn' : '') + '" data-act="focusT">' + (S.focus ? '🔔 집중 모드 켜짐 — 눌러서 끄기' : '🔕 집중 모드 켜기 (모든 학생 화면 잠금)') + '</button><div class="note">켜면 학생 화면에 “선생님의 말씀을 들어주세요”가 뜨고 조작이 잠겨요.</div>' +
+    '<h4>📋 진행 소식</h4><div class="feed">' + (S.log.length ? S.log.map(function (l) { return '<div>• ' + esc(l.s) + '</div>'; }).join('') : '<div class="note">아직 소식이 없어요. 학생 시점으로 전환해 플레이해 보세요.</div>') + '</div></div></div>';
+  h += '<h4>👥 1~7모둠 현황 <small>(1모둠만 실시간 · 2~7모둠은 시뮬레이션)</small></h4><div class="groups">';
+  const c = e.crisis;
+  h += '<div class="card gcard live"><div class="gt">1모둠 <span class="tag ok">실시간</span></div><div>접속 ' + S.players.length + '/4명</div><div class="gl">📍 ' + esc(S.players.map(function (p) { return p.fam + ':' + locOf(p); }).join(' · ')) + '</div><div>📜 업적 ' + live + '개</div><div>⚠️ ' + esc(c.short) + ' ' + (S.event.done ? '해결 ✅' : S.event.active ? '진행 중' : '발생 전') + '</div>' + bar(S.event.gauge, 'red') + '<button class="btn" data-act="view" data-v="0">▶ 학생 시점 보기</button></div>';
+  S.groups.forEach(function (g) { h += '<div class="card gcard"><div class="gt">' + g.no + '모둠 <span class="tag">시뮬</span></div><div>접속 ' + g.m + '/4명</div><div class="gl">📍 ' + esc(nm(g.loc)) + '</div><div>📜 업적 ' + g.q + '개</div><div>⚠️ ' + (g.done ? '해결 ✅' : '진행 중') + '</div>' + bar(g.g, 'red') + '</div>'; });
+  h += '</div>';
+  $('tin').innerHTML = h;
+}
+
+/* ---- 이벤트 위임 ---- */
+document.addEventListener('click', function (ev) {
+  const el = ev.target.closest('[data-act],[data-view],[data-emote]'); if (!el) return;
+  if (el.dataset.view != null) { const v = el.dataset.view === 'teacher' ? 'teacher' : +el.dataset.view; GSM.dispatch('SET_VIEW', { view: v }); return; }
+  if (el.dataset.emote) { GSM.dispatch('EMOTE', { slot: human().id, k: el.dataset.emote }); $('emotePop').hidden = true; return; }
+  const a = el.dataset.act, p = pl();
+  switch (a) {
+    case 'close': closeModal(true); break;
+    case 'tab': M.tab = el.dataset.t; M.quiz = null; renderNode(); break;
+    case 'accept': GSM.dispatch('ACCEPT', { slot: p.id, qid: el.dataset.q }); renderNode(); break;
+    case 'train': { const r = remaining(p, el.dataset.s); if (!r.length) break; const i = pick(r); startQuiz('train', QUIZ[S.era][i], 't:' + S.era + ':' + el.dataset.s + ':' + i, el.dataset.s); break; }
+    case 'doquest': { const q = questById(el.dataset.q); startQuiz('quest', q.q, 'q:' + q.id, q.q.s, q.id); break; }
+    case 'ans': answer(+el.dataset.i); break;
+    case 'hint': { const Z = M.quiz; if (!Z || Z.hint) break; const free = p.stats.ji >= 12; if (!free) { if (p.coin < 10) { UI.toast('엽전이 부족해요.'); break; } p.coin -= 10; }
+      const wrongs = Z.q.c.map(function (_, i) { return i; }).filter(function (i) { return i !== Z.q.a && Z.hid.indexOf(i) < 0; }); if (wrongs.length > 1) Z.hid.push(pick(wrongs)); Z.hint = true; UI.emit('hud'); renderNode(); break; }
+    case 'qdone': { const n = M.node; M.quiz = null; if (S.view !== 'teacher') { if (S.ended) closeModal(true); else UI.openNode(n, M.tab === 'do' ? undefined : M.tab); } break; }
+    case 'buy': GSM.dispatch('BUY', { slot: p.id, good: el.dataset.g }); break;
+    case 'sell': GSM.dispatch('SELL', { slot: p.id, good: el.dataset.g }); break;
+    case 'craft': GSM.dispatch('CRAFT', { slot: p.id }); break;
+    case 'job': { GSM.dispatch('PICK_JOB', { slot: p.id, job: el.dataset.j }); closeModal(true); break; }
+    case 'nexterA': if (confirm('모든 학생을 다음 시대로 넘길까요? (되돌릴 수 없어요)')) GSM.dispatch('NEXT_ERA'); break;
+    case 'focusT': GSM.dispatch('TOGGLE_FOCUS'); renderTeacher(); break;
+    case 'view': GSM.dispatch('SET_VIEW', { view: +el.dataset.v }); break;
+    case 'reset': if (confirm('저장된 진행을 지우고 처음부터 다시 시작할까요?')) GSM.reset(); break;
+  }
+});
+$('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
+$('aiBtn').addEventListener('click', function () { GSM.dispatch('TOGGLE_AI'); });
+$('eraBtn').addEventListener('click', function () { if (S.ended) return; if (confirm('즉시 다음 시대로 전환해 볼까요? (테스트용)')) GSM.dispatch('NEXT_ERA'); });
+$('bBag').addEventListener('click', openBag); $('bQuest').addEventListener('click', openQuests); $('bChron').addEventListener('click', openChron); $('bMap').addEventListener('click', openMap);
+$('bChat').addEventListener('click', function () { $('emotePop').hidden = !$('emotePop').hidden; });
+$('interact').addEventListener('click', function () { const n = nearNode(human(), 110); if (n) UI.openNode(n.id); });
+
+UI.on('hud', updateHUD); UI.on('market', function () { if (M.open && M.node && M.tab === 'market' && !M.quiz) renderNode(); });
+UI.on('view', function () {
+  $('teacher').hidden = S.view !== 'teacher'; if (S.view === 'teacher') renderTeacher(); closeModal(true); $('emotePop').hidden = true;
+  if (S.view !== 'teacher') { const p = human(); cam.x = p.x; cam.y = p.y; if (S.ended) openEnding(); else if (!p.jobChosen) { if (p.gen === 1 && S.era === 1) openWelcome(); else openEra(); } }
+  updateHUD(); $('focus').hidden = !(S.focus && S.view !== 'teacher');
+});
+UI.on('focus', function () { $('focus').hidden = !(S.focus && S.view !== 'teacher'); });
+UI.on('era', function () { closeModal(true); if (S.view === 'teacher') renderTeacher(); else openEra(); updateHUD(); UI.toast('시대 전환! ' + ERAS[S.era - 1].name); });
+UI.on('crisis', function () { const p = human(); if (S.view !== 'teacher' && p.evDone && p.reward) { if (!M.mand) openCrisisWin(); } else UI.toast('🎉 친구들이 시대 위기 사건을 해결했어요!'); updateHUD(); });
+UI.on('coop', function () { const p = human(); if (S.view !== 'teacher' && p.coopWin && !M.mand) { const q = questById(p.coopWin); p.coopWin = null; showModal(card('🤝 협동 의뢰 성공!', null, '<p class="lore">' + q.win + '</p><div class="note">보상: 엽전 ' + q.r.coin + ' · ' + STATS[q.r.stat].n + ' +1</div><div class="row"><button class="btn pri" data-act="close">좋아요!</button></div>')); } else UI.toast('🤝 협동 의뢰 성공!'); updateHUD(); });
+UI.on('ending', function () { closeModal(true); if (S.view === 'teacher') renderTeacher(); openEnding(); });
+
+/* ---- 입력: 탭 이동, 조이스틱, 키보드 ---- */
+let down = null;
+cv.addEventListener('pointerdown', function (e) { if (S.view === 'teacher' || S.focus || M.open) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+cv.addEventListener('pointerup', function (e) {
+  if (!down) return; const d = down; down = null; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
+  const p = human(); let hit = null, bd = 64 * 64;
+  NODES.forEach(function (n) { const X = sx(n.x), Y = sy(n.y) - 14 * cam.z; const dd = (X - e.clientX) * (X - e.clientX) + (Y - e.clientY) * (Y - e.clientY); if (dd < bd) { bd = dd; hit = n; } });
+  if (hit) { if (Math.hypot(hit.x - p.x, hit.y - p.y) < 100) UI.openNode(hit.id); else GSM.dispatch('MOVE_TO', { slot: p.id, x: hit.x, y: hit.y + 60, node: hit.id }); }
+  else GSM.dispatch('MOVE_TO', { slot: p.id, x: cam.x + (e.clientX - vw / 2) / cam.z, y: cam.y + (e.clientY - vh / 2) / cam.z });
+});
+(function joystick() {
+  const j = $('joy'), k = $('knob'); let id = null; const R = 38;
+  function set(e) { const r = j.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const m = Math.hypot(dx, dy); if (m > R) { dx = dx / m * R; dy = dy / m * R; } k.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; if (S.focus || S.view === 'teacher') return; human().joy = { x: dx / R, y: dy / R }; }
+  j.addEventListener('pointerdown', function (e) { id = e.pointerId; j.setPointerCapture(id); set(e); e.preventDefault(); });
+  j.addEventListener('pointermove', function (e) { if (e.pointerId === id) set(e); });
+  function end(e) { if (e.pointerId !== id) return; id = null; k.style.transform = ''; S.players.forEach(function (p) { p.joy = null; }); }
+  j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
+})();
+const keys = {};
+window.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { closeModal(); return; }
+  if ((e.key === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { const n = nearNode(human(), 110); if (n) UI.openNode(n.id); return; }
+  keys[e.key.toLowerCase()] = true; keyVec();
+});
+window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; keyVec(); });
+function keyVec() {
+  if (S.view === 'teacher' || S.focus || M.open) return; const p = human();
+  const x = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), y = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
+  if (x || y) p.joy = { x: x, y: y }; else if (p.joy && !$('knob').style.transform) p.joy = null;
+}
+
+/* ---- 레이아웃 보조 (배지 폭 측정 → 하단 버튼이 겹치지 않게) ---- */
+function measureBadge() {
+  const b = document.getElementById('bwj-badge'); if (!b) return false;
+  document.documentElement.style.setProperty('--badgeW', Math.ceil(b.offsetWidth) + 'px'); document.documentElement.style.setProperty('--badgeH', Math.ceil(b.offsetHeight) + 'px'); return true;
+}
+function checkRotate() { const bad = window.innerWidth < 620 && window.innerHeight > window.innerWidth; $('rotate').hidden = !bad || sessionStorage.getItem('dyc_rot') === '1'; }
+window.addEventListener('resize', function () { resize(); measureBadge(); checkRotate(); });
+$('rotOk').addEventListener('click', function () { try { sessionStorage.setItem('dyc_rot', '1'); } catch (e) { } $('rotate').hidden = true; });
+EMOTES.forEach(function (e) { ['emoteRow', 'emotePop'].forEach(function (id) { const b = document.createElement('button'); b.className = 'btn em'; b.dataset.emote = e.k; b.textContent = e.t; $(id).appendChild(b); }); });
+
+/* ---- 메인 루프 ---- */
+let last = performance.now(), hudT = 0, nearId = null;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!S.focus && !document.hidden) update(dt);
+  render(now / 1000); drawMini();
+  hudT += dt;
+  if (hudT > 0.4) {
+    hudT = 0;
+    if (S.view === 'teacher') renderTeacher(); else { updateHUD(); const q = M.open && M.tab === 'do' && S.coop && !M.quiz ? $('coopLive') : null; if (q) { q.innerHTML = coopLive(questById(S.coop.id)); } }
+  }
+  if (S.view !== 'teacher') {
+    const n = nearNode(human(), 100); const id = n ? n.id + S.era : null;
+    if (id !== nearId) { nearId = id; const b = $('interact'); if (n) { b.textContent = (n.t === 'town' ? '🏮 ' : '🔎 ') + n.n[S.era - 1] + (n.t === 'town' ? ' 들어가기' : ' 살펴보기'); } b.hidden = !n; }
+    if (M.open || !$('emotePop').hidden) $('interact').hidden = true; else $('interact').hidden = !nearId;
+  } else $('interact').hidden = true;
+  requestAnimationFrame(frame);
+}
+resize(); checkRotate();
+if (GSM.load()) setTimeout(function () { UI.toast('이전 진행을 불러왔어요. (교사 화면의 “처음부터”로 초기화)'); }, 600);
+document.querySelectorAll('#simbar [data-view]').forEach(function (b) { b.setAttribute('aria-label', b.textContent); });
+UI.emit('view'); updateHUD();
+requestAnimationFrame(frame);
+if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
+let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
+window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand };
