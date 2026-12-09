@@ -18,7 +18,8 @@ function newPlayer(i) {
   const f = FAM[i]; const st = { mu: 5, ji: 5, jeong: 5, mae: 5 };
   return { id: i, fam: f.name, color: f.color, job: f.job, gen: 1, stats: st, coin: 100, inv: {}, x: 0, y: 0, dest: null, arrive: null, moving: false, boat: false, face: 1, joy: null,
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
-    prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true };
+    prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
+    found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [] };
 }
 const S = {
   v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
@@ -74,10 +75,14 @@ const GSM = {
       case 'BUY': trade(p, a.good, 1, true); break;
       case 'SELL': trade(p, a.good, 1, false); break;
       case 'CRAFT': craft(p); break;
+      case 'DIG': return doDig(p, a.id);
+      case 'NPC_ACCEPT': npcAccept(p, a.id); break;
+      case 'NPC_GIVE': return npcGive(p, a.id);
+      case 'RUIN_OK': return ruinClear(p, a.id);
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; return o; }
+function slim(p) { const o = Object.assign({}, p); delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -113,7 +118,7 @@ function nextEra() {
     SKEYS.forEach(function (k) { p.stats[k] = Math.round(p.stats[k] * 0.4) + 3 + p.heir.length; });
     p.coin = Math.floor(p.coin * 0.5) + 50 + sold; p.inv = {}; p.quests = []; p.done = []; p.seen = {}; p.wrong = {}; p.gen++; p.jobChosen = false; p.crafted = false; p.evDone = false;
     p.dest = null; p.arrive = null; spawn(p);
-    p.pickT = 0;
+    p.pickT = 0; p.gt = {};
   });
   seedGroups(); GSM.logAdd('시대 전환 → ' + ERAS[S.era - 1].name); GSM.saveNow(); Net.send('era', { era: S.era }, true); UI.emit('era');
 }
@@ -288,7 +293,7 @@ function update(dt) {
     stepPlayer(p, dt);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -324,6 +329,7 @@ function guide(p) {
   if (p.tut === 3) { const q = av[0]; if (q) return { text: '👉 새 의뢰: ' + nname(q.at) + ' 주점을 찾아가 보세요', node: q.at }; }
   if (S.coop && !S.coop.done) { const cq = questById(S.coop.id); return { text: '🤝 협동 의뢰: ' + cq.title.replace('[협동] ', '') + ' → ' + nname(cq.to) + ' (2명 이상!)', node: cq.to }; }
   const E = S.event; if (E.active && !E.done) { const c = ERAS[S.era - 1].crisis; return { text: '⚠️ ' + c.title + ' → ' + nname(c.node) + '에서 친구와 함께!', node: c.node }; }
+  if (p.tut >= 3 && p.relics.length === 0) return { text: '🧭 땅이 반짝이는 곳을 파서 유물을 찾아 보세요! 마을 옆 💬 주민도 만나 보세요.', node: null };
   if (av.length) return { text: '👉 의뢰를 더 받아 보세요: ' + nname(av[0].at), node: av[0].at };
   return { text: '마을의 📚 단련이나 💰 시장 교역으로 가문을 키워요. 시대가 바뀌면 후손이 이어받아요!', node: null };
 }
@@ -349,6 +355,8 @@ function drawObj(o, t) {
     case 'main': { const n = NODEMAP[o.node], e = S.era; shadow(o.x, o.y - 4, e === 1 ? 30 : 60, 8); const im = mainSpr(n); spr(im, o.x, o.y - 2, im.width / 2, e === 1 ? 26 : e === 2 ? 35 : 60);
       const f = n.f[e - 1]; if (f) { const fx = o.x + (e === 1 ? 40 : e === 2 ? 52 : 74), fy = o.y - 8; ctx.fillStyle = '#5b4020'; ctx.fillRect(fx, fy - 76, 3, 78); ctx.fillStyle = REGC[n.reg]; const wv = Math.sin(t * 4 + o.x) * 2; ctx.beginPath(); ctx.moveTo(fx + 3, fy - 74); ctx.lineTo(fx + 32, fy - 70 + wv); ctx.lineTo(fx + 32, fy - 50 + wv); ctx.lineTo(fx + 3, fy - 48); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#2d1d12'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f, fx + 17, fy - 60 + wv / 2); }
       break; }
+    case 'x': o.draw(t); break;
+    case 'ruin': shadow(o.x, o.y - 4, 48, 8); spr(SPR.ruin, o.x, o.y - 2, 29, 46); break;
     case 'house': { const e = S.era; shadow(o.x, o.y - 4, 26, 6); if (e >= 3) { const im = SPR.hanokS[o.reg]; spr(im, o.x, o.y - 2, 18, 29); } else spr(SPR.hut, o.x, o.y - 2, 16, 26); break; }
   }
 }
@@ -396,6 +404,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
+  exploreItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });
@@ -416,6 +425,11 @@ function render(t) {
     if (S.coop && !S.coop.done && questById(S.coop.id).to === n.id) mark = '🤝';
     if (mark) { ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mark, X, Y - 26 + Math.sin(t * 5) * 3); }
   });
+  // 탐험 표시: 유적 탐지, 마을 사람 ❗, 유적 문 이름
+  const E = expEra(S.era);
+  E.npc.forEach(function (n) { const X = sx(n.x), Y = sy(n.y - 58); if (X < -40 || X > vw + 40 || Y < -40 || Y > vh + 40) return; const st = npcState(h, n.def.id); if (st === 'done') return; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(st === 'active' ? '✉️' : '💬', X, Y + Math.sin(t * 5 + n.i) * 3); });
+  ruinList().forEach(function (r) { const X = sx(r.x), Y = sy(r.y - 104); if (X < -100 || X > vw + 100 || Y < -40 || Y > vh + 60) return; drawLabel((h.ruins.indexOf(S.era + r.id) >= 0 ? '✅ ' : '🧩 ') + '유적 문', X, Y, true); });
+  if (!(typeof M !== 'undefined' && M.open)) { const dh = digHint(h); if (dh < 900) { drawLabel(dh < 240 ? '🔥 바로 근처예요! 땅이 반짝여요' : dh < 480 ? '🌡️ 따뜻해요… 가까워지고 있어요' : '🧭 어딘가에 유물이 묻혀 있어요', sx(h.x), sy(h.y) + 26, true, 'rgba(255,240,200,.95)', dh < 240 ? '#c0392b' : '#5b4020'); } }
   const placed = []; const plist = S.players.slice().sort(function (a, b) { return a.y - b.y; });
   plist.forEach(function (p) {
     const X = sx(p.x); let Y = sy(p.y) - 62 * z;

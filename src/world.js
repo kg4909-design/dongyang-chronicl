@@ -129,6 +129,25 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
       WOBJ.push({ k: s[0] === 'main' ? 'main' : 'house', x: (c.cx + s[1] + s[3] / 2) * TS, y: (c.cy + s[2] + 1) * TS, node: n.id, slot: si, reg: n.reg });
     });
   });
+  // 유적 문(지역마다 하나): 마을에서 먼 들판에 세우고 길로 이어요
+  const RUINZ = [];
+  ['cn', 'kr', 'jp'].forEach(function (reg) {
+    const poly = LAND[reg]; let minx = 1e9, maxx = 0, miny = 1e9, maxy = 0; poly.forEach(function (q) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]); });
+    for (let a = 0; a < 800; a++) {
+      const tx = Math.floor((minx + rng() * (maxx - minx)) / TS), ty = Math.floor((miny + rng() * (maxy - miny)) / TS);
+      if (!inB(tx - 2, ty - 1) || !inB(tx + 2, ty + 3)) continue;
+      const px0 = tx * TS + 16, py0 = ty * TS + 16; if (!pip(px0, py0, poly)) continue;
+      let ok = true; for (let dy = -1; dy <= 3 && ok; dy++) for (let dx = -2; dx <= 2; dx++) { const id = (ty + dy) * GW + tx + dx; if (terr[id] !== T.GRASS || blk[id]) { ok = false; break; } }
+      if (!ok) continue;
+      let nd = 1e9, near = null; NODES.forEach(function (n) { const d = Math.hypot(n.x - px0, n.y - py0); if (d < nd) { nd = d; near = n; } });
+      if (nd < 14 * TS || nd > 32 * TS || near.reg !== reg) continue;
+      let far = true; RUINZ.forEach(function (r) { if (Math.hypot(r.x - px0, r.y - py0) < 40 * TS) far = false; }); if (!far) continue;
+      const c = tileOf(near); if (!pathTiles(c.cx, c.cy + 2, tx, ty + 2, true)) continue;
+      for (let dx = -1; dx <= 1; dx++) blk[ty * GW + tx + dx] = 1;
+      const o = { k: 'ruin', x: (tx + 0.5) * TS, y: (ty + 1) * TS, id: 'ruin_' + reg, reg: reg, tx: tx, ty: ty, near: near.id };
+      WOBJ.push(o); RUINZ.push(o); break;
+    }
+  });
   // 길: 가까운 마을끼리 이어요(걸어서 갈 수 있을 때만)
   const edges = {}; const pts = NODES.slice();
   function addRoad(a, b) {
@@ -140,11 +159,13 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     const near = pts.filter(function (b) { return b !== a; }).sort(function (p, q) { return Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y); });
     let made = 0; for (let i = 0; i < near.length && made < 2; i++) { if (Math.hypot(near[i].x - a.x, near[i].y - a.y) > 900 * WS) break; const before = Object.keys(edges).length; addRoad(a, near[i]); if (Object.keys(edges).length > before) made++; }
   });
+  RUINZ.forEach(function (r) { const nn = NODEMAP[r.near], c = tileOf(nn); const path = pathTiles(c.cx, c.cy + 2, r.tx, r.ty + 2, true); if (path) path.forEach(function (id) { const t = terr[id]; if (t === T.GRASS || t === T.SAND) terr[id] = T.ROAD; else if (t === T.RIVY || t === T.RIVB) terr[id] = T.BRIDGE; }); });
   // 숲(길·마을 주변은 비워요)
   const nearRoad = function (tx, ty, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (!inB(tx + dx, ty + dy)) continue; const c = terr[(ty + dy) * GW + tx + dx]; if (c === T.ROAD || c === T.BRIDGE) return true; } return false; };
   for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) {
     const id = ty * GW + tx; if (terr[id] !== T.GRASS || blk[id]) continue;
     let tooNear = false; for (let i = 0; i < NODES.length; i++) { const c = tileOf(NODES[i]); if (Math.abs(c.cx - tx) < 8 && Math.abs(c.cy - ty) < 7) { tooNear = true; break; } } if (tooNear || nearRoad(tx, ty, 1)) continue;
+    let nearRuin = false; for (let i = 0; i < RUINZ.length; i++) if (Math.abs(RUINZ[i].tx - tx) < 6 && Math.abs(RUINZ[i].ty - ty) < 6) { nearRuin = true; break; } if (nearRuin) continue;
     const nz = vnoise(tx * 0.16, ty * 0.16, 7), dense = nz > 0.6 && rng() < 0.62, lone = rng() < 0.012;
     if (dense || lone) { blk[id] = 1; const reg = tx < 40 ? 'cn' : tx < 68 ? 'kr' : 'jp'; WOBJ.push({ k: 'tree', x: tx * TS + 16, y: (ty + 1) * TS, v: (reg === 'kr' || rng() < 0.3) ? 1 : 0 }); }
   }
@@ -327,7 +348,26 @@ function boatSpr() {
   px(g, '#5c3b1a', 17, 3, 1, 14); for (let y = 0; y < 11; y++) { const w = 2 + (y >> 1); px(g, '#fbf3df', 18, 4 + y, w + 3, 1); px(g, '#d8caa6', 18 + w + 2, 4 + y, 1, 1); }
   return outline(c, OUT);
 }
+function ruinSpr() {
+  const c = mkc(58, 50), g = c.getContext('2d');
+  px(g, '#8f8672', 2, 40, 54, 4); px(g, '#aaa08b', 2, 40, 54, 1); px(g, '#8f8672', 8, 44, 42, 3); px(g, '#aaa08b', 8, 44, 42, 1);
+  function pil(x) { px(g, '#a39a85', x, 12, 10, 28); px(g, '#c3baa4', x, 12, 3, 28); px(g, '#857b68', x + 8, 12, 2, 28); px(g, '#8a806c', x - 1, 10, 12, 3); px(g, '#6a8f4e', x + 1, 34, 3, 3); px(g, '#6a8f4e', x + 6, 22, 2, 2); }
+  pil(6); pil(42);
+  px(g, '#a39a85', 4, 3, 50, 9); px(g, '#c3baa4', 4, 3, 50, 2); px(g, '#857b68', 4, 11, 50, 1); px(g, '#6a8f4e', 12, 3, 5, 2); px(g, '#6a8f4e', 38, 3, 3, 2);
+  px(g, '#d9b04a', 27, 5, 4, 5); px(g, '#fff0b8', 28, 6, 2, 3);
+  px(g, '#1c1a2b', 18, 14, 22, 26); ell(g, '#1c1a2b', 29, 16, 11, 5); px(g, '#3b5fa8', 22, 24, 14, 16); px(g, '#7fb4ff', 25, 28, 8, 12); px(g, '#d6ecff', 28, 32, 2, 8);
+  return outline(c, OUT);
+}
+function gatherSpr(k) {
+  const c = mkc(16, 16), g = c.getContext('2d');
+  if (k === 'herb') { px(g, '#2f7a34', 7, 7, 2, 7); ell(g, '#4caf50', 5, 6, 3, 3); ell(g, '#66c36a', 11, 6, 3, 3); ell(g, '#3f9a45', 8, 4, 2.5, 3); px(g, '#e84a6a', 8, 3, 1, 1); }
+  else if (k === 'stone') { ell(g, '#8d8a84', 6, 10, 4.5, 3.5); ell(g, '#a9a69f', 6, 9, 3.5, 2.5); ell(g, '#77746e', 11, 11, 3, 2.5); px(g, '#d2cfc8', 5, 8, 2, 1); }
+  else if (k === 'wood') { px(g, '#8a5a2b', 2, 9, 12, 3); px(g, '#a8763c', 3, 6, 12, 3); px(g, '#c99a5a', 2, 9, 2, 3); px(g, '#c99a5a', 3, 6, 2, 3); px(g, '#6e4620', 5, 12, 8, 1); }
+  else { ell(g, '#f2b8c6', 8, 9, 5.5, 4.5); for (let i = 0; i < 4; i++) px(g, '#e58aa3', 4 + i * 2, 6 + (i & 1), 1, 6 - (i & 1)); px(g, '#fff3f6', 6, 5, 3, 1); }
+  return outline(c, '#3a2616');
+}
 (function () {
+  SPR.ruin = ruinSpr(); SPR.gather = { herb: gatherSpr('herb'), stone: gatherSpr('stone'), wood: gatherSpr('wood'), shell: gatherSpr('shell') };
   SPR.tree = [tree(0), tree(1)]; SPR.mtn = [mtn(0), mtn(1)]; SPR.baekdu = baekdu(); SPR.hut = hut(); SPR.gate = gatehouse(); SPR.boat = boatSpr();
   SPR.hanok = { kr: hanok('kr'), cn: hanok('cn'), jp: hanok('jp') }; SPR.hanokS = { kr: hanokS('kr'), cn: hanokS('cn'), jp: hanokS('jp') }; SPR.hall = { kr: hall('kr'), cn: hall('cn'), jp: hall('jp') };
 })();
@@ -338,6 +378,7 @@ const HAT = {
   mu: function (g, d) { px(g, '#b7352a', 4, 2, 8, 3); px(g, '#d6a02e', 4, 4, 8, 1); px(g, '#8f2a20', 7, 0, 2, 2); px(g, '#d6a02e', 7, 0, 2, 1); },
   ji: function (g, d) { px(g, '#262626', 1, 4, 14, 1); px(g, '#3a3a3a', 3, 3, 10, 1); px(g, '#262626', 5, 0, 6, 4); px(g, '#555', 5, 0, 6, 1); },
   jeong: function (g, d) { px(g, '#262626', 4, 0, 8, 5); px(g, '#555', 4, 0, 8, 1); if (d !== 1) { px(g, '#262626', 1, 2, 3, 1); px(g, '#262626', 12, 2, 3, 1); } },
+  none: function (g, d) { },
   mae: function (g, d) { px(g, '#e0c070', 1, 4, 14, 1); px(g, '#c9a24e', 2, 5, 12, 1); px(g, '#e8d08a', 4, 1, 8, 3); px(g, '#c9a24e', 4, 3, 8, 1); }
 };
 function charSpr(color, job, dir, fr) {   // dir 0 아래 1 위 2 왼 3 오른

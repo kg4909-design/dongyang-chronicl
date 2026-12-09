@@ -9,11 +9,11 @@ function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function pl() { return human(); }
 
 /* ---- 모달 ---- */
-const M = { open: false, mand: false, node: null, tab: null, quiz: null, onClose: null };
+const M = { open: false, mand: false, node: null, tab: null, quiz: null, puz: null, onClose: null };
 function showModal(html, mand) { M.open = true; M.mand = !!mand; $('modal').hidden = false; $('mc').innerHTML = html; $('mc').scrollTop = 0; }
 function closeModal(force) {
   if (!M.open) return; if (M.mand && !force) return;
-  M.open = false; M.node = null; M.quiz = null; $('modal').hidden = true; $('mc').innerHTML = ''; const f = M.onClose; M.onClose = null; if (f) f();
+  M.open = false; M.node = null; M.quiz = null; M.puz = null; $('modal').hidden = true; $('mc').innerHTML = ''; const f = M.onClose; M.onClose = null; if (f) f();
 }
 function card(title, sub, body, noX) {
   return '<div class="mh"><div><div class="mt">' + title + '</div>' + (sub ? '<div class="ms">' + sub + '</div>' : '') + '</div>' + (noX ? '' : '<button class="btn x" data-act="close" aria-label="닫기">✕</button>') + '</div>' + body;
@@ -136,6 +136,9 @@ function openBag() {
   const p = pl(); const gs = Object.keys(p.inv);
   let b = '<div class="chips">' + statsLine(p) + '</div><div class="rw">엽전 <b>' + p.coin + '</b> · 직업 ' + JOBS[p.job].ic + JOBS[p.job].n + ' · ' + p.gen + '대손</div>';
   b += '<h4>🎒 짐 (' + invCount(p) + '/' + CARRY + ')</h4>' + (gs.length ? '<div class="chips">' + gs.map(function (g) { return '<span class="chip">' + GOODS[g].ic + GOODS[g].n + ' ×' + p.inv[g] + '</span>'; }).join('') + '</div>' : '<div class="note">비어 있어요.</div>');
+  b += '<h4>🧺 채집품</h4><div class="chips">' + Object.keys(GKIND).map(function (k) { return '<span class="chip">' + GKIND[k].ic + GKIND[k].n + ' ×' + (p.gather[k] || 0) + '</span>'; }).join('') + '</div>';
+  const rl = [1, 2, 3, 4].map(function (e) { return RELICS[e].map(function (r, i) { return p.relics.indexOf(e + ':' + i) >= 0 ? '<span class="chip gold">' + r.ic + ' ' + esc(r.n) + '</span>' : '<span class="chip">❔</span>'; }).join(''); });
+  b += '<h4>📜 유물 도감 (' + p.relics.length + '/24)</h4>' + [1, 2, 3, 4].map(function (e, i) { return '<div class="rw">' + e + '시대</div><div class="chips">' + rl[i] + '</div>'; }).join('');
   b += '<h4>🏺 가보</h4>' + (p.heir.length ? '<div class="chips">' + p.heir.map(function (x) { return '<span class="chip">' + x.name + '</span>'; }).join('') + '</div>' : '<div class="note">아직 없어요. 한반도 마을 시장에서 만들 수 있어요.</div>');
   b += '<h4>🏅 칭호</h4>' + (p.titles.length ? '<div class="chips">' + p.titles.map(function (x) { return '<span class="chip">' + x.name + '</span>'; }).join('') + '</div>' : '<div class="note">시대 위기 사건과 의뢰를 해결하면 칭호를 얻어요.</div>');
   const bf = GSM.buffs(); b += '<h4>✨ 파티 시너지</h4><div class="note">' + (bf.jobs.mae ? '💰 상인이 있어 이동 속도 +15%<br>' : '') + (bf.jobs.ji ? '📚 학자가 있어 퀴즈 오답 1회 방어(시대마다)<br>' : '') + (bf.jobs.mu ? '⚔️ 무장이 있어 협동 게이지 +20%<br>' : '') + (bf.jobs.jeong ? '🏛️ 관리가 있어 엽전 보상 +10%' : '') + '</div>';
@@ -233,6 +236,94 @@ function renderTeacher() {
   $('tin').innerHTML = h;
 }
 
+
+/* ---- 탐험: 상호작용 · 유물 · 마을 사람 · 유적 퍼즐 ---- */
+function doInteract() {
+  if (M.open || S.view === 'teacher') return; const p = human(), poi = nearPOI(p);
+  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else openRuin(poi.o); return; }
+  const n = nearNode(p, 130); if (n) UI.openNode(n.id);
+}
+function openDig(o) {
+  const p = pl(), r = GSM.dispatch('DIG', { slot: p.id, id: o.id }); if (!r) { UI.toast('조금 더 가까이 가 보세요.'); return; }
+  const rel = r.rel;
+  let b = '<div class="qcard"><div class="face">' + rel.ic + '</div><div class="qb"><div class="qtt">' + esc(rel.n) + '</div><div class="say">' + esc(rel.d) + '</div></div></div>';
+  b += '<div class="chips"><span class="chip gold">🪙 엽전 +' + r.coin + '</span><span class="chip">📜 유물 도감 ' + p.relics.length + '/24</span></div>';
+  if (r.title) b += '<div class="fb good"><b>🏅 칭호 「' + esc(r.title) + '」</b>을 얻었어요! 이번 시대의 숨은 유적을 모두 찾았어요. 지력 +1</div>';
+  else b += '<div class="note">이번 시대에 아직 ' + r.left + '곳의 숨은 유적이 남아 있어요. 🧭 탐지 글자가 가까울수록 진하게 알려 줘요.</div>';
+  b += '<div class="row"><button class="btn pri" data-act="close">계속하기</button></div>';
+  showModal(card('✨ 유물을 발견했어요!', ERAS[S.era - 1].short + ' · 땅속에서 나왔어요', b));
+}
+function npcHtml(n) {
+  const p = pl(), d = n.def, st = npcState(p, d.id), who = d.who[S.era - 1], ic = d.ic[S.era - 1];
+  let say = d.say, body = '';
+  if (d.kind === 'gather') {
+    const chips = Object.keys(d.need).map(function (k) { const have = p.gather[k] || 0; return '<span class="chip' + (have >= d.need[k] ? ' gold' : '') + '">' + GKIND[k].ic + ' ' + GKIND[k].n + ' ' + have + '/' + d.need[k] + '</span>'; }).join('');
+    const enough = Object.keys(d.need).every(function (k) { return (p.gather[k] || 0) >= d.need[k]; });
+    if (st === 'done') { say = '덕분에 큰 도움이 되었어요. 정말 고마워요!'; body = ''; }
+    else body = '<div class="chips">' + chips + '</div><div class="note">들판을 걸으면 ' + Object.keys(d.need).map(function (k) { return GKIND[k].ic; }).join('') + ' 이(가) 반짝여요. 가까이 가면 저절로 주워요.</div><div class="row"><button class="btn pri" data-act="npcgive" data-id="' + d.id + '"' + (enough ? '' : ' disabled') + '>건네주기</button></div>';
+  } else {
+    const t = nname(d.to);
+    if (st === 'done') say = '무사히 전해졌다고 들었어요. 고마워요!';
+    else if (st === 'active') { say = '✉️ 편지를 <b>' + esc(t) + '</b>에 전해 주세요. 그 마을 광장 가까이에 가면 저절로 전해져요.'; }
+    else body = '<div class="note">목적지: <b>' + esc(t) + '</b> ' + (NODEMAP[d.to].reg !== NODEMAP[d.home].reg ? '· 바다를 건너야 해요(돛단배)!' : '') + '</div><div class="row"><button class="btn pri" data-act="npcaccept" data-id="' + d.id + '">편지 받기</button></div>';
+  }
+  const rw = st === 'done' ? '' : '<div class="rw">보상: 엽전 ' + d.r.coin + ' · ' + STATS[d.r.stat].n + ' +1</div>';
+  return '<div class="qcard"><div class="face">' + ic + '</div><div class="qb"><div class="qtt">' + esc(who) + '</div><div class="say">' + (say.indexOf('<b>') >= 0 ? say : esc(say)) + '</div>' + rw + '</div></div>' + body;
+}
+function openNpc(n) { M.npcId = n.id; showModal(card('💬 ' + esc(n.def.who[S.era - 1]), nname(n.def.home), npcHtml(n))); }
+function openRuin(r) {
+  const p = pl(); const cleared = p.ruins.indexOf(S.era + r.id) >= 0;
+  M.puz = puzInit(r); M.puz.cleared = cleared; renderPuz();
+}
+function puzInit(r) {
+  const era = S.era, reg = r.reg;
+  if (reg === 'kr') return { id: r.id, reg: reg, t: 'order', pool: shuffle(PZ_ORDER[era].map(function (t, i) { return { t: t, i: i }; })), seq: [], msg: '', solved: false };
+  if (reg === 'cn') { const pr = PZ_MATCH[era]; return { id: r.id, reg: reg, t: 'match', left: pr.map(function (q, i) { return { t: q[0], i: i }; }), right: shuffle(pr.map(function (q, i) { return { t: q[1], i: i }; })), sel: -1, done: [], msg: '', solved: false }; }
+  const towns = shuffle(NODES.filter(function (n) { return n.t === 'town'; })).slice(0, 4);
+  return { id: r.id, reg: reg, t: 'place', cards: towns.map(function (n) { return { name: n.n[era - 1], reg: n.reg, ans: '', bad: '' }; }), msg: '', solved: false };
+}
+function puzHtml(Z) {
+  let h = '';
+  if (Z.t === 'order') {
+    h += '<p class="lore">📜 <b>오래된 일부터 차례대로</b> 눌러 보세요.</p>';
+    h += Z.seq.map(function (c, k) { return '<div class="note"><b>' + (k + 1) + '.</b> ' + esc(c.t) + '</div>'; }).join('');
+    if (!Z.solved) { h += '<div class="choices">' + Z.pool.filter(function (c) { return Z.seq.indexOf(c) < 0; }).map(function (c) { return '<button class="btn choice" data-act="pz" data-a="pick" data-i="' + c.i + '"' + (Z.wrong ? ' disabled' : '') + '>' + esc(c.t) + '</button>'; }).join('') + '</div>'; }
+    if (Z.wrong) h += '<div class="fb bad"><b>순서가 조금 달라요!</b> 괜찮아요, 다시 해 볼까요?</div><div class="row"><button class="btn" data-act="pz" data-a="reset">다시 하기</button></div>';
+  } else if (Z.t === 'match') {
+    h += '<p class="lore">🔗 왼쪽을 누른 다음, 알맞은 설명을 오른쪽에서 눌러 보세요.</p><div class="grid2"><div>';
+    Z.left.forEach(function (c) { const dn = Z.done.indexOf(c.i) >= 0; h += '<button class="btn choice' + (dn ? ' right' : '') + (Z.sel === c.i ? ' on' : '') + '" style="width:100%;margin:3px 0" data-act="pz" data-a="l" data-i="' + c.i + '"' + (dn ? ' disabled' : '') + '>' + esc(c.t) + '</button>'; });
+    h += '</div><div>'; Z.right.forEach(function (c) { const dn = Z.done.indexOf(c.i) >= 0; h += '<button class="btn choice' + (dn ? ' right' : '') + '" style="width:100%;margin:3px 0" data-act="pz" data-a="r" data-i="' + c.i + '"' + (dn ? ' disabled' : '') + '>' + esc(c.t) + '</button>'; }); h += '</div></div>';
+    if (Z.msg) h += '<div class="fb bad">' + esc(Z.msg) + '</div>';
+  } else {
+    h += '<p class="lore">🗺️ 이 고장은 <b>어느 나라</b>에 있을까요?</p>';
+    Z.cards.forEach(function (c, k) {
+      h += '<div class="qcard"><div class="qb"><div class="qtt">' + esc(c.name) + '</div><div class="chips">' + ['kr', 'cn', 'jp'].map(function (r) { const ok = c.ans === r, bad = c.bad === r; return '<button class="btn choice' + (ok ? ' right' : '') + (bad ? ' wrong' : '') + '" data-act="pz" data-a="c" data-i="' + k + '" data-v="' + r + '"' + (c.ans ? ' disabled' : '') + '>' + REGN2[r] + '</button>'; }).join('') + '</div></div></div>';
+    });
+  }
+  if (Z.solved) {
+    const rw = Z.reward; h += '<div class="fb good"><b>🎉 유적 문이 열렸어요!</b> ' + (Z.t === 'order' ? '<br>' + PZ_ORDER[S.era].map(function (t, i) { return (i + 1) + '. ' + esc(t); }).join('<br>') : '') + '</div>';
+    if (rw) h += '<div class="chips"><span class="chip gold">🪙 엽전 +' + rw.coin + '</span><span class="chip">' + STATS[rw.stat].ic + ' ' + STATS[rw.stat].n + ' +1</span></div>' + (rw.title ? '<div class="fb good"><b>🏅 칭호 「' + esc(rw.title) + '」</b> 세 곳의 유적을 모두 열었어요! 정치 +1</div>' : '');
+    else h += '<div class="note">이미 열었던 유적이라 연습으로 풀었어요. (보상은 시대마다 한 번)</div>';
+    h += '<div class="row"><button class="btn pri" data-act="close">계속하기</button></div>';
+  }
+  return h;
+}
+function renderPuz() { const Z = M.puz; showModal(card('🧩 유적 문 · ' + ({ kr: '순서 퍼즐', cn: '짝 맞추기', jp: '지도 퍼즐' })[Z.reg], (Z.cleared ? '✅ 이미 연 적이 있어요(연습 가능)' : '퍼즐을 풀면 보물이 나와요') + ' · 틀려도 괜찮아요', puzHtml(Z))); M.puz = Z; }
+function puzSolve(Z) { Z.solved = true; if (!Z.cleared) Z.reward = GSM.dispatch('RUIN_OK', { slot: pl().id, id: Z.id }); }
+function puzAct(el) {
+  const Z = M.puz; if (!Z || Z.solved) return; const a = el.dataset.a, i = +el.dataset.i;
+  if (Z.t === 'order') {
+    if (a === 'reset') { Z.seq = []; Z.wrong = false; Z.pool = shuffle(Z.pool); }
+    else if (a === 'pick') { const c = Z.pool.filter(function (x) { return x.i === i; })[0]; if (c && Z.seq.indexOf(c) < 0 && !Z.wrong) { Z.seq.push(c); if (Z.seq.length === Z.pool.length) { if (Z.seq.every(function (x, k) { return x.i === k; })) puzSolve(Z); else Z.wrong = true; } } }
+  } else if (Z.t === 'match') {
+    if (a === 'l') { Z.sel = i; Z.msg = ''; }
+    else if (a === 'r') { if (Z.sel < 0) Z.msg = '먼저 왼쪽 글자를 눌러 주세요.'; else if (i === Z.sel) { Z.done.push(i); Z.sel = -1; Z.msg = ''; if (Z.done.length === Z.left.length) puzSolve(Z); } else { Z.msg = '짝이 아니에요. 다시 골라 보세요!'; Z.sel = -1; } }
+  } else if (a === 'c') {
+    const c = Z.cards[i]; const v = el.dataset.v; if (c.ans) return; if (v === c.reg) c.ans = v; else c.bad = v;
+    if (Z.cards.every(function (x) { return x.ans; })) puzSolve(Z);
+  }
+  renderPuz();
+}
 /* ---- 이벤트 위임 ---- */
 document.addEventListener('click', function (ev) {
   const el = ev.target.closest('[data-act],[data-view],[data-emote]'); if (!el) return;
@@ -246,6 +337,9 @@ document.addEventListener('click', function (ev) {
     case 'train': { const r = remaining(p, el.dataset.s); if (!r.length) break; const i = pick(r); startQuiz('train', QUIZ[S.era][i], 't:' + S.era + ':' + el.dataset.s + ':' + i, el.dataset.s); break; }
     case 'doquest': { const q = questById(el.dataset.q); startQuiz('quest', q.q, 'q:' + q.id, q.q.s, q.id); break; }
     case 'ans': answer(+el.dataset.i); break;
+    case 'pz': puzAct(el); break;
+    case 'npcgive': { const ok = GSM.dispatch('NPC_GIVE', { slot: p.id, id: el.dataset.id }); const n = expEra(S.era).npc.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!ok) UI.toast('아직 재료가 부족해요.'); openNpc(n); break; }
+    case 'npcaccept': { GSM.dispatch('NPC_ACCEPT', { slot: p.id, id: el.dataset.id }); const n = expEra(S.era).npc.filter(function (x) { return x.id === el.dataset.id; })[0]; openNpc(n); break; }
     case 'hint': { const Z = M.quiz; if (!Z || Z.hint) break; const free = p.stats.ji >= 12; if (!free) { if (p.coin < 10) { UI.toast('엽전이 부족해요.'); break; } p.coin -= 10; }
       const wrongs = Z.q.c.map(function (_, i) { return i; }).filter(function (i) { return i !== Z.q.a && Z.hid.indexOf(i) < 0; }); if (wrongs.length > 1) Z.hid.push(pick(wrongs)); Z.hint = true; UI.emit('hud'); renderNode(); break; }
     case 'qdone': { const n = M.node; M.quiz = null; if (S.view !== 'teacher') { if (S.ended) closeModal(true); else UI.openNode(n, M.tab === 'do' ? undefined : M.tab); } break; }
@@ -264,7 +358,7 @@ $('aiBtn').addEventListener('click', function () { GSM.dispatch('TOGGLE_AI'); })
 $('eraBtn').addEventListener('click', function () { if (S.ended) return; if (confirm('즉시 다음 시대로 전환해 볼까요? (테스트용)')) GSM.dispatch('NEXT_ERA'); });
 $('bBag').addEventListener('click', openBag); $('bQuest').addEventListener('click', openQuests); $('bChron').addEventListener('click', openChron); $('bMap').addEventListener('click', openMap);
 $('bChat').addEventListener('click', function () { $('emotePop').hidden = !$('emotePop').hidden; });
-$('interact').addEventListener('click', function () { const n = nearNode(human(), 110); if (n) UI.openNode(n.id); });
+$('interact').addEventListener('click', doInteract);
 
 UI.on('hud', updateHUD); UI.on('market', function () { if (M.open && M.node && M.tab === 'market' && !M.quiz) renderNode(); });
 UI.on('view', function () {
@@ -299,7 +393,7 @@ cv.addEventListener('pointerup', function (e) {
 const keys = {};
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') { closeModal(); return; }
-  if ((e.key === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { const n = nearNode(human(), 110); if (n) UI.openNode(n.id); return; }
+  if ((e.key === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { doInteract(); return; }
   keys[e.key.toLowerCase()] = true; keyVec();
 });
 window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; keyVec(); });
@@ -331,8 +425,8 @@ function frame(now) {
     if (S.view === 'teacher') renderTeacher(); else { updateHUD(); const q = M.open && M.tab === 'do' && S.coop && !M.quiz ? $('coopLive') : null; if (q) { q.innerHTML = coopLive(questById(S.coop.id)); } }
   }
   if (S.view !== 'teacher') {
-    const n = nearNode(human(), 130); const id = n ? n.id + S.era : null;
-    if (id !== nearId) { nearId = id; const b = $('interact'); if (n) { b.textContent = (n.t === 'town' ? '🏮 ' : '🔎 ') + n.n[S.era - 1] + (n.t === 'town' ? ' 들어가기' : ' 살펴보기'); } b.hidden = !n; }
+    const hp = human(), poi = nearPOI(hp), n = poi ? null : nearNode(hp, 130); const id = poi ? poi.k + poi.o.id + S.era : (n ? n.id + S.era : null);
+    if (id !== nearId) { nearId = id; const b = $('interact'); if (poi) b.textContent = poiLabel(poi); else if (n) b.textContent = (n.t === 'town' ? '🏮 ' : '🔎 ') + n.n[S.era - 1] + (n.t === 'town' ? ' 들어가기' : ' 살펴보기'); b.hidden = !(poi || n); }
     if (M.open || !$('emotePop').hidden) $('interact').hidden = true; else $('interact').hidden = !nearId;
   } else $('interact').hidden = true;
   requestAnimationFrame(frame);
@@ -344,4 +438,4 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS };
+window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
