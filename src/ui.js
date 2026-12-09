@@ -217,6 +217,7 @@ function updateHUD() {
   $('aiBtn').textContent = '🤖 AI 파티 ' + (S.aiOn ? 'ON' : 'OFF'); $('aiBtn').classList.toggle('on', S.aiOn);
   $('eraBtn').textContent = S.ended ? '🏆 끝' : '⏭ ' + (S.era < 4 ? '다음 시대' : '엔딩');
   document.querySelectorAll('#simbar [data-view]').forEach(function (b) { b.classList.toggle('on', String(S.view) === b.dataset.view); });
+  applySimMin();
   $('hudL').hidden = $('hudR').hidden = $('top').hidden = $('bottom').hidden = $('joy').hidden = S.view === 'teacher';
 }
 /* ---- 교사 대시보드 ---- */
@@ -324,6 +325,10 @@ function puzAct(el) {
   }
   renderPuz();
 }
+/* 시뮬레이터 바 접기: 교사 화면에서는 항상 펼침 */
+let simMin = false;
+function applySimMin() { const m = simMin && S.view !== 'teacher'; document.body.classList.toggle('simmin', m); $('simTg').textContent = m ? '🛠 ▶' : '🛠 ◀'; }
+$('simTg').addEventListener('click', function () { simMin = !simMin; applySimMin(); });
 /* ---- 이벤트 위임 ---- */
 document.addEventListener('click', function (ev) {
   const el = ev.target.closest('[data-act],[data-view],[data-emote]'); if (!el) return;

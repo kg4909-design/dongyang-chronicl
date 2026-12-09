@@ -83,3 +83,46 @@ h4{margin:10px 0 4px;font-size:15px}h4 small{font-weight:400;color:#7a5a20}
 #focus[hidden]{display:none}
 #rotate{position:fixed;inset:0;z-index:1100;background:rgba(20,12,4,.8);display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}
 #rotate[hidden]{display:none}#rotate .card{padding:18px 20px;font-size:16px;font-weight:700}
+
+/* ===== C단계 스킨: 한지·먹·단청 ===== */
+:root{--ink:#2b2118;--ink2:#6b4f2a;--hanji:#f6edd6;--hanji2:#efe0bb;--gold:#c8962e;--red:#b5382a;--blue:#2c6b7a;--green:#3f7d4e;--wood:#7a4e2a}
+html,body{background:#2b2118;color:var(--ink);font-family:"Noto Serif KR","Nanum Myeongjo","Malgun Gothic","Apple SD Gothic Neo",serif}
+button,.btn,.sb,.ib,.chip,.tag,.era,.say,.note,.fb,.hl1,.tn,.tp,.prow,.sgrid{font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body::after{content:"";position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(43,26,8,.38) 100%),linear-gradient(rgba(255,214,140,.07),rgba(255,214,140,.07))}
+/* 한지 패널 */
+.card{background:linear-gradient(135deg,rgba(250,243,223,.97),rgba(240,225,188,.97));border:3px double #8a5a2b;border-radius:10px;box-shadow:0 0 0 2px rgba(43,33,24,.85),0 5px 14px rgba(30,15,0,.45),inset 0 0 18px rgba(176,128,60,.25)}
+.hud{padding:8px 10px}
+.mt{font-family:"Noto Serif KR","Nanum Myeongjo",serif;color:var(--ink);letter-spacing:.5px}
+.mh{padding-bottom:6px;border-bottom:2px solid rgba(138,90,43,.45)}
+.ms,.gen,.pl,.rw,.ti small,.gl,h4 small,.who,.tn small,.tp small{color:var(--ink2)}
+h4{color:var(--wood)}
+/* 단청 버튼 */
+.btn{background:linear-gradient(#f9e9b4,#e9cf84);border:2px solid #7a4e2a;border-radius:10px;box-shadow:0 2px 0 #5a3718,inset 0 1px 0 rgba(255,255,255,.6);color:var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(2px);box-shadow:0 0 0 #5a3718}
+.btn.pri{background:linear-gradient(#3a8a98,#2c6b7a);border-color:#173f49;box-shadow:0 2px 0 #10303a,inset 0 1px 0 rgba(255,255,255,.35);color:#fff}
+.btn.warn{background:linear-gradient(#cf4a38,#b5382a);border-color:#6e1f15;box-shadow:0 2px 0 #4c140d;color:#fff}
+.btn.x{background:linear-gradient(#e9d4a0,#d3b878)}
+.ib{background:linear-gradient(#fbeec6,#ecd593);border:2px solid #7a4e2a;border-radius:10px;box-shadow:0 2px 0 #5a3718}
+.ib:active{transform:translateY(2px);box-shadow:none}
+.tab.on,.sb.on,.ebtn.now{background:linear-gradient(#3a8a98,#2c6b7a);border-color:#173f49;color:#fff}
+.choice{background:#fffaea}.choice.right{background:#cfe9cf;border-color:var(--green)}.choice.wrong{background:#f1c4bb;border-color:var(--red)}
+.chip{background:#f1dc9c;border-color:#8a5a2b}.chip.gold{background:#f6c85c}
+.qcard,.era-ent{background:#fffaea;border-color:#c9a463}.era-ent.now{border-color:var(--blue)}
+.face{background:#f1dc9c;border-color:#8a5a2b}
+.bar{border-color:#8a5a2b;background:#e2cf9c}.bar i{background:var(--blue)}.bar.red i{background:var(--red)}
+.note{background:rgba(138,90,43,.12)}.fb.good{background:#dbecd2}.fb.bad{background:#f4d9d2}
+.code{border-color:var(--blue);color:var(--blue)}
+.syn{color:var(--blue)}.prow.me{background:rgba(44,107,122,.16)}
+/* 위쪽 시뮬레이터 바: 먹빛 + 작게 접힘 */
+#simbar{background:linear-gradient(#2b2118,#3a2c1f);border-bottom:2px solid var(--gold)}
+.simlabel{color:#e6c36f}
+.sb{background:#4a3828;border-color:#7a5a38;color:#f6edd6}
+body.simmin{--sim:0px}
+body.simmin #simbar{right:auto;width:auto;height:48px;left:6px;top:6px;border:2px solid var(--gold);border-radius:24px;padding:2px 4px;overflow:hidden;z-index:760}
+body.simmin #simbar>*:not(#simTg){display:none}
+body.simmin #hudL{top:60px}
+#toast{background:rgba(43,33,24,.94);border:2px solid var(--gold);color:#f6edd6}
+#modal{background:rgba(25,14,4,.62)}
+#teacher{background:linear-gradient(#f6edd6,#ead7a8)}
+#joy{background:rgba(246,237,214,.5);border-color:rgba(122,78,42,.85)}#knob{background:radial-gradient(circle at 35% 30%,#f9e9b4,#c99a45);border-color:#7a4e2a}
+

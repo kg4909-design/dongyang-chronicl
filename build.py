@@ -10,7 +10,7 @@ html = f'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#34aea4">
+<meta name="theme-color" content="#2b2118">
 <title>동양사 연대기</title>
 <style>
 {css}
