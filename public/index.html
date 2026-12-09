@@ -531,25 +531,40 @@ const EMOTES = [
   { k: 'go', t: '같이 가자!' }, { k: 'quest', t: '여기 퀘스트!' }, { k: 'help', t: '도와줘!' }, { k: 'ok', t: '좋아요! 👍' }
 ];
 
-/* ===================== 월드 지오메트리 ===================== */
-const W = 3200, H = 1900;
+/* ===================== 월드: 32px 타일 지도 + 코드로 그린 도트 그림 =====================
+   - 좌표는 예전과 같은 '월드 단위'(3200x1900). 타일 1칸 = 32 단위, 도트 1개 = 2 단위.
+   - 그림(스프라이트)은 전부 이 파일의 함수가 코드로 그려요. 나중에 이미지로 바꾸려면 SPR 에서 꺼내 쓰는 곳만 바꾸면 돼요. */
+const WS = 2.5;                                  // 옛 지도(3200x1900)를 이만큼 키워서 마을 사이를 넓혔어요
+const W = 3200 * WS, H = 1900 * WS, TS = 32, GW = Math.ceil(W / TS), GH = Math.ceil(H / TS);
 const LAND = {
   cn: [[0, 40], [760, 40], [900, 140], [960, 260], [940, 380], [880, 480], [940, 560], [1010, 620], [1100, 650], [1170, 700], [1160, 780], [1090, 800], [1020, 830], [1000, 920], [1040, 1020], [1000, 1140], [900, 1270], [760, 1400], [560, 1520], [300, 1600], [0, 1620]],
   kr: [[1260, 40], [1900, 40], [1930, 220], [1850, 340], [1760, 440], [1720, 560], [1740, 680], [1790, 800], [1800, 920], [1760, 1040], [1690, 1130], [1620, 1210], [1540, 1250], [1460, 1245], [1400, 1190], [1380, 1110], [1385, 1030], [1350, 950], [1360, 860], [1335, 780], [1345, 700], [1330, 620], [1300, 540], [1260, 450], [1230, 330], [1240, 200]],
   jp: [[2080, 1000], [2160, 960], [2200, 900], [2260, 860], [2340, 800], [2420, 730], [2500, 640], [2580, 560], [2680, 480], [2780, 400], [2860, 380], [2900, 440], [2880, 540], [2820, 640], [2760, 740], [2680, 830], [2580, 900], [2480, 940], [2380, 990], [2300, 1040], [2230, 1100], [2150, 1130], [2070, 1110], [2030, 1060]]
 };
-const ISL = [[1292, 840, 46, 32], [1440, 1295, 50, 32], [1645, 1295, 50, 32], [2960, 300, 70, 50], [700, 1700, 60, 40]];
+const ISL = [[1292, 840, 80, 52], [1440, 1295, 80, 52], [1645, 1295, 80, 52], [2960, 300, 90, 60], [700, 1700, 96, 60]];
 const RIVERS = [
-  { c: '#d9b45a', w: 13, p: [[0, 600], [200, 540], [360, 620], [480, 520], [600, 640], [720, 760], [860, 700], [960, 690], [1100, 660]] },
-  { c: '#6bbfd6', w: 7, p: [[1750, 262], [1640, 250], [1560, 232], [1460, 250], [1360, 290], [1240, 330]] },
-  { c: '#6bbfd6', w: 7, p: [[1780, 820], [1700, 850], [1620, 870], [1540, 884], [1440, 850], [1350, 835]] },
-  { c: '#6bbfd6', w: 7, p: [[1700, 480], [1600, 515], [1520, 535], [1430, 560], [1325, 595]] }
+  { y: 1, p: [[0, 600], [200, 540], [360, 620], [480, 520], [600, 640], [720, 760], [860, 700], [960, 690], [1100, 660]] },
+  { y: 0, p: [[1750, 262], [1640, 250], [1560, 232], [1460, 250], [1360, 290], [1240, 330]] },
+  { y: 0, p: [[1780, 820], [1700, 850], [1620, 870], [1540, 884], [1440, 850], [1350, 835]] },
+  { y: 0, p: [[1700, 480], [1600, 515], [1520, 535], [1430, 560], [1325, 595]] }
 ];
 const WALL = [[90, 310], [250, 255], [400, 275], [520, 232], [680, 205], [860, 185]];
 const MOUNTS = [[80, 300], [150, 390], [60, 520], [120, 650], [330, 150], [980, 140], [1790, 560], [1770, 700], [1700, 800], [1680, 880], [2300, 840], [2480, 700], [2640, 600], [2200, 1000], [420, 1200], [250, 1400], [720, 1250]];
 
-const CELL = 20, GW = Math.ceil(W / CELL), GH = Math.ceil(H / CELL);
-const grid = new Uint8Array(GW * GH);
+(function scaleWorld() {
+  NODES.forEach(function (n) { n.x = Math.round(n.x * WS); n.y = Math.round(n.y * WS); });
+  Object.keys(LAND).forEach(function (k) { LAND[k].forEach(function (p) { p[0] *= WS; p[1] *= WS; }); });
+  ISL.forEach(function (e) { for (let i = 0; i < 4; i++) e[i] *= WS; });
+  RIVERS.forEach(function (r) { r.p.forEach(function (p) { p[0] *= WS; p[1] *= WS; }); });
+  WALL.forEach(function (p) { p[0] *= WS; p[1] *= WS; }); MOUNTS.forEach(function (p) { p[0] *= WS; p[1] *= WS; });
+})();
+/* 타일 종류 */
+const T = { DEEP: 0, SHAL: 1, GRASS: 2, SAND: 3, ROAD: 4, RIVY: 5, RIVB: 6, WALL: 7, BRIDGE: 8 };
+const terr = new Uint8Array(GW * GH);   // 땅 종류
+const blk = new Uint8Array(GW * GH);    // 1 = 지나갈 수 없음(나무·산·집·성벽)
+const PF = { g: new Float32Array(GW * GH), par: new Int32Array(GW * GH), st: new Uint8Array(GW * GH), heap: [] };
+const WOBJ = [];                        // 나무·산·집 같은 세워진 것들 {k,x,y(바닥),...}
+function inB(tx, ty) { return tx >= 0 && ty >= 0 && tx < GW && ty < GH; }
 function pip(x, y, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -558,15 +573,330 @@ function pip(x, y, poly) {
   }
   return inside;
 }
-(function buildGrid() {
-  for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
-    const x = gx * CELL + CELL / 2, y = gy * CELL + CELL / 2;
+function mkRng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash2(x, y, s) { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 982451653); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
+function vnoise(x, y, s) {
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(x0, y0, s), b = hash2(x0 + 1, y0, s), c = hash2(x0, y0 + 1, s), d = hash2(x0 + 1, y0 + 1, s);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+const isLandT = function (c) { return c >= T.GRASS; };
+function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS) }; }
+
+/* ---------- 지형 만들기 ---------- */
+(function buildTerrain() {
+  const rng = mkRng(20261210);
+  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) {
+    const x = tx * TS + 16, y = ty * TS + 16;
     let land = pip(x, y, LAND.cn) || pip(x, y, LAND.kr) || pip(x, y, LAND.jp);
     if (!land) for (let i = 0; i < ISL.length; i++) { const e = ISL[i]; const dx = (x - e[0]) / e[2], dy = (y - e[1]) / e[3]; if (dx * dx + dy * dy <= 1) { land = true; break; } }
-    grid[gy * GW + gx] = land ? 1 : 0;
+    terr[ty * GW + tx] = land ? T.GRASS : T.DEEP;
   }
+  // 강
+  RIVERS.forEach(function (r) {
+    for (let i = 0; i < r.p.length - 1; i++) {
+      const a = r.p[i], b = r.p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 8);
+      for (let k = 0; k <= n; k++) {
+        const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+        const mark = function (ax, ay) { if (inB(ax, ay) && terr[ay * GW + ax] >= T.GRASS) terr[ay * GW + ax] = r.y ? T.RIVY : T.RIVB; };
+        mark(tx, ty); if (r.y) { mark(tx, ty + 1); }
+      }
+    }
+  });
+  // 만리장성(8칸마다 성문 틈)
+  let wc = 0;
+  for (let i = 0; i < WALL.length - 1; i++) {
+    const a = WALL[i], b = WALL[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 10);
+    for (let k = 0; k <= n; k++) {
+      const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+      if (!inB(tx, ty)) continue; const id = ty * GW + tx; if (terr[id] === T.WALL) continue;
+      if (terr[id] >= T.GRASS) { terr[id] = T.WALL; blk[id] = 1; wc++; }
+    }
+  }
+  // 바닷가 모래 + 얕은 바다
+  const t0 = terr.slice();
+  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) {
+    const id = ty * GW + tx, c = t0[id];
+    if (c === T.GRASS) { let sea = false; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { const ax = tx + d[0], ay = ty + d[1]; if (!inB(ax, ay) || t0[ay * GW + ax] <= T.SHAL) sea = true; }); if (sea) terr[id] = T.SAND; }
+    else if (c === T.DEEP) { let near = false; for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) { const ax = tx + dx, ay = ty + dy; if (inB(ax, ay) && t0[ay * GW + ax] >= T.GRASS) { near = true; break; } } if (near) terr[id] = T.SHAL; }
+  }
+  // 마을 광장(5x5 흙길) — 땅인 칸만
+  NODES.forEach(function (n) {
+    const c = tileOf(n);
+    for (let ty = c.cy - 1; ty <= c.cy + 3; ty++) for (let tx = c.cx - 2; tx <= c.cx + 2; tx++) { if (!inB(tx, ty)) continue; const id = ty * GW + tx; if (terr[id] >= T.GRASS) { terr[id] = T.ROAD; blk[id] = 0; } }
+  });
+  // 산
+  MOUNTS.forEach(function (m) {
+    const tx = Math.floor(m[0] / TS) - 1, ty = Math.floor(m[1] / TS);
+    for (let i = 0; i < NODES.length; i++) { const c = tileOf(NODES[i]); if (Math.abs(c.cx - tx - 1) < 7 && c.cy - ty < 6 && ty - c.cy < 6) return; }
+    for (let dy = -1; dy <= 0; dy++) for (let dx = 0; dx < 3; dx++) { if (!inB(tx + dx, ty + dy)) return; const c = terr[(ty + dy) * GW + tx + dx]; if (c !== T.GRASS && c !== T.SAND) return; }
+    for (let dy = -1; dy <= 0; dy++) for (let dx = 0; dx < 3; dx++) blk[(ty + dy) * GW + tx + dx] = 1;
+    WOBJ.push({ k: 'mtn', x: (tx + 1.5) * TS, y: (ty + 1) * TS, v: (tx + ty) & 1 });
+  });
+  // 산줄기(소리 없이 땅이 넓어졌으니 산도 더 심어요)
+  const nearNodeT = function (tx, ty, rx, ry) { for (let i = 0; i < NODES.length; i++) { const c = tileOf(NODES[i]); if (Math.abs(c.cx - tx) < rx && Math.abs(c.cy - ty) < ry) return true; } return false; };
+  for (let a = 0; a < 700; a++) {
+    const tx = 2 + ((rng() * (GW - 8)) | 0), ty = 3 + ((rng() * (GH - 8)) | 0);
+    if (vnoise(tx * 0.06, ty * 0.06, 11) < 0.6 || rng() < 0.55 || nearNodeT(tx + 1, ty, 11, 9)) continue;
+    let ok = true; for (let dy = -2; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 3; dx++) { if (!inB(tx + dx, ty + dy)) { ok = false; break; } const id = (ty + dy) * GW + tx + dx; if (terr[id] !== T.GRASS || blk[id]) { ok = false; break; } }
+    if (!ok) continue;
+    for (let dy = -1; dy <= 0; dy++) for (let dx = 0; dx < 3; dx++) blk[(ty + dy) * GW + tx + dx] = 1;
+    WOBJ.push({ k: 'mtn', x: (tx + 1.5) * TS, y: (ty + 1) * TS, v: (tx * 3 + ty) & 1 });
+  }
+  // 마을 건물 칸(시대마다 그림만 바뀌고 자리는 같아요)
+  const SLOTS = [['main', -2, -2, 4], ['h', -5, 0, 2], ['h', 4, 0, 2], ['h', -5, 3, 2], ['h', 4, 3, 2]];
+  NODES.forEach(function (n) {
+    const c = tileOf(n);
+    if (n.t === 'lm') {
+      if (n.id === 'baekdu') {
+        for (let dy = -3; dy <= -2; dy++) for (let dx = -2; dx <= 2; dx++) if (inB(c.cx + dx, c.cy + dy) && terr[(c.cy + dy) * GW + c.cx + dx] >= T.GRASS && terr[(c.cy + dy) * GW + c.cx + dx] !== T.WALL) blk[(c.cy + dy) * GW + c.cx + dx] = 1;
+        WOBJ.push({ k: 'baekdu', x: (c.cx + 0.5) * TS, y: (c.cy - 1) * TS, node: n.id });
+      } else WOBJ.push({ k: 'gate', x: (c.cx + 0.5) * TS, y: (c.cy - 1) * TS, node: n.id });
+      return;
+    }
+    SLOTS.forEach(function (s, si) {
+      let ok = true; const cells = [];
+      for (let dx = 0; dx < s[3]; dx++) { const tx = c.cx + s[1] + dx, ty = c.cy + s[2]; if (!inB(tx, ty)) { ok = false; break; } const cc = terr[ty * GW + tx]; if ((cc !== T.GRASS && cc !== T.SAND && cc !== T.ROAD) || blk[ty * GW + tx]) { ok = false; break; } if (s[0] === 'h' && cc === T.ROAD && !(tx < c.cx - 2 || tx > c.cx + 2)) { ok = false; break; } cells.push(ty * GW + tx); }
+      if (!ok) return;
+      cells.forEach(function (id) { blk[id] = 1; });
+      WOBJ.push({ k: s[0] === 'main' ? 'main' : 'house', x: (c.cx + s[1] + s[3] / 2) * TS, y: (c.cy + s[2] + 1) * TS, node: n.id, slot: si, reg: n.reg });
+    });
+  });
+  // 길: 가까운 마을끼리 이어요(걸어서 갈 수 있을 때만)
+  const edges = {}; const pts = NODES.slice();
+  function addRoad(a, b) {
+    const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (edges[key]) return; edges[key] = 1;
+    const ca = tileOf(a), cb = tileOf(b); const path = pathTiles(ca.cx, ca.cy + 2, cb.cx, cb.cy + 2, true); if (!path) return;
+    path.forEach(function (id) { const c = terr[id]; if (c === T.GRASS || c === T.SAND) terr[id] = T.ROAD; else if (c === T.RIVY || c === T.RIVB) terr[id] = T.BRIDGE; });
+  }
+  pts.forEach(function (a) {
+    const near = pts.filter(function (b) { return b !== a; }).sort(function (p, q) { return Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y); });
+    let made = 0; for (let i = 0; i < near.length && made < 2; i++) { if (Math.hypot(near[i].x - a.x, near[i].y - a.y) > 900 * WS) break; const before = Object.keys(edges).length; addRoad(a, near[i]); if (Object.keys(edges).length > before) made++; }
+  });
+  // 숲(길·마을 주변은 비워요)
+  const nearRoad = function (tx, ty, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (!inB(tx + dx, ty + dy)) continue; const c = terr[(ty + dy) * GW + tx + dx]; if (c === T.ROAD || c === T.BRIDGE) return true; } return false; };
+  for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) {
+    const id = ty * GW + tx; if (terr[id] !== T.GRASS || blk[id]) continue;
+    let tooNear = false; for (let i = 0; i < NODES.length; i++) { const c = tileOf(NODES[i]); if (Math.abs(c.cx - tx) < 8 && Math.abs(c.cy - ty) < 7) { tooNear = true; break; } } if (tooNear || nearRoad(tx, ty, 1)) continue;
+    const nz = vnoise(tx * 0.16, ty * 0.16, 7), dense = nz > 0.6 && rng() < 0.62, lone = rng() < 0.012;
+    if (dense || lone) { blk[id] = 1; const reg = tx < 40 ? 'cn' : tx < 68 ? 'kr' : 'jp'; WOBJ.push({ k: 'tree', x: tx * TS + 16, y: (ty + 1) * TS, v: (reg === 'kr' || rng() < 0.3) ? 1 : 0 }); }
+  }
+  // 바다 쪽 가장자리·월드 경계
+  for (let tx = 0; tx < GW; tx++) { blk[tx] = blk[tx] || 0; }
 })();
-function isLand(x, y) { const gx = (x / CELL) | 0, gy = (y / CELL) | 0; if (gx < 0 || gy < 0 || gx >= GW || gy >= GH) return false; return grid[gy * GW + gx] === 1; }
+
+/* ---------- 길찾기(A*) ---------- */
+function costOf(c) { return c === T.ROAD || c === T.BRIDGE ? 0.6 : c === T.GRASS || c === T.SAND || c === T.WALL ? 1 : c === T.RIVY || c === T.RIVB ? 2 : 1.5; }
+function heapPush(h, f, id) { h.push([f, id]); let i = h.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; const t = h[p]; h[p] = h[i]; h[i] = t; i = p; } }
+function heapPop(h) { const top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { let l = i * 2 + 1, r = l + 1, m = i; if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; const t = h[m]; h[m] = h[i]; h[i] = t; i = m; } } return top; }
+/* 타일 번호 목록 반환. landOnly=true 면 바다 제외·4방향(길 만들기용). 못 가면 null */
+function pathTiles(sx, sy, gx, gy, landOnly) {
+  if (!inB(sx, sy) || !inB(gx, gy)) return null;
+  const g = PF.g, par = PF.par, st = PF.st, heap = PF.heap; g.fill(1e9); st.fill(0); heap.length = 0;
+  const s = sy * GW + sx, goal = gy * GW + gx; g[s] = 0; par[s] = -1; heapPush(heap, 0, s);
+  const D = landOnly ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  let best = s, bestH = 1e9;
+  while (heap.length) {
+    const cur = heapPop(heap)[1]; if (st[cur]) continue; st[cur] = 1;
+    const cx = cur % GW, cy = (cur / GW) | 0;
+    const hh = Math.hypot(cx - gx, cy - gy); if (hh < bestH) { bestH = hh; best = cur; }
+    if (cur === goal) break;
+    for (let i = 0; i < D.length; i++) {
+      const nx = cx + D[i][0], ny = cy + D[i][1]; if (!inB(nx, ny)) continue; const nid = ny * GW + nx; if (st[nid] || blk[nid]) continue;
+      const c = terr[nid]; if (landOnly && c < T.GRASS) continue;
+      if (D[i][0] && D[i][1] && (blk[cy * GW + nx] || blk[ny * GW + cx])) continue;
+      const step = (D[i][0] && D[i][1] ? 1.414 : 1) * costOf(c) + (landOnly && par[cur] >= 0 && ((cur - par[cur]) !== (nid - cur)) ? 0.35 : 0);
+      const ng = g[cur] + step; if (ng < g[nid]) { g[nid] = ng; par[nid] = cur; heapPush(heap, ng + Math.hypot(nx - gx, ny - gy) * 0.6, nid); }
+    }
+  }
+  if (landOnly && !st[goal]) return null;
+  const end = st[goal] ? goal : best, out = []; for (let c = end; c >= 0; c = par[c]) out.push(c); out.reverse(); return out;
+}
+function blockedAt(x, y) { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (tx < 0 || ty < 0 || tx >= GW || ty >= GH) return true; return blk[ty * GW + tx] === 1; }
+function walkable(x, y) { return !(blockedAt(x - 7, y - 4) || blockedAt(x + 7, y - 4) || blockedAt(x - 7, y + 3) || blockedAt(x + 7, y + 3)); }
+function terrAt(x, y) { const tx = Math.floor(x / TS), ty = Math.floor(y / TS); return inB(tx, ty) ? terr[ty * GW + tx] : T.DEEP; }
+function isLand(x, y) { return terrAt(x, y) >= T.GRASS; }
+function clearLine(ax, ay, bx, by) { const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 6); for (let i = 1; i < n; i++) { if (!walkable(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; } return true; }
+/* 월드 좌표 → 걸어갈 점 목록(꺾이는 곳만). 목적지가 막혀 있으면 가장 가까운 갈 수 있는 곳까지 */
+function findPath(x0, y0, x1, y1) {
+  const sx = Math.floor(x0 / TS), sy = Math.floor(y0 / TS);
+  let gx = Math.floor(x1 / TS), gy = Math.floor(y1 / TS);
+  if (!inB(sx, sy)) return [];
+  if (walkable(x0, y0) && walkable(x1, y1) && clearLine(x0, y0, x1, y1)) return [{ x: x1, y: y1 }];
+  const ids = pathTiles(sx, sy, clamp(gx, 0, GW - 1), clamp(gy, 0, GH - 1), false); if (!ids || ids.length < 2) return [];
+  let pts = ids.map(function (id) { return { x: (id % GW) * TS + 16, y: ((id / GW) | 0) * TS + 16 }; });
+  const lastTile = ids[ids.length - 1], reached = (lastTile % GW === gx && ((lastTile / GW) | 0) === gy);
+  pts[0] = { x: x0, y: y0 }; if (reached && walkable(x1, y1)) pts[pts.length - 1] = { x: x1, y: y1 };
+  const out = []; let i = 0;
+  while (i < pts.length - 1) { let j = pts.length - 1; while (j > i + 1 && !clearLine(pts[i].x, pts[i].y, pts[j].x, pts[j].y)) j--; out.push(pts[j]); i = j; }
+  return out;
+}
+
+/* ===================== 도트 그림 ===================== */
+function mkc(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function hexRGB(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+function shade(h, f) { const c = hexRGB(h), t = f < 0 ? 0 : 255, a = Math.abs(f); return '#' + c.map(function (v) { return ('0' + Math.round(v + (t - v) * a).toString(16)).slice(-2); }).join(''); }
+function px(g, col, x, y, w, h) { g.fillStyle = col; g.fillRect(x, y, w || 1, h || 1); }
+function ell(g, col, cx, cy, rx, ry) { g.fillStyle = col; for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) g.fillRect(x, y, 1, 1); } }
+function outline(c, col) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, d = g.getImageData(0, 0, w, h), o = new Uint8ClampedArray(d.data), rgb = hexRGB(col);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (d.data[i + 3] > 0) continue;
+    const nb = (x > 0 && d.data[i - 4 + 3] > 0) || (x < w - 1 && d.data[i + 4 + 3] > 0) || (y > 0 && d.data[i - w * 4 + 3] > 0) || (y < h - 1 && d.data[i + w * 4 + 3] > 0);
+    if (nb) { o[i] = rgb[0]; o[i + 1] = rgb[1]; o[i + 2] = rgb[2]; o[i + 3] = 255; }
+  }
+  g.putImageData(new ImageData(o, w, h), 0, 0); return c;
+}
+const OUT = '#3a2616';
+
+/* --- 타일 --- */
+const TILE = { grass: [], sand: [], road: [], deep: [], shal: [], rivy: [], rivb: [], wall: null, bridge: null, foam: [] };
+(function buildTiles() {
+  function base(col) { const c = mkc(16, 16), g = c.getContext('2d'); px(g, col, 0, 0, 16, 16); return [c, g]; }
+  function specks(g, rng, col, n) { for (let i = 0; i < n; i++) px(g, col, (rng() * 16) | 0, (rng() * 16) | 0, 1, 1); }
+  for (let v = 0; v < 6; v++) {
+    const r = mkRng(100 + v); let a = base('#7ab950'); specks(a[1], r, '#69a843', 9); specks(a[1], r, '#8fcc63', 5);
+    if (v === 1) { const x = 3 + ((r() * 9) | 0), y = 3 + ((r() * 9) | 0); px(a[1], '#fff6d8', x, y); px(a[1], '#f2c94c', x, y - 1); px(a[1], '#fff6d8', x + 4 > 14 ? 2 : x + 4, y + 3 > 14 ? 2 : y + 3); }
+    if (v === 2) { const x = 3 + ((r() * 9) | 0), y = 4 + ((r() * 8) | 0); px(a[1], '#4f9a3a', x, y); px(a[1], '#4f9a3a', x - 1, y - 1); px(a[1], '#4f9a3a', x + 1, y - 1); }
+    if (v === 3) { const x = 2 + ((r() * 11) | 0), y = 2 + ((r() * 11) | 0); px(a[1], '#f08fb0', x, y); px(a[1], '#fff', x, y + 1, 1, 1); }
+    TILE.grass.push(a[0]);
+    a = base('#ecd8a2'); specks(a[1], r, '#d9c084', 10); specks(a[1], r, '#f7ebc4', 6); TILE.sand.push(a[0]);
+    a = base('#cfa86a'); specks(a[1], r, '#b98f52', 9); specks(a[1], r, '#e2c48c', 6); if (v % 3 === 0) { const x = 2 + ((r() * 11) | 0), y = 2 + ((r() * 11) | 0); px(a[1], '#9a8a78', x, y, 2, 1); px(a[1], '#b6a692', x, y - 1, 1, 1); } TILE.road.push(a[0]);
+  }
+  for (let f = 0; f < 2; f++) {
+    let a = base('#2c76b4'), r = mkRng(200 + f); specks(a[1], r, '#2468a2', 7);
+    [[2, 4], [10, 2], [6, 10], [12, 13]].forEach(function (p) { const o = f ? 2 : 0; px(a[1], '#4b97d0', (p[0] + o) % 14, p[1], 3, 1); px(a[1], '#6db3e2', (p[0] + o) % 14 + 1, p[1] - 1, 1, 1); }); TILE.deep.push(a[0]);
+    a = base('#46acd5'); [[1, 3], [9, 6], [5, 12], [13, 10]].forEach(function (p) { const o = f ? 3 : 0; px(a[1], '#8bdcee', (p[0] + o) % 14, p[1], 2, 1); px(a[1], '#2f94c2', (p[0] + o + 5) % 14, (p[1] + 5) % 15, 2, 1); }); TILE.shal.push(a[0]);
+    a = base('#d3af58'); [[2, 5], [9, 11], [12, 3]].forEach(function (p) { const o = f ? 2 : 0; px(a[1], '#c29b44', (p[0] + o) % 13, p[1], 3, 1); px(a[1], '#e6c97a', (p[0] + o + 4) % 13, (p[1] + 6) % 15, 2, 1); }); TILE.rivy.push(a[0]);
+    a = base('#58b4dd'); [[2, 5], [9, 11], [12, 3]].forEach(function (p) { const o = f ? 2 : 0; px(a[1], '#8dd8ee', (p[0] + o) % 13, p[1], 3, 1); px(a[1], '#3f9ccb', (p[0] + o + 4) % 13, (p[1] + 6) % 15, 2, 1); }); TILE.rivb.push(a[0]);
+  }
+  let a = base('#a39886'); px(a[1], '#c7bca9', 0, 0, 16, 3); px(a[1], '#8c8170', 0, 3, 16, 1);
+  for (let y = 4; y < 16; y += 4) { px(a[1], '#82776a', 0, y + 3, 16, 1); const o = (y / 4) % 2 ? 0 : 5; px(a[1], '#82776a', o + 3, y, 1, 3); px(a[1], '#82776a', o + 11, y, 1, 3); }
+  px(a[1], '#d6ccb9', 0, 0, 16, 1); TILE.wall = a[0];
+  a = base('#a9763c'); for (let x = 0; x < 16; x += 4) { px(a[1], '#8a5c2c', x + 3, 0, 1, 16); px(a[1], '#c08a50', x, 0, 1, 16); } px(a[1], '#5c3b1a', 0, 0, 16, 1); px(a[1], '#5c3b1a', 0, 15, 16, 1); TILE.bridge = a[0];
+  for (let m = 0; m < 16; m++) { const c = mkc(16, 16), g = c.getContext('2d'); g.fillStyle = 'rgba(238,250,252,.85)'; if (m & 1) for (let x = 0; x < 16; x++) if ((x & 3) !== 3) g.fillRect(x, 0, 1, 2); if (m & 2) for (let y = 0; y < 16; y++) if ((y & 3) !== 3) g.fillRect(14, y, 2, 1); if (m & 4) for (let x = 0; x < 16; x++) if (((x + 2) & 3) !== 3) g.fillRect(x, 14, 1, 2); if (m & 8) for (let y = 0; y < 16; y++) if (((y + 2) & 3) !== 3) g.fillRect(0, y, 2, 1); TILE.foam.push(c); }
+})();
+/* 타일마다 바다 가장자리 모양(물 칸 옆에 땅이 있으면 거품 선) */
+const foamMask = new Uint8Array(GW * GH);
+(function () { for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { const c = terr[ty * GW + tx]; if (c > T.SHAL) continue; let m = 0; const L = function (ax, ay) { return inB(ax, ay) && terr[ay * GW + ax] > T.SHAL; }; if (L(tx, ty - 1)) m |= 1; if (L(tx + 1, ty)) m |= 2; if (L(tx, ty + 1)) m |= 4; if (L(tx - 1, ty)) m |= 8; foamMask[ty * GW + tx] = m; } })();
+
+/* --- 세워진 것들 --- */
+const SPR = {};
+function tree(v) {
+  const c = mkc(18, 26), g = c.getContext('2d');
+  px(g, '#6b4423', 8, 18, 3, 5); px(g, '#4e3018', 10, 18, 1, 5); px(g, '#8a5a30', 8, 18, 1, 5);
+  if (v === 0) { ell(g, '#2f6b2e', 9, 11, 7.5, 8); ell(g, '#3f8a3a', 8, 9.5, 7, 7); ell(g, '#58a84a', 6.5, 7.5, 4.5, 4.5); px(g, '#7ec96a', 4, 5, 2, 1); px(g, '#7ec96a', 7, 4, 2, 1); px(g, '#2a5c29', 9, 14, 4, 1); px(g, '#2a5c29', 5, 16, 3, 1); }
+  else { for (let i = 0; i < 3; i++) { const top = 2 + i * 5, hw = 4 + i * 2; for (let y = 0; y < 8; y++) { const w = Math.round(1 + y * hw / 8); px(g, i % 2 ? '#2e7d4a' : '#2a6e42', 9 - w, top + y, w * 2, 1); px(g, '#4aa564', 9 - w, top + y, Math.max(1, (w * 2) >> 2), 1); } } }
+  return outline(c, '#1f3d1d');
+}
+function mtn(v) {
+  const c = mkc(50, 44), g = c.getContext('2d');
+  function peak(cx, top, base, hw) { for (let y = top; y < base; y++) { const half = Math.round((y - top + 1) * hw / (base - top)); for (let x = cx - half; x <= cx + half; x++) { px(g, x < cx ? '#a99d84' : '#8b7f69', x, y); } } for (let y = top; y < top + (base - top) * 0.33; y++) { const half = Math.round((y - top + 1) * hw / (base - top)); for (let x = cx - half; x <= cx + half; x++) px(g, (x + y) % 5 === 0 ? '#dcd8cf' : '#f6f3ec', x, y); } }
+  peak(v ? 17 : 15, 5, 40, 16); peak(v ? 32 : 34, 12, 40, 13);
+  px(g, '#6f6451', 12, 28, 1, 6); px(g, '#6f6451', 31, 30, 1, 5); px(g, '#6f6451', 38, 26, 3, 1); px(g, '#7d725d', 20, 34, 2, 1);
+  return outline(c, OUT);
+}
+function baekdu() {
+  const c = mkc(84, 62), g = c.getContext('2d');
+  function peak(cx, top, base, hw, snow) { for (let y = top; y < base; y++) { const half = Math.round((y - top + 1) * hw / (base - top)); for (let x = cx - half; x <= cx + half; x++) px(g, x < cx ? '#a99d84' : '#8b7f69', x, y); } for (let y = top; y < top + snow; y++) { const half = Math.round((y - top + 1) * hw / (base - top)); for (let x = cx - half; x <= cx + half; x++) px(g, (x * 3 + y) % 7 === 0 ? '#dcd8cf' : '#f6f3ec', x, y); } }
+  peak(20, 14, 56, 19, 12); peak(64, 18, 56, 18, 10); peak(42, 3, 56, 30, 20);
+  ell(g, '#6fc4e6', 42, 9, 8, 2.4); px(g, '#bfe9f7', 38, 8, 3, 1); px(g, '#6f6451', 30, 36, 1, 7); px(g, '#6f6451', 52, 40, 1, 6); px(g, '#6f6451', 44, 30, 4, 1);
+  return outline(c, OUT);
+}
+function roofCol(reg, era) { return reg === 'cn' ? '#b8402e' : reg === 'jp' ? '#4c4a58' : '#4a6a8e'; }
+function hut() {
+  const c = mkc(32, 30), g = c.getContext('2d');
+  px(g, '#9b7443', 7, 17, 18, 8); px(g, '#7d5a30', 7, 17, 18, 1); px(g, '#33230f', 14, 19, 4, 6); px(g, '#4e3a20', 14, 19, 4, 1); px(g, '#2d1f10', 9, 19, 3, 3); px(g, '#2d1f10', 20, 19, 3, 3); px(g, '#7a6a58', 6, 25, 20, 1);
+  for (let r = 0; r < 15; r++) { const half = 2 + Math.round(r * 0.95), y = 2 + r; px(g, '#dcb95e', 16 - half, y, half * 2, 1); for (let x = 16 - half; x < 16 + half; x++) if ((x + r * 2) % 4 === 0) px(g, '#bf9a46', x, y); px(g, '#e9cf7c', 16 - half, y); px(g, '#b0883a', 15 + half, y); }
+  px(g, '#a37c32', 1, 15, 30, 2); px(g, '#8f6a28', 1, 16, 30, 1); px(g, '#ecd388', 14, 1, 4, 2);
+  return outline(c, OUT);
+}
+function roof(g, cx, top, rows, hw0, hw1, col, ridge) {
+  for (let r = 0; r < rows; r++) {
+    const t = r / (rows - 1), half = Math.round(hw0 + (hw1 - hw0) * Math.pow(t, 0.8)), y = top + r;
+    px(g, col, cx - half, y, half * 2, 1);
+    for (let x = cx - half; x < cx + half; x++) if ((x - cx + 64) % 3 === 0 && r > 0) px(g, shade(col, -0.18), x, y);
+    px(g, shade(col, 0.25), cx - half, y); px(g, shade(col, -0.25), cx + half - 1, y);
+  }
+  px(g, shade(col, 0.35), cx - hw0, top, hw0 * 2, 1);                                   // 용마루 빛
+  const by = top + rows - 1, hw = hw1;                                                   // 처마 끝 들림
+  px(g, col, cx - hw - 2, by - 1, 3, 1); px(g, col, cx + hw - 1, by - 1, 3, 1); px(g, col, cx - hw - 3, by - 2, 2, 1); px(g, col, cx + hw + 1, by - 2, 2, 1);
+  px(g, '#4a2f1a', cx - hw, by + 1, hw * 2, 1); px(g, ridge || '#2f2a30', cx - hw0, top - 1, hw0 * 2, 1);
+}
+function wallBody(g, x, y, w, h) {
+  px(g, '#f1e2ba', x, y, w, h); px(g, '#d9c694', x, y + h - 1, w, 1);
+  const n = Math.max(2, Math.floor(w / 9)); for (let i = 0; i <= n; i++) px(g, '#a63a2a', x + Math.round(i * (w - 1) / n), y, 1, h);
+  const dw = Math.floor(w * 0.4); px(g, '#7b5a33', x + (w - dw >> 1), y + 1, dw, h - 1); for (let i = 0; i < dw; i += 3) px(g, '#c9a96a', x + (w - dw >> 1) + i, y + 1, 1, h - 1); px(g, '#c9a96a', x + (w - dw >> 1), y + (h >> 1), dw, 1);
+}
+function hanok(reg) {
+  const c = mkc(44, 38), g = c.getContext('2d'), col = roofCol(reg);
+  px(g, '#9d927f', 4, 32, 36, 3); px(g, '#b9ae9a', 4, 32, 36, 1);
+  wallBody(g, 6, 23, 32, 9); roof(g, 22, 5, 17, 11, 19, col, shade(col, -0.45));
+  return outline(c, OUT);
+}
+function hanokS(reg) {
+  const c = mkc(36, 34), g = c.getContext('2d'), col = roofCol(reg);
+  px(g, '#9d927f', 4, 28, 28, 3); px(g, '#b9ae9a', 4, 28, 28, 1);
+  wallBody(g, 7, 21, 22, 7); roof(g, 18, 5, 15, 8, 15, col, shade(col, -0.45));
+  return outline(c, OUT);
+}
+function hall(reg) {
+  const c = mkc(68, 62), g = c.getContext('2d'), col = roofCol(reg);
+  px(g, '#9d927f', 4, 56, 60, 4); px(g, '#b9ae9a', 4, 56, 60, 1); px(g, '#cfc5b0', 28, 58, 12, 3);
+  wallBody(g, 8, 44, 52, 12); roof(g, 34, 28, 17, 22, 29, col, shade(col, -0.45));
+  wallBody(g, 20, 22, 28, 7); roof(g, 34, 5, 15, 8, 17, col, shade(col, -0.45)); px(g, '#d9b04a', 33, 2, 2, 3);
+  return outline(c, OUT);
+}
+function gatehouse() {
+  const c = mkc(68, 52), g = c.getContext('2d');
+  function tower(x) { px(g, '#938875', x, 14, 18, 30); px(g, '#b3a891', x, 14, 18, 2); for (let i = 0; i < 4; i++) { px(g, '#938875', x + i * 5, 9, 3, 5); px(g, '#b3a891', x + i * 5, 9, 3, 1); } for (let y = 20; y < 44; y += 6) px(g, '#7a705e', x, y, 18, 1); px(g, '#7a705e', x + 8, 16, 1, 28); px(g, '#2b2218', x + 7, 24, 3, 4); }
+  tower(5); tower(45); px(g, '#938875', 23, 20, 22, 8); px(g, '#b3a891', 23, 20, 22, 1); px(g, '#2b2218', 26, 28, 16, 16); ell(g, '#2b2218', 34, 28, 8, 4);
+  roof(g, 34, 3, 8, 8, 14, '#b8402e', '#6b2a1c'); px(g, '#d9b04a', 33, 1, 2, 2);
+  return outline(c, OUT);
+}
+function boatSpr() {
+  const c = mkc(34, 26), g = c.getContext('2d');
+  px(g, '#8a5a2b', 4, 16, 26, 4); px(g, '#6e4620', 6, 20, 22, 2); px(g, '#a8763c', 4, 16, 26, 1); px(g, '#8a5a2b', 2, 14, 3, 3); px(g, '#8a5a2b', 29, 14, 3, 3);
+  px(g, '#5c3b1a', 17, 3, 1, 14); for (let y = 0; y < 11; y++) { const w = 2 + (y >> 1); px(g, '#fbf3df', 18, 4 + y, w + 3, 1); px(g, '#d8caa6', 18 + w + 2, 4 + y, 1, 1); }
+  return outline(c, OUT);
+}
+(function () {
+  SPR.tree = [tree(0), tree(1)]; SPR.mtn = [mtn(0), mtn(1)]; SPR.baekdu = baekdu(); SPR.hut = hut(); SPR.gate = gatehouse(); SPR.boat = boatSpr();
+  SPR.hanok = { kr: hanok('kr'), cn: hanok('cn'), jp: hanok('jp') }; SPR.hanokS = { kr: hanokS('kr'), cn: hanokS('cn'), jp: hanokS('jp') }; SPR.hall = { kr: hall('kr'), cn: hall('cn'), jp: hall('jp') };
+})();
+
+/* --- 캐릭터(한복 도트, 4방향·걷기 2칸) --- */
+const CHARC = {};
+const HAT = {
+  mu: function (g, d) { px(g, '#b7352a', 4, 2, 8, 3); px(g, '#d6a02e', 4, 4, 8, 1); px(g, '#8f2a20', 7, 0, 2, 2); px(g, '#d6a02e', 7, 0, 2, 1); },
+  ji: function (g, d) { px(g, '#262626', 1, 4, 14, 1); px(g, '#3a3a3a', 3, 3, 10, 1); px(g, '#262626', 5, 0, 6, 4); px(g, '#555', 5, 0, 6, 1); },
+  jeong: function (g, d) { px(g, '#262626', 4, 0, 8, 5); px(g, '#555', 4, 0, 8, 1); if (d !== 1) { px(g, '#262626', 1, 2, 3, 1); px(g, '#262626', 12, 2, 3, 1); } },
+  mae: function (g, d) { px(g, '#e0c070', 1, 4, 14, 1); px(g, '#c9a24e', 2, 5, 12, 1); px(g, '#e8d08a', 4, 1, 8, 3); px(g, '#c9a24e', 4, 3, 8, 1); }
+};
+function charSpr(color, job, dir, fr) {   // dir 0 아래 1 위 2 왼 3 오른
+  const key = color + job + dir + fr; if (CHARC[key]) return CHARC[key];
+  const flip = dir === 3, d = dir === 3 ? 2 : dir; const c = mkc(16, 24), g = c.getContext('2d');
+  const skin = '#f2c9a0', hair = '#2b1c10', pants = '#efe6d2', dark = shade(color, -0.3), lite = shade(color, 0.3);
+  const lift = fr === 1 ? 1 : 0, lift2 = fr === 2 ? 1 : 0;
+  // 다리
+  if (d === 2) { px(g, pants, 6 + lift, 17, 3, 4 - lift); px(g, '#33261a', 6 + lift, 20 - lift, 3, 1); px(g, pants, 8 - lift2, 17, 3, 4 - lift2); px(g, '#33261a', 8 - lift2, 20 - lift2, 3, 1); }
+  else { px(g, pants, 5, 17, 3, 4 - lift); px(g, '#33261a', 5, 20 - lift, 3, 1); px(g, pants, 8, 17, 3, 4 - lift2); px(g, '#33261a', 8, 20 - lift2, 3, 1); }
+  // 저고리
+  const bw = d === 2 ? 6 : 8, bx = d === 2 ? 5 : 4; px(g, color, bx, 11, bw, 7); px(g, dark, bx, 17, bw, 1); px(g, lite, bx + 1, 11, 2, 1);
+  if (d === 0) { px(g, '#f4eadb', 7, 11, 2, 3); px(g, '#c0392b', 7, 14, 2, 1); } if (d === 1) px(g, dark, 6, 12, 4, 4);
+  px(g, color, bx - 1, 12, 1, 4); px(g, color, bx + bw, 12, 1, 4); px(g, skin, bx - 1, 16, 1, 1); px(g, skin, bx + bw, 16, 1, 1);
+  if (d === 2) { px(g, dark, 7, 13, 3, 3); }
+  // 머리
+  const hx = d === 2 ? 4 : 3; px(g, skin, hx + 1, 4, 8, 7); px(g, skin, hx, 5, 10, 5);
+  if (d === 0) { px(g, hair, hx, 3, 10, 2); px(g, hair, hx, 5, 1, 2); px(g, hair, hx + 9, 5, 1, 2); px(g, '#2b1c10', 6, 8, 1, 2); px(g, '#2b1c10', 9, 8, 1, 2); px(g, '#f09a8a', 5, 10, 1, 1); px(g, '#f09a8a', 10, 10, 1, 1); }
+  else if (d === 1) { px(g, hair, hx, 3, 10, 8); px(g, hair, hx + 1, 11, 8, 1); }
+  else { px(g, hair, hx, 3, 10, 3); px(g, hair, hx + 4, 5, 6, 6); px(g, '#2b1c10', 5, 8, 1, 2); px(g, '#f09a8a', 5, 10, 1, 1); }
+  HAT[job](g, d);
+  const out = outline(c, '#2d1d12');
+  if (flip) { const f = mkc(16, 24), fg = f.getContext('2d'); fg.translate(16, 0); fg.scale(-1, 1); fg.drawImage(out, 0, 0); CHARC[key] = f; return f; }
+  CHARC[key] = out; return out;
+}
+
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function rnd(a, b) { return a + Math.random() * (b - a); }
 function pick(a) { return a[(Math.random() * a.length) | 0]; }
@@ -595,7 +925,7 @@ const S = {
   mul: {}, groups: [], log: [], t: 0
 };
 function genCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 3; i++) s += a[(Math.random() * a.length) | 0]; return s + (100 + ((Math.random() * 900) | 0)); }
-function spawn(p) { const n = NODEMAP[ERAS[S.era - 1].start]; p.x = n.x + rnd(-50, 50); p.y = n.y + rnd(40, 90); p.dest = null; p.arrive = null; }
+function spawn(p) { const n = NODEMAP[ERAS[S.era - 1].start]; p.x = n.x + rnd(-50, 50); p.y = n.y + rnd(40, 90); for (let r = 0; r < 200 && !walkable(p.x, p.y); r++) { p.x = n.x + rnd(-70, 70); p.y = n.y + rnd(20, 100); } p.dest = null; p.arrive = null; p.path = null; }
 S.players.forEach(spawn);
 function nname(id) { return NODEMAP[id].n[S.era - 1]; }
 function nodeIcon(n) { return n.t === 'lm' ? (n.id === 'baekdu' ? '⛰️' : '🧱') : '🏘️'; }
@@ -646,7 +976,7 @@ const GSM = {
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); delete o.dest; delete o.arrive; delete o.joy; return o; }
+function slim(p) { const o = Object.assign({}, p); delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -752,37 +1082,44 @@ function nearNode(p, r) {
 }
 function stepPlayer(p, dt) {
   let vx = 0, vy = 0;
-  if (p.joy && (Math.abs(p.joy.x) + Math.abs(p.joy.y)) > 0.12) { vx = p.joy.x; vy = p.joy.y; p.dest = null; p.arrive = null; }
-  else if (p.dest) { const dx = p.dest.x - p.x, dy = p.dest.y - p.y, d = Math.hypot(dx, dy); if (d < 8) { arrived(p); } else { vx = dx / d; vy = dy / d; } }
+  if (p.joy && (Math.abs(p.joy.x) + Math.abs(p.joy.y)) > 0.12) { vx = p.joy.x; vy = p.joy.y; p.dest = null; p.arrive = null; p.path = null; }
+  else if (p.dest) {
+    if (!p.path || !p.pathFor || Math.hypot(p.pathFor.x - p.dest.x, p.pathFor.y - p.dest.y) > 24) { p.path = findPath(p.x, p.y, p.dest.x, p.dest.y); p.pathFor = { x: p.dest.x, y: p.dest.y }; p.stuck = 0; }
+    while (p.path.length && Math.hypot(p.path[0].x - p.x, p.path[0].y - p.y) < 7) p.path.shift();
+    if (!p.path.length) arrived(p);   // 도착 (막힌 곳을 눌렀다면 가장 가까운 곳까지 와서 멈춰요)
+    else { const w = p.path[0], d = Math.hypot(w.x - p.x, w.y - p.y); vx = (w.x - p.x) / d; vy = (w.y - p.y) / d; }
+  }
   const mag = Math.hypot(vx, vy);
   if (mag > 0.01) {
     if (mag > 1) { vx /= mag; vy /= mag; }
-    const sp = (isLand(p.x, p.y) ? 230 : 190) * GSM.buffs().speed; const stepLen = sp * dt;
-    let nx = p.x + vx * stepLen, ny = p.y + vy * stepLen;
-    if (p.dest) { const d = Math.hypot(p.dest.x - p.x, p.dest.y - p.y); if (stepLen >= d) { nx = p.dest.x; ny = p.dest.y; } }
-    p.x = clamp(nx, 10, W - 10); p.y = clamp(ny, 10, H - 10); p.moving = true; if (Math.abs(vx) > 0.1) p.face = vx > 0 ? 1 : -1; p.moved += stepLen;
+    const sp = (isLand(p.x, p.y) ? 190 : 200) * GSM.buffs().speed; const stepLen = Math.min(sp * dt, 40);
+    const ox = p.x, oy = p.y, nx = clamp(p.x + vx * stepLen, 10, W - 10), ny = clamp(p.y + vy * stepLen, 10, H - 10);
+    if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
+    const real = Math.hypot(p.x - ox, p.y - oy); p.moving = real > 0.01; p.moved += real;
+    if (Math.abs(vx) > 0.1) p.face = vx > 0 ? 1 : -1; p.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 2 : 3) : (vy < 0 ? 1 : 0);
+    if (p.dest && real < stepLen * 0.25) { p.stuck = (p.stuck || 0) + dt; if (p.stuck > 0.6) { p.stuck = 0; p.path = null; p.retry = (p.retry || 0) + 1; if (p.retry > 3) { p.dest = null; p.arrive = null; p.retry = 0; p.moving = false; } } } else p.stuck = 0;
     if (p.tut === 0 && p.moved > 120) p.tut = 1;
   } else p.moving = false;
   p.boat = !isLand(p.x, p.y);
 }
 function arrived(p) {
-  const node = p.arrive; p.dest = null; p.arrive = null; p.moving = false;
+  const node = p.arrive; p.dest = null; p.arrive = null; p.moving = false; p.path = null; p.retry = 0;
   if (node && p.id === humanSlot()) UI.openNode(node);
 }
 function aiUpdate(p, dt) {
   const A = p.ai; A.t -= dt;
   if (!S.aiOn) { p.dest = null; p.joy = null; return; }
   const H1 = S.players[humanSlot() >= 0 ? humanSlot() : 0];
-  if (A.mode === 'follow' && S.t < A.until) { const w = S.players[A.who] || H1; const d = Math.hypot(w.x - p.x, w.y - p.y); if (d > 90) p.dest = { x: w.x + rnd(-50, 50), y: w.y + rnd(30, 70) }; return; }
+  if (A.mode === 'follow' && S.t < A.until) { const w = S.players[A.who] || H1; const d = Math.hypot(w.x - p.x, w.y - p.y); if (d > 220) p.dest = { x: w.x + rnd(-50, 50), y: w.y + rnd(30, 70) }; return; }
   if (A.mode === 'help' && S.t < A.until) {
     const tx = A.rush && S.event.active && !S.event.done ? NODEMAP[ERAS[S.era - 1].crisis.node].x : A.tx, ty = A.rush && S.event.active && !S.event.done ? NODEMAP[ERAS[S.era - 1].crisis.node].y : A.ty;
-    if (Math.hypot(tx - p.x, ty - p.y) > 70) p.dest = { x: tx + rnd(-40, 40), y: ty + rnd(30, 70) }; return;
+    if (Math.hypot(tx - p.x, ty - p.y) > 150) p.dest = { x: tx + rnd(-40, 40), y: ty + rnd(30, 70) }; return;
   }
   if (A.mode !== 'wander') { A.mode = 'wander'; A.t = 1; A.rush = false; }
   if (p.dest) return;
   if (A.t > 0) return;
   // 자리에 도착해서 쉬는 중이면 "일" 처리
-  if (A.node && Math.hypot(NODEMAP[A.node].x - p.x, NODEMAP[A.node].y - p.y) < 120 && A.work > 0) {
+  if (A.node && Math.hypot(NODEMAP[A.node].x - p.x, NODEMAP[A.node].y - p.y) < 150 && A.work > 0) {
     A.work--; A.t = rnd(2, 4);
     if (Math.random() < 0.55) { const k = Math.random() < 0.6 ? p.job : pick(SKEYS); p.stats[k] += 1; p.coin += 12; p.prog++; if (Math.random() < 0.5) say(p, pick(['공부했어요!', '의뢰 성공!', '엽전을 벌었어요', '튼튼해졌어!'])); }
     return;
@@ -792,7 +1129,7 @@ function aiUpdate(p, dt) {
   const ev = S.event.active && !S.event.done ? NODEMAP[ERAS[S.era - 1].crisis.node] : null;
   let tgt;
   if (ev && humanSlot() >= 0 && S.event.near > 4 && Math.random() < 0.7) tgt = ev;   // 사람이 사건 근처에서 머무는 걸 보면 합류
-  else { const h = H1; const cands = towns.filter(function (n) { return Math.hypot(n.x - h.x, n.y - h.y) < 1100; }); tgt = pick(cands.length ? cands : towns); }
+  else { const h = H1; const cands = towns.filter(function (n) { return Math.hypot(n.x - h.x, n.y - h.y) < 2600; }); tgt = pick(cands.length ? cands : towns); }
   A.node = tgt.id; A.work = (tgt === ev) ? 0 : 1 + ((Math.random() * 2) | 0); A.t = rnd(2, 5);
   p.dest = { x: tgt.x + rnd(-45, 45), y: tgt.y + rnd(40, 80) };
   if (Math.random() < 0.25) say(p, pick(['어디 갈까?', '같이 가자!', '여기 퀘스트!']));
@@ -801,10 +1138,10 @@ function inRange(p, n, r) { return Math.hypot(p.x - n.x, p.y - n.y) <= r; }
 function crisisUpdate(dt) {
   const ev = ERAS[S.era - 1].crisis, node = NODEMAP[ev.node], E = S.event;
   const h = S.players[humanSlot() >= 0 ? humanSlot() : 0];
-  if (inRange(h, node, 420) && !E.done) E.near += dt; else E.near = Math.max(0, E.near - dt);
+  if (inRange(h, node, 700) && !E.done) E.near += dt; else E.near = Math.max(0, E.near - dt);
   if (!E.active && !E.done && ((humanSlot() >= 0 && S.players[humanSlot()].prog >= 2) || S.t - E.t0 > 150)) { E.active = true; UI.toast('⚠️ 시대 위기 사건 발생! ' + ev.short + ' — 친구와 함께 모여요'); UI.emit('hud'); }
   if (!E.active || E.done) return;
-  const present = S.players.filter(function (p) { return inRange(p, node, 170); });
+  const present = S.players.filter(function (p) { return inRange(p, node, 230); });
   E.present = present.length;
   if (present.length >= 2) {
     const avg = present.reduce(function (s, p) { return s + p.stats[ev.stat]; }, 0) / present.length;
@@ -819,7 +1156,7 @@ function crisisUpdate(dt) {
 }
 function coopUpdate(dt) {
   const C = S.coop; if (!C || C.done) return; const q = questById(C.id); const node = NODEMAP[q.to];
-  const present = S.players.filter(function (p) { return inRange(p, node, 150); }); C.present = present.length;
+  const present = S.players.filter(function (p) { return inRange(p, node, 200); }); C.present = present.length;
   if (present.length >= q.coop.n) {
     C.gauge = Math.min(100, C.gauge + dt * present.length * q.coop.rate * GSM.buffs().coop * 0.5);
     if (C.gauge >= 100) {
@@ -857,111 +1194,24 @@ function update(dt) {
   if (((S.t / 30) | 0) !== (((S.t - dt) / 30) | 0)) GSM.saveNow();
 }
 
-/* ===================== 렌더링 (Canvas 2D, 2.5D) ===================== */
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-let dpr = 1, vw = 800, vh = 450;
-const cam = { x: 1500, y: 600, z: 1 };
-let paper = null, mmBase = null;
-function makePaper() {
-  const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
-  g.fillStyle = '#efe0b9'; g.fillRect(0, 0, 160, 160);
-  for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(' + (150 + ((Math.random() * 40) | 0)) + ',' + (115 + ((Math.random() * 30) | 0)) + ',60,' + (Math.random() * 0.10).toFixed(3) + ')'; g.fillRect(Math.random() * 160, Math.random() * 160, 1 + Math.random() * 3, 1 + Math.random() * 2); }
-  g.strokeStyle = 'rgba(140,105,55,.07)'; for (let i = 0; i < 30; i++) { g.beginPath(); const x = Math.random() * 160, y = Math.random() * 160; g.moveTo(x, y); g.lineTo(x + rnd(-30, 30), y + rnd(-6, 6)); g.stroke(); }
-  paper = ctx.createPattern(c, 'repeat');
-}
-function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 1.75); vw = window.innerWidth; vh = window.innerHeight;
-  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
-  cam.z = clamp(Math.min(vw / 980, vh / 540), 0.62, 1.5); makePaper();
-}
-const LANDPATH = {};
-function polyPath(pts) { const p = new Path2D(); p.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) p.lineTo(pts[i][0], pts[i][1]); p.closePath(); return p; }
-Object.keys(LAND).forEach(function (k) { LANDPATH[k] = polyPath(LAND[k]); });
-const ISLPATH = ISL.map(function (e) { const p = new Path2D(); p.ellipse(e[0], e[1], e[2], e[3], 0, 0, Math.PI * 2); return p; });
-const ALLLAND = Object.keys(LANDPATH).map(function (k) { return LANDPATH[k]; }).concat(ISLPATH);
-const REGC = { kr: '#3d6a8a', cn: '#b8392e', jp: '#4a4a56' };
 
+/* ===================== 렌더링 (Canvas 2D · 위에서 내려다본 도트 월드) ===================== */
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let dpr = 1, vw = 800, vh = 450, Q = 4;
+const cam = { x: 1500, y: 600, z: 2 };
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2); vw = window.innerWidth; vh = window.innerHeight;
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
+  const a = clamp(Math.round(Math.min(vw / 400, vh / 230)), 2, 5);   // 도트 1개가 화면에서 차지하는 css px
+  Q = Math.max(2, Math.round(a * dpr)); cam.z = Q / (2 * dpr);       // 도트 1개 = 정수 화면 픽셀 → 또렷
+}
+const REGC = { kr: '#3d6a8a', cn: '#b8392e', jp: '#4a4a56' };
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath(); }
-function drawHut(x, y, s) {
-  ctx.fillStyle = '#8d6a3a'; ctx.fillRect(x - 9 * s, y - 10 * s, 18 * s, 12 * s);
-  ctx.fillStyle = '#c9a15a'; ctx.beginPath(); ctx.moveTo(x - 15 * s, y - 8 * s); ctx.lineTo(x, y - 30 * s); ctx.lineTo(x + 15 * s, y - 8 * s); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#8a6a30'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = '#3b2a14'; ctx.fillRect(x - 3 * s, y - 7 * s, 6 * s, 9 * s);
-}
-function drawHall(x, y, s, reg, tier) {
-  const rc = REGC[reg];
-  const bw = 32 * s, bh = 24 * s;
-  ctx.fillStyle = '#e9d4a2'; ctx.fillRect(x - bw, y - bh, bw * 2, bh);
-  ctx.fillStyle = '#cdb27a'; ctx.beginPath(); ctx.moveTo(x + bw, y - bh); ctx.lineTo(x + bw + 12 * s, y - bh - 8 * s); ctx.lineTo(x + bw + 12 * s, y - 8 * s); ctx.lineTo(x + bw, y); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#a3402d'; for (let i = -2; i <= 2; i++) ctx.fillRect(x + i * 12 * s - 2 * s, y - bh, 4 * s, bh);
-  // 지붕
-  const top = y - bh - 22 * s;
-  ctx.fillStyle = rc; ctx.beginPath(); ctx.moveTo(x - bw - 14 * s, y - bh + 2 * s); ctx.quadraticCurveTo(x - bw + 4 * s, y - bh - 2 * s, x - bw + 10 * s, top + 6 * s); ctx.lineTo(x + bw - 10 * s, top + 6 * s); ctx.quadraticCurveTo(x + bw - 4 * s, y - bh - 2 * s, x + bw + 14 * s, y - bh + 2 * s); ctx.lineTo(x + bw + 12 * s, y - bh + 6 * s); ctx.lineTo(x - bw - 12 * s, y - bh + 6 * s); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
-  if (tier >= 2) { // 2층
-    ctx.fillStyle = '#e9d4a2'; ctx.fillRect(x - 20 * s, top - 14 * s, 40 * s, 14 * s);
-    ctx.fillStyle = rc; ctx.beginPath(); ctx.moveTo(x - 30 * s, top - 12 * s); ctx.lineTo(x - 14 * s, top - 30 * s); ctx.lineTo(x + 14 * s, top - 30 * s); ctx.lineTo(x + 30 * s, top - 12 * s); ctx.closePath(); ctx.fill();
-  }
-  return top - (tier >= 2 ? 30 * s : 0);
-}
-function drawNode(n, t) {
-  const era = S.era, x = n.x, y = n.y;
-  ctx.fillStyle = 'rgba(70,45,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 52, 15, 0, 0, Math.PI * 2); ctx.fill();
-  if (n.id === 'baekdu') {
-    ctx.fillStyle = '#9a8f78'; ctx.beginPath(); ctx.moveTo(x - 70, y + 4); ctx.lineTo(x - 18, y - 70); ctx.lineTo(x + 20, y - 56); ctx.lineTo(x + 74, y + 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 30, y - 46); ctx.lineTo(x - 18, y - 70); ctx.lineTo(x + 20, y - 56); ctx.lineTo(x + 36, y - 38); ctx.lineTo(x + 14, y - 44); ctx.lineTo(x, y - 34); ctx.lineTo(x - 14, y - 44); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#6bc7e6'; ctx.beginPath(); ctx.ellipse(x + 2, y - 58, 14, 5, 0, 0, Math.PI * 2); ctx.fill(); return;
-  }
-  if (n.id === 'greatwall') {
-    ctx.fillStyle = '#9b8a6e'; ctx.fillRect(x - 40, y - 26, 80, 26); ctx.fillStyle = '#b3a283'; for (let i = -4; i <= 3; i++) ctx.fillRect(x + i * 10 + 1, y - 34, 8, 8);
-    ctx.fillStyle = '#7c6c52'; ctx.fillRect(x - 8, y - 16, 16, 16); return;
-  }
-  if (era === 1) { drawHut(x - 22, y, 1); drawHut(x + 20, y + 5, 0.85); drawHut(x, y - 12, 0.8); }
-  else {
-    const tier = era >= 3 ? 2 : 1;
-    const top = drawHall(x, y, era === 4 ? 1.15 : 1, n.reg, tier);
-    if (era === 4 && n.reg !== 'jp') { ctx.fillStyle = '#d9c28e'; ctx.fillRect(x - 58, y - 6, 116, 8); ctx.fillStyle = '#b9a06a'; for (let i = -5; i <= 5; i++) ctx.fillRect(x + i * 11 - 3, y - 12, 6, 6); }
-  }
-  // 깃발
-  const f = n.f[era - 1];
-  if (f) {
-    const fx = x + 50, fy = y - 70 + Math.sin(t * 3 + x) * 1.5;
-    ctx.strokeStyle = '#5b4020'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, y - 4); ctx.lineTo(fx, fy - 4); ctx.stroke();
-    ctx.fillStyle = REGC[n.reg]; ctx.beginPath(); ctx.moveTo(fx, fy - 4); ctx.lineTo(fx + 30, fy + 4 + Math.sin(t * 4 + x) * 2); ctx.lineTo(fx, fy + 20); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f, fx + 10, fy + 9);
-  }
-}
-const JOBCOL = { mu: '#c0392b', ji: '#2c3e50', jeong: '#2563a8', mae: '#8d6a3a' };
-function drawChar(p, t) {
-  const x = p.x, y = p.y; const bob = p.moving ? Math.sin(t * 14 + p.id) * 2.2 : 0;
-  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y + 3, p.boat ? 30 : 13, p.boat ? 9 : 5, 0, 0, Math.PI * 2); ctx.fill();
-  if (p.boat) {
-    const wob = Math.sin(t * 3 + p.id) * 2; ctx.save(); ctx.translate(x, y + wob);
-    ctx.fillStyle = '#7a4e24'; ctx.beginPath(); ctx.moveTo(-28, -4); ctx.lineTo(28, -4); ctx.lineTo(18, 8); ctx.lineTo(-18, 8); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#4b2e12'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, -40); ctx.stroke();
-    ctx.fillStyle = '#fbf3df'; ctx.beginPath(); ctx.moveTo(2, -38); ctx.lineTo(24 * p.face, -12); ctx.lineTo(2, -12); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#c9b88a'; ctx.stroke();
-    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(-8, -10, 5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.arc(-8, -16, 4, 0, Math.PI * 2); ctx.fill();
-    if (p.moving) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-p.face * 22, 10); ctx.lineTo(-p.face * 40, 12); ctx.stroke(); }
-    ctx.restore(); return;
-  }
-  ctx.save(); ctx.translate(x, y + bob);
-  ctx.fillStyle = p.color; roundRect(ctx, -9, -26, 18, 24, 6); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.arc(0, -33, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  const jc = JOBCOL[p.job]; ctx.fillStyle = jc;
-  if (p.job === 'mu') { ctx.beginPath(); ctx.arc(0, -36, 9.5, Math.PI, 0); ctx.fill(); }
-  else if (p.job === 'ji') { ctx.fillRect(-10, -37, 20, 3); ctx.fillRect(-6, -48, 12, 11); }
-  else if (p.job === 'jeong') { ctx.fillRect(-7, -48, 14, 10); ctx.fillRect(-12, -41, 24, 3); }
-  else { ctx.beginPath(); ctx.ellipse(0, -40, 14, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(0, -41, 7, Math.PI, 0); ctx.fill(); }
-  ctx.fillStyle = '#222'; ctx.fillRect(2 * p.face - 1, -34, 2, 2);
-  ctx.restore();
-}
 function drawLabel(text, sx, sy, bold, bg, fg) {
   ctx.font = (bold ? 'bold ' : '') + '14px "Malgun Gothic","Apple SD Gothic Neo",sans-serif'; const w = ctx.measureText(text).width + 14;
   ctx.fillStyle = bg || 'rgba(255,248,230,.92)'; roundRect(ctx, sx - w / 2, sy - 11, w, 22, 8); ctx.fill(); ctx.strokeStyle = 'rgba(120,90,40,.6)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = fg || '#3b2a14'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, sx, sy + 1);
 }
-function sx(wx) { return (wx - cam.x) * cam.z + vw / 2; }
-function sy(wy) { return (wy - cam.y) * cam.z + vh / 2; }
 function guide(p) {
   // 튜토리얼 / 다음 할 일: {text,node}
   const av = QUESTS.filter(function (q) { return q.era === S.era && !q.coop && p.quests.indexOf(q.id) < 0 && p.done.indexOf(q.id) < 0; });
@@ -976,63 +1226,86 @@ function guide(p) {
   if (av.length) return { text: '👉 의뢰를 더 받아 보세요: ' + nname(av[0].at), node: av[0].at };
   return { text: '마을의 📚 단련이나 💰 시장 교역으로 가문을 키워요. 시대가 바뀌면 후손이 이어받아요!', node: null };
 }
+
+function sx(wx) { return (wx - cam.x) * cam.z + vw / 2; }
+function sy(wy) { return (wy - cam.y) * cam.z + vh / 2; }
 let lastGuide = null;
+const HGT = { hut: 30, hanok: 38, hall: 62 };   // 건물 그림 높이(도트)
+function mainSpr(n) { const e = S.era; return e === 1 ? SPR.hut : e === 2 ? SPR.hanok[n.reg] : SPR.hall[n.reg]; }
+function topY(n) {   // 이름표를 달 높이(월드 y)
+  const c = tileOf(n), by = (c.cy - 1) * TS;
+  if (n.id === 'baekdu') return by - 124; if (n.id === 'greatwall') return by - 100;
+  return by - 2 * (S.era === 1 ? 30 : S.era === 2 ? 38 : 62);
+}
+function spr(img, x, y, ox, oy) { ctx.drawImage(img, Math.round(x - ox * 2), Math.round(y - oy * 2), img.width * 2, img.height * 2); }
+function shadow(x, y, rx, ry) { ctx.fillStyle = 'rgba(30,50,20,.26)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+function drawObj(o, t) {
+  switch (o.k) {
+    case 'tree': shadow(o.x, o.y - 5, 15, 6); spr(SPR.tree[o.v], o.x, o.y - 6, 9, 23); break;
+    case 'mtn': shadow(o.x, o.y - 4, 44, 9); spr(SPR.mtn[o.v], o.x, o.y - 2, 25, 42); break;
+    case 'baekdu': shadow(o.x, o.y - 2, 70, 10); spr(SPR.baekdu, o.x, o.y + 2, 42, 58); break;
+    case 'gate': spr(SPR.gate, o.x, o.y + 6, 34, 46); break;
+    case 'main': { const n = NODEMAP[o.node], e = S.era; shadow(o.x, o.y - 4, e === 1 ? 30 : 60, 8); const im = mainSpr(n); spr(im, o.x, o.y - 2, im.width / 2, e === 1 ? 26 : e === 2 ? 35 : 60);
+      const f = n.f[e - 1]; if (f) { const fx = o.x + (e === 1 ? 40 : e === 2 ? 52 : 74), fy = o.y - 8; ctx.fillStyle = '#5b4020'; ctx.fillRect(fx, fy - 76, 3, 78); ctx.fillStyle = REGC[n.reg]; const wv = Math.sin(t * 4 + o.x) * 2; ctx.beginPath(); ctx.moveTo(fx + 3, fy - 74); ctx.lineTo(fx + 32, fy - 70 + wv); ctx.lineTo(fx + 32, fy - 50 + wv); ctx.lineTo(fx + 3, fy - 48); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#2d1d12'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f, fx + 17, fy - 60 + wv / 2); }
+      break; }
+    case 'house': { const e = S.era; shadow(o.x, o.y - 4, 26, 6); if (e >= 3) { const im = SPR.hanokS[o.reg]; spr(im, o.x, o.y - 2, 18, 29); } else spr(SPR.hut, o.x, o.y - 2, 16, 26); break; }
+  }
+}
+function drawPlayer(p, t) {
+  const x = Math.round(p.x / 2) * 2, y = Math.round(p.y / 2) * 2, dir = p.dir | 0, fr = p.moving ? 1 + (((t * 8) | 0) & 1) : 0;
+  if (p.boat) {
+    const bob = Math.round(Math.sin(t * 3 + p.id) * 1) * 2; shadow(x, y + 4, 30, 8);
+    ctx.drawImage(SPR.boat, x - 34, y - 50 + bob, 68, 52);
+    const im = charSpr(p.color, p.job, dir === 1 ? 1 : 0, 0); ctx.drawImage(im, 0, 0, 16, 14, x - 28, y - 44 + bob, 32, 28);
+    if (p.moving) { ctx.fillStyle = 'rgba(255,255,255,.75)'; const o = ((t * 6) | 0) % 3; ctx.fillRect(x - p.face * 36 - 6 + o * 4, y - 2, 8, 2); ctx.fillRect(x - p.face * 46 + o * 3, y + 4, 6, 2); }
+    return;
+  }
+  shadow(x, y + 1, 12, 5);
+  ctx.drawImage(charSpr(p.color, p.job, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
+}
 function render(t) {
   if (S.view === 'teacher') return;
-  const h = human();
-  cam.x += (h.x - cam.x) * 0.12; cam.y += (h.y - cam.y) * 0.12;
-  const z = cam.z;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#34aea4'; ctx.fillRect(0, 0, vw, vh);
-  ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (vw / 2 - cam.x * z), dpr * (vh / 2 - cam.y * z));
-  const x0 = cam.x - vw / 2 / z, x1 = cam.x + vw / 2 / z, y0 = cam.y - vh / 2 / z, y1 = cam.y + vh / 2 / z;
-  // 물결
-  ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-  for (let gy = Math.floor(y0 / 110) * 110; gy < y1; gy += 110) for (let gx = Math.floor(x0 / 130) * 130; gx < x1; gx += 130) {
-    const ox = gx + ((gy / 110) & 1) * 65 + Math.sin(t * 0.8 + gy) * 8, oy = gy + Math.cos(t * 0.9 + gx) * 4;
-    if (!isLand(ox, oy)) { ctx.beginPath(); ctx.moveTo(ox - 14, oy); ctx.quadraticCurveTo(ox - 7, oy - 6, ox, oy); ctx.quadraticCurveTo(ox + 7, oy + 6, ox + 14, oy); ctx.stroke(); }
+  const h = human(), z = cam.z, hw = vw / 2 / z, hh = vh / 2 / z;
+  const tgx = W > hw * 2 ? clamp(h.x, hw, W - hw) : W / 2, tgy = H > hh * 2 ? clamp(h.y, hh, H - hh) : H / 2;
+  cam.x += (tgx - cam.x) * 0.15; cam.y += (tgy - cam.y) * 0.15;
+  const k = z * dpr, ox = Math.round(dpr * vw / 2 - cam.x * k), oy = Math.round(dpr * vh / 2 - cam.y * k);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#2c76b4'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(k, 0, 0, k, ox, oy);
+  const x0 = cam.x - hw, x1 = cam.x + hw, y0 = cam.y - hh, y1 = cam.y + hh;
+  const tx0 = Math.max(0, Math.floor(x0 / TS)), tx1 = Math.min(GW - 1, Math.floor(x1 / TS)), ty0 = Math.max(0, Math.floor(y0 / TS)), ty1 = Math.min(GH - 1, Math.floor(y1 / TS));
+  const wf = ((t * 1.6) | 0) & 1;
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    const id = ty * GW + tx, c = terr[id]; let im;
+    if (c === T.DEEP) im = TILE.deep[wf]; else if (c === T.SHAL) im = TILE.shal[wf]; else if (c === T.RIVY) im = TILE.rivy[wf]; else if (c === T.RIVB) im = TILE.rivb[wf];
+    else if (c === T.WALL) im = TILE.wall; else if (c === T.BRIDGE) im = TILE.bridge;
+    else { const r = hash2(tx, ty, 3); const v = c === T.GRASS ? (r < 0.5 ? 0 : r < 0.75 ? 4 : r < 0.85 ? 5 : r < 0.92 ? 2 : r < 0.97 ? 1 : 3) : (r * 6) | 0; im = (c === T.GRASS ? TILE.grass : c === T.SAND ? TILE.sand : TILE.road)[v]; }
+    ctx.drawImage(im, tx * TS, ty * TS, TS, TS);
+    if (c <= T.SHAL && foamMask[id]) ctx.drawImage(TILE.foam[foamMask[id]], tx * TS, ty * TS, TS, TS);
   }
-  // 얕은 바다 + 땅
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(176,240,222,.32)'; ctx.lineWidth = 70; for (let i = 0; i < ALLLAND.length; i++) ctx.stroke(ALLLAND[i]);
-  ctx.strokeStyle = 'rgba(190,246,228,.5)'; ctx.lineWidth = 30; for (let i = 0; i < ALLLAND.length; i++) ctx.stroke(ALLLAND[i]);
-  ctx.fillStyle = '#ecdcae'; for (let i = 0; i < ALLLAND.length; i++) ctx.fill(ALLLAND[i]);
-  ctx.fillStyle = paper; for (let i = 0; i < ALLLAND.length; i++) ctx.fill(ALLLAND[i]);
-  ctx.strokeStyle = '#a88548'; ctx.lineWidth = 4; for (let i = 0; i < ALLLAND.length; i++) ctx.stroke(ALLLAND[i]);
-  // 강, 장성, 산
-  ctx.lineCap = 'round';
-  RIVERS.forEach(function (r) { ctx.strokeStyle = r.c; ctx.lineWidth = r.w; ctx.beginPath(); r.p.forEach(function (q, i) { i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); });
-  ctx.strokeStyle = '#8a7b66'; ctx.lineWidth = 13; ctx.beginPath(); WALL.forEach(function (q, i) { i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke();
-  ctx.strokeStyle = '#c9b999'; ctx.lineWidth = 6; ctx.setLineDash([9, 9]); ctx.stroke(); ctx.setLineDash([]);
-  MOUNTS.forEach(function (m) {
-    if (m[0] < x0 - 80 || m[0] > x1 + 80 || m[1] < y0 - 80 || m[1] > y1 + 80) return;
-    ctx.fillStyle = '#b4a27a'; ctx.beginPath(); ctx.moveTo(m[0] - 30, m[1] + 14); ctx.lineTo(m[0] - 4, m[1] - 28); ctx.lineTo(m[0] + 10, m[1] - 10); ctx.lineTo(m[0] + 18, m[1] - 20); ctx.lineTo(m[0] + 38, m[1] + 14); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff8e4'; ctx.beginPath(); ctx.moveTo(m[0] - 12, m[1] - 14); ctx.lineTo(m[0] - 4, m[1] - 28); ctx.lineTo(m[0] + 4, m[1] - 18); ctx.lineTo(m[0] - 2, m[1] - 14); ctx.closePath(); ctx.fill();
-  });
   // 위기 사건 / 협동 반경
   const cr = ERAS[S.era - 1].crisis, cn = NODEMAP[cr.node];
-  if (S.event.active && !S.event.done) { ctx.strokeStyle = 'rgba(214,40,40,' + (0.45 + 0.35 * Math.sin(t * 5)).toFixed(2) + ')'; ctx.lineWidth = 6; ctx.setLineDash([16, 10]); ctx.beginPath(); ctx.arc(cn.x, cn.y, 170, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-  if (S.coop && !S.coop.done) { const q = questById(S.coop.id), tn = NODEMAP[q.to]; ctx.strokeStyle = 'rgba(30,110,200,' + (0.5 + 0.3 * Math.sin(t * 5)).toFixed(2) + ')'; ctx.lineWidth = 5; ctx.setLineDash([12, 8]); ctx.beginPath(); ctx.arc(tn.x, tn.y, 150, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-  // 노드(마을) + 캐릭터를 y 순서로
-  const items = []; NODES.forEach(function (n) { if (n.x > x0 - 140 && n.x < x1 + 140 && n.y > y0 - 140 && n.y < y1 + 160) items.push({ y: n.y, n: n }); });
-  S.players.forEach(function (p) { items.push({ y: p.y, p: p }); });
-  items.sort(function (a, b) { return a.y - b.y; });
-  items.forEach(function (it) { if (it.n) drawNode(it.n, t); else drawChar(it.p, t); });
-  // 안내 링
+  ctx.lineWidth = 3; ctx.setLineDash([12, 8]);
+  if (S.event.active && !S.event.done) { ctx.strokeStyle = 'rgba(220,40,40,' + (0.5 + 0.35 * Math.sin(t * 5)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(cn.x, cn.y + 40, 230, 0, 7); ctx.stroke(); }
+  if (S.coop && !S.coop.done) { const q = questById(S.coop.id), tn = NODEMAP[q.to]; ctx.strokeStyle = 'rgba(30,110,220,' + (0.5 + 0.3 * Math.sin(t * 5)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(tn.x, tn.y + 40, 200, 0, 7); ctx.stroke(); }
+  ctx.setLineDash([]);
+  // 안내 링(바닥)
   const g = guide(h); lastGuide = g;
-  if (g.node) { const gn = NODEMAP[g.node]; ctx.strokeStyle = 'rgba(255,196,40,.95)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(gn.x, gn.y - 10, 62 + Math.sin(t * 5) * 6, 0, Math.PI * 2); ctx.stroke(); }
-  // 이동 목적지 표시
-  if (h.dest) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h.dest.x, h.dest.y, 14 + Math.sin(t * 8) * 3, 0, Math.PI * 2); ctx.stroke(); }
-  // 현재 조작 캐릭터 링
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(h.x, h.y + 4, 20, 8, 0, 0, Math.PI * 2); ctx.stroke();
+  if (g.node) { const gn = NODEMAP[g.node]; ctx.strokeStyle = 'rgba(255,205,60,.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(gn.x, gn.y + 44, 70 + Math.sin(t * 5) * 5, 34 + Math.sin(t * 5) * 3, 0, 0, 7); ctx.stroke(); }
+  if (h.dest) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(h.dest.x, h.dest.y, 12 + Math.sin(t * 8) * 3, 6 + Math.sin(t * 8) * 1.5, 0, 0, 7); ctx.stroke(); }
+  // 세워진 것 + 사람을 y 순서로
+  const items = [];
+  for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
+  S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
+  items.sort(function (a, b) { return a.y - b.y; });
+  items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(Math.round(h.x / 2) * 2, h.y + 2, 16, 6.5, 0, 0, 7); ctx.stroke();
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   NODES.forEach(function (n) {
-    const X = sx(n.x), Y = sy(n.y);
-    if (X < -90 || X > vw + 90 || Y < -50 || Y > vh + 60) return;
-    drawLabel(n.n[S.era - 1], X, Y + 26 * Math.max(z, 0.8), true);
-    // 마커
+    const X = sx(n.x), Y = sy(topY(n)) - 12;
+    if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;
+    drawLabel(n.n[S.era - 1], X, Y, true);
     let mark = '';
     if (n.t === 'town') {
       if (QUESTS.some(function (q) { return q.era === S.era && q.at === n.id && !q.coop && h.quests.indexOf(q.id) < 0 && h.done.indexOf(q.id) < 0; })) mark = '❗';
@@ -1040,12 +1313,12 @@ function render(t) {
     } else if (h.quests.some(function (id) { return questById(id).to === n.id; })) mark = '❓';
     if (S.event.active && !S.event.done && n.id === cr.node) mark = '⚠️';
     if (S.coop && !S.coop.done && questById(S.coop.id).to === n.id) mark = '🤝';
-    if (mark) { ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mark, X, Y - 62 * Math.max(z, 0.8) + Math.sin(t * 5) * 3); }
+    if (mark) { ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mark, X, Y - 26 + Math.sin(t * 5) * 3); }
   });
   const placed = []; const plist = S.players.slice().sort(function (a, b) { return a.y - b.y; });
   plist.forEach(function (p) {
-    const X = sx(p.x); let Y = sy(p.y) - 62 * Math.max(z, 0.8);
-    for (let k = 0; k < 4; k++) { let hit = false; for (let j = 0; j < placed.length; j++) if (Math.abs(placed[j][0] - X) < 120 && Math.abs(placed[j][1] - Y) < 24) { hit = true; break; } if (!hit) break; Y -= 25; }
+    const X = sx(p.x); let Y = sy(p.y) - 62 * z;
+    for (let q = 0; q < 4; q++) { let hit = false; for (let j = 0; j < placed.length; j++) if (Math.abs(placed[j][0] - X) < 120 && Math.abs(placed[j][1] - Y) < 24) { hit = true; break; } if (!hit) break; Y -= 25; }
     placed.push([X, Y]);
     if (X < -100 || X > vw + 100 || Y < -40 || Y > vh + 60) return;
     drawLabel(JOBS[p.job].ic + ' ' + p.fam + '가 ' + p.gen + '대', X, Y, true, 'rgba(255,248,230,.94)', p.id === humanSlot() ? '#1d4ed8' : '#3b2a14');
@@ -1058,10 +1331,10 @@ function render(t) {
   });
   // 화면 밖 목표 화살표
   if (g.node) {
-    const gn = NODEMAP[g.node], X = sx(gn.x), Y = sy(gn.y); const m = 70;
+    const gn = NODEMAP[g.node], X = sx(gn.x), Y = sy(gn.y + 40); const m = 70;
     if (X < m || X > vw - m || Y < 110 || Y > vh - 110) {
-      const cx = vw / 2, cy = vh / 2, dx = X - cx, dy = Y - cy, k = Math.min((vw / 2 - 90) / Math.abs(dx || 1), (vh / 2 - 130) / Math.abs(dy || 1));
-      const ax = cx + dx * k, ay = cy + dy * k, ang = Math.atan2(dy, dx);
+      const cx = vw / 2, cy = vh / 2, dx = X - cx, dy = Y - cy, kk = Math.min((vw / 2 - 90) / Math.abs(dx || 1), (vh / 2 - 130) / Math.abs(dy || 1));
+      const ax = cx + dx * kk, ay = cy + dy * kk, ang = Math.atan2(dy, dx);
       ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.fillStyle = '#ffc428'; ctx.strokeStyle = '#7a4e00'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-10, -16); ctx.lineTo(-4, 0); ctx.lineTo(-10, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
@@ -1069,11 +1342,17 @@ function render(t) {
 }
 /* 미니맵 */
 const mm = document.getElementById('mm'); const mmc = mm ? mm.getContext('2d') : null;
+let mmBase = null;
+function buildMini() {
+  mmBase = mkc(GW, GH); const g = mmBase.getContext('2d'); const col = ['#2c76b4', '#46acd5', '#79b84f', '#ecd8a2', '#cfa86a', '#d3af58', '#58b4dd', '#8a7f6e', '#a9763c'];
+  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { g.fillStyle = col[terr[ty * GW + tx]]; g.fillRect(tx, ty, 1, 1); }
+  WOBJ.forEach(function (o) { if (o.k === 'tree') { g.fillStyle = '#4a9440'; g.fillRect(Math.floor(o.x / TS), Math.floor(o.y / TS) - 1, 1, 1); } else if (o.k === 'mtn') { g.fillStyle = '#9a8f78'; g.fillRect(Math.floor(o.x / TS) - 1, Math.floor(o.y / TS) - 2, 3, 2); } });
+}
 function drawMini() {
-  if (!mmc || !mm.offsetParent) return; const w = mm.width, hh = mm.height, k = w / W;
-  mmc.clearRect(0, 0, w, hh); mmc.fillStyle = '#34aea4'; mmc.fillRect(0, 0, w, hh);
-  mmc.fillStyle = '#ecdcae'; Object.keys(LAND).forEach(function (kk) { mmc.beginPath(); LAND[kk].forEach(function (q, i) { i ? mmc.lineTo(q[0] * k, q[1] * k) : mmc.moveTo(q[0] * k, q[1] * k); }); mmc.closePath(); mmc.fill(); });
+  if (!mmc || !mm.offsetParent) return; if (!mmBase) buildMini(); const w = mm.width, hh = mm.height, k = w / W;
+  mmc.imageSmoothingEnabled = true; mmc.drawImage(mmBase, 0, 0, w, hh);
   const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { mmc.fillStyle = '#d62828'; mmc.beginPath(); mmc.arc(cn.x * k, cn.y * k, 4, 0, 7); mmc.fill(); }
+  NODES.forEach(function (n) { mmc.fillStyle = '#fff'; mmc.fillRect(n.x * k - 1, n.y * k - 1, 3, 3); });
   S.players.forEach(function (p) { mmc.fillStyle = p.color; mmc.beginPath(); mmc.arc(p.x * k, p.y * k, p.id === humanSlot() ? 4.5 : 3, 0, 7); mmc.fill(); if (p.id === humanSlot()) { mmc.strokeStyle = '#fff'; mmc.lineWidth = 1.5; mmc.stroke(); } });
 }
 
@@ -1362,9 +1641,9 @@ let down = null;
 cv.addEventListener('pointerdown', function (e) { if (S.view === 'teacher' || S.focus || M.open) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 cv.addEventListener('pointerup', function (e) {
   if (!down) return; const d = down; down = null; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
-  const p = human(); let hit = null, bd = 64 * 64;
-  NODES.forEach(function (n) { const X = sx(n.x), Y = sy(n.y) - 14 * cam.z; const dd = (X - e.clientX) * (X - e.clientX) + (Y - e.clientY) * (Y - e.clientY); if (dd < bd) { bd = dd; hit = n; } });
-  if (hit) { if (Math.hypot(hit.x - p.x, hit.y - p.y) < 100) UI.openNode(hit.id); else GSM.dispatch('MOVE_TO', { slot: p.id, x: hit.x, y: hit.y + 60, node: hit.id }); }
+  const p = human(); let hit = null, bd = 90 * 90;
+  NODES.forEach(function (n) { const X = sx(n.x), Y = sy(n.y - 50); const dd = (X - e.clientX) * (X - e.clientX) + (Y - e.clientY) * (Y - e.clientY); if (dd < bd) { bd = dd; hit = n; } });
+  if (hit) { if (Math.hypot(hit.x - p.x, hit.y - p.y) < 130) UI.openNode(hit.id); else GSM.dispatch('MOVE_TO', { slot: p.id, x: hit.x, y: hit.y + 60, node: hit.id }); }
   else GSM.dispatch('MOVE_TO', { slot: p.id, x: cam.x + (e.clientX - vw / 2) / cam.z, y: cam.y + (e.clientY - vh / 2) / cam.z });
 });
 (function joystick() {
@@ -1410,7 +1689,7 @@ function frame(now) {
     if (S.view === 'teacher') renderTeacher(); else { updateHUD(); const q = M.open && M.tab === 'do' && S.coop && !M.quiz ? $('coopLive') : null; if (q) { q.innerHTML = coopLive(questById(S.coop.id)); } }
   }
   if (S.view !== 'teacher') {
-    const n = nearNode(human(), 100); const id = n ? n.id + S.era : null;
+    const n = nearNode(human(), 130); const id = n ? n.id + S.era : null;
     if (id !== nearId) { nearId = id; const b = $('interact'); if (n) { b.textContent = (n.t === 'town' ? '🏮 ' : '🔎 ') + n.n[S.era - 1] + (n.t === 'town' ? ' 들어가기' : ' 살펴보기'); } b.hidden = !n; }
     if (M.open || !$('emotePop').hidden) $('interact').hidden = true; else $('interact').hidden = !nearId;
   } else $('interact').hidden = true;
@@ -1423,7 +1702,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand };
+window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS };
 
 })();
 </script>

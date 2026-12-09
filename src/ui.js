@@ -283,9 +283,9 @@ let down = null;
 cv.addEventListener('pointerdown', function (e) { if (S.view === 'teacher' || S.focus || M.open) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 cv.addEventListener('pointerup', function (e) {
   if (!down) return; const d = down; down = null; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
-  const p = human(); let hit = null, bd = 64 * 64;
-  NODES.forEach(function (n) { const X = sx(n.x), Y = sy(n.y) - 14 * cam.z; const dd = (X - e.clientX) * (X - e.clientX) + (Y - e.clientY) * (Y - e.clientY); if (dd < bd) { bd = dd; hit = n; } });
-  if (hit) { if (Math.hypot(hit.x - p.x, hit.y - p.y) < 100) UI.openNode(hit.id); else GSM.dispatch('MOVE_TO', { slot: p.id, x: hit.x, y: hit.y + 60, node: hit.id }); }
+  const p = human(); let hit = null, bd = 90 * 90;
+  NODES.forEach(function (n) { const X = sx(n.x), Y = sy(n.y - 50); const dd = (X - e.clientX) * (X - e.clientX) + (Y - e.clientY) * (Y - e.clientY); if (dd < bd) { bd = dd; hit = n; } });
+  if (hit) { if (Math.hypot(hit.x - p.x, hit.y - p.y) < 130) UI.openNode(hit.id); else GSM.dispatch('MOVE_TO', { slot: p.id, x: hit.x, y: hit.y + 60, node: hit.id }); }
   else GSM.dispatch('MOVE_TO', { slot: p.id, x: cam.x + (e.clientX - vw / 2) / cam.z, y: cam.y + (e.clientY - vh / 2) / cam.z });
 });
 (function joystick() {
@@ -331,7 +331,7 @@ function frame(now) {
     if (S.view === 'teacher') renderTeacher(); else { updateHUD(); const q = M.open && M.tab === 'do' && S.coop && !M.quiz ? $('coopLive') : null; if (q) { q.innerHTML = coopLive(questById(S.coop.id)); } }
   }
   if (S.view !== 'teacher') {
-    const n = nearNode(human(), 100); const id = n ? n.id + S.era : null;
+    const n = nearNode(human(), 130); const id = n ? n.id + S.era : null;
     if (id !== nearId) { nearId = id; const b = $('interact'); if (n) { b.textContent = (n.t === 'town' ? '🏮 ' : '🔎 ') + n.n[S.era - 1] + (n.t === 'town' ? ' 들어가기' : ' 살펴보기'); } b.hidden = !n; }
     if (M.open || !$('emotePop').hidden) $('interact').hidden = true; else $('interact').hidden = !nearId;
   } else $('interact').hidden = true;
@@ -344,4 +344,4 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand };
+window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS };
