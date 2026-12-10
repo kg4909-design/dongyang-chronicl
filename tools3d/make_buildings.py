@@ -78,10 +78,20 @@ def pine(name, big=1.0):
         parts.append(P(ell((x, y, z), (r * 1.25, r * 1.1, r * 0.5), 8, 5), (0.18, 0.4, 0.22)))
     parts.append(P(tube([(0.5, 0, 1.6, 0.06), (1.0, 0.1, 2.1, 0.04)], 6), br))
     finish(name, join(*parts), mat('vc', (1, 1, 1)), ROOT)
-def oak(name):
+def oak(name, tint=None):
     br = (0.4, 0.27, 0.16); parts = [P(tube([(0, 0, 0, 0.22), (0.05, 0, 1.2, 0.17), (0, 0.05, 2.0, 0.14)], 7), br), P(tube([(0, 0, 1.6, 0.08), (0.7, 0.1, 2.4, 0.05)], 6), br), P(tube([(0, 0, 1.7, 0.08), (-0.6, -0.1, 2.5, 0.05)], 6), br)]
     for (x, y, z, r, c) in [(0, 0, 3.0, 1.3, (0.3, 0.55, 0.22)), (0.9, 0.1, 2.7, 0.95, (0.35, 0.6, 0.25)), (-0.85, -0.15, 2.8, 0.9, (0.28, 0.5, 0.2)), (0.1, 0.5, 3.6, 0.85, (0.4, 0.64, 0.28)), (-0.1, -0.5, 3.4, 0.8, (0.33, 0.58, 0.24))]:
+        if tint: c = tuple(min(1, a * 0.45 + b) for a, b in zip(c, tint))
         parts.append(P(ell((x, y, z), (r, r * 0.95, r * 0.8), 8, 5), c))
+        if tint: parts.append(P(ell((x + 0.1, y, z + r * 0.45), (r * 0.7, r * 0.65, r * 0.4), 7, 4), tuple(min(1, a + 0.1) for a in c)))   # 윗면 밝은 잎
     finish(name, join(*parts), mat('vc', (1, 1, 1)), ROOT)
-for nm, fn in (('giwa', lambda: giwa('giwa')), ('main', lambda: giwa('main', w=6.6, d=4.4, wallh=1.9, big=True, pillar=(0.62, 0.17, 0.12), roofc=(0.17, 0.22, 0.25))), ('choga', lambda: choga('choga')), ('gate', lambda: gate('gate')), ('pine', lambda: pine('pine')), ('oak', lambda: oak('oak'))):
+def rock(name):
+    g = (0.5, 0.49, 0.47); parts = [P(ell((0, 0, 0.25), (0.6, 0.5, 0.38), 7, 5, rot=(0.1, 0.1, 0.5)), g), P(ell((0.45, 0.2, 0.15), (0.36, 0.3, 0.24), 6, 4), (0.56, 0.54, 0.5)), P(ell((-0.35, -0.25, 0.12), (0.28, 0.25, 0.18), 6, 4), (0.44, 0.43, 0.42)), P(ell((0, 0, 0.5), (0.4, 0.34, 0.14), 6, 4), (0.36, 0.52, 0.26))]
+    finish(name, join(*parts), mat('vc', (1, 1, 1)), ROOT)
+def flowers(name):
+    parts = []
+    for i, (x, y, c) in enumerate([(0, 0, (1, 0.95, 0.9)), (0.14, 0.08, (1, 0.85, 0.3)), (-0.12, 0.1, (1, 0.6, 0.7)), (0.05, -0.14, (0.75, 0.7, 1)), (-0.1, -0.08, (1, 0.95, 0.9))]):
+        h = 0.2 + 0.05 * (i % 3); parts.append(P(tube([(x, y, 0, 0.012), (x, y, h, 0.01)], 4), (0.3, 0.55, 0.22))); parts.append(P(ell((x, y, h + 0.02), (0.045, 0.045, 0.03), 6, 4), c)); parts.append(P(ell((x, y, h + 0.035), (0.016, 0.016, 0.012), 4, 3), (1, 0.8, 0.2)))
+    finish(name, join(*parts), mat('vc', (1, 1, 1)), ROOT)
+for nm, fn in (('giwa', lambda: giwa('giwa')), ('main', lambda: giwa('main', w=6.6, d=4.4, wallh=1.9, big=True, pillar=(0.62, 0.17, 0.12), roofc=(0.17, 0.22, 0.25))), ('choga', lambda: choga('choga')), ('sakura', lambda: oak('sakura', (0.78, 0.2, 0.38))), ('maple', lambda: oak('maple', (0.72, 0.28, -0.05))), ('rock', lambda: rock('rock')), ('flowers', lambda: flowers('flowers')), ('gate', lambda: gate('gate')), ('pine', lambda: pine('pine')), ('oak', lambda: oak('oak'))):
     ROOT = reset(); fn(); export(os.path.join(OUT, nm + '.glb'), vcol=True)

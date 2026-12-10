@@ -9,21 +9,23 @@ scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x8a8a40, 1.0)); const sun = new T
 const TG = (function () { const d = new Uint8Array([150, 205, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const GLN = 'vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h3(vec3(i,1.)).x,b=h3(vec3(i+vec2(1,0),1.)).x,c=h3(vec3(i+vec2(0,1),1.)).x,d=h3(vec3(i+vec2(1,1),1.)).x;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}';
 const mTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG });
-mTerrain.onBeforeCompile = function (sh) {   // 땅: 가파른 곳은 결이 있는 바위, 평지는 붓질 같은 풀빛 얼룩
+mTerrain.onBeforeCompile = function (sh) {
+  sh.uniforms.uT = WIND;   // 땅: 가파른 곳은 결이 있는 바위, 평지는 붓질 같은 풀빛 얼룩
   sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = position; vWN = normal;');
-  sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN;\n' + GLN + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  sh.fragmentShader = 'uniform float uT; varying vec3 vWP; varying vec3 vWN;\n' + GLN + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
    float sl = 1.0 - normalize(vWN).y; float nA = vn(vWP.xz * 0.35), nB = vn(vWP.xz * 1.6), nC = vn(vWP.xz * 5.0);
    float band = sin(vWP.y * 4.2 + nA * 5.0) * 0.5 + 0.5; vec3 rock = mix(vec3(0.62, 0.55, 0.46), vec3(0.42, 0.37, 0.34), band * 0.7 + nB * 0.3); rock = mix(rock, vec3(0.7, 0.66, 0.6), smoothstep(5.0, 9.0, vWP.y) * 0.5);
    float rm = smoothstep(0.26, 0.5, sl + (nB - 0.5) * 0.12); float snow = smoothstep(0.55, 0.9, diffuseColor.b + diffuseColor.g * 0.0);
    vec3 gcol = diffuseColor.rgb * (0.86 + 0.3 * nA) * (0.93 + 0.14 * nB) * (0.97 + 0.06 * nC);
    float streak = sin((vWP.x + vWP.z * 0.7) * 7.0 + nA * 6.0) * 0.025; gcol += streak;
-   diffuseColor.rgb = mix(gcol, rock, rm * (1.0 - snow * 0.85));`);
+   diffuseColor.rgb = mix(gcol, rock, rm * (1.0 - snow * 0.85));
+   float wl = vWP.y + 0.18 - sin(uT * 0.9 + vWP.x * 0.4) * 0.05; float foam = smoothstep(0.2, 0.0, abs(wl - 0.1)) * (0.45 + 0.9 * vn(vWP.xz * 3.0 + uT * 0.3)); foam *= step(0.5, foam + 0.12); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.99, 1.0), clamp(foam, 0.0, 0.85));`);
 };
 const world = new THREE.Group(); scene.add(world);
 /* ---- 하늘 · 구름 · 물 ---- */
 const sky = (function () { const g = new THREE.SphereGeometry(300, 32, 16), p = g.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color(0xd9ecf7), b = new THREE.Color(0x4f9ee0), c = new THREE.Color(); for (let i = 0; i < p.count; i++) { const t = Math.max(0, Math.min(1, p.getY(i) / 220)); c.copy(a).lerp(b, Math.pow(t, 0.6)); { const L = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1, d = (p.getX(i) * -0.5 + p.getY(i) * 0.85 + p.getZ(i) * 0.35) / L / 1.05, w = Math.pow(Math.max(0, d), 9); c.r += w * 0.5; c.g += w * 0.38; c.b += w * 0.1; const hz = Math.pow(1 - Math.min(1, Math.max(0, p.getY(i)) / 90), 3) * 0.1; c.r += hz * 0.5; c.g += hz * 0.3; } col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); m.renderOrder = -10; scene.add(m); return m; })();
 const clouds = new THREE.Group(); (function () { const g = new THREE.IcosahedronGeometry(1, 1), mt = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.94 }), mb = new THREE.MeshBasicMaterial({ color: 0xdfe9f4, fog: false, transparent: true, opacity: 0.94 }); for (let i = 0; i < 14; i++) { const grp = new THREE.Group(), a = i * 2.4, r = 70 + (i % 5) * 28; grp.position.set(Math.cos(a) * r, 55 + (i % 3) * 7, Math.sin(a) * r); grp.rotation.y = -a; for (let k = 0; k < 5; k++) { const bt = new THREE.Mesh(g, mb), up = new THREE.Mesh(g, mt), sx = 6 + ((i + k) % 3) * 2.5, ox = (k - 2) * 7 + (i % 2) * 2; bt.position.set(ox, -1, 0); bt.scale.set(sx * 1.05, sx * 0.4, sx * 0.7); up.position.set(ox, 0.7, 0); up.scale.set(sx, sx * 0.5 + (k === 2 ? 2 : 0), sx * 0.7); grp.add(bt, up); } clouds.add(grp); } scene.add(clouds); })();
-const water = (function () { const m = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), (function () { const mm = new THREE.MeshBasicMaterial({ color: 0x4aa8d8, transparent: true, opacity: 0.82 }); mm.onBeforeCompile = function (sh) { sh.uniforms.uT = WIND; sh.vertexShader = 'varying vec2 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.0)).xz;'); sh.fragmentShader = 'uniform float uT; varying vec2 vW;\n' + GLN + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float a1 = vn(vW * 0.5 + vec2(uT * 0.12, uT * 0.07)), a2 = vn(vW * 1.3 - vec2(uT * 0.17, uT * 0.1)); float sp = smoothstep(0.6, 0.78, a1 * 0.55 + a2 * 0.6); diffuseColor.rgb = mix(diffuseColor.rgb * (0.92 + 0.16 * a1), vec3(0.85, 0.96, 1.0), sp * 0.55);'); }; return mm; })()); m.rotation.x = -Math.PI / 2; m.position.y = -0.18; scene.add(m); return m; })();
+const water = (function () { const m = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), (function () { const mm = new THREE.MeshBasicMaterial({ color: 0x4aa8d8, transparent: true, opacity: 0.82 }); mm.onBeforeCompile = function (sh) { sh.uniforms.uT = WIND; sh.vertexShader = 'varying vec2 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.0)).xz;'); sh.fragmentShader = 'uniform float uT; varying vec2 vW;\n' + GLN + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float a1 = vn(vW * 0.5 + vec2(uT * 0.12, uT * 0.07)), a2 = vn(vW * 1.3 - vec2(uT * 0.17, uT * 0.1)); float sp = smoothstep(0.7, 0.8, a1 * 0.5 + a2 * 0.62); diffuseColor.rgb = mix(diffuseColor.rgb * (0.92 + 0.14 * a1), vec3(0.82, 0.95, 1.0), sp * 0.4);'); }; return mm; })()); m.rotation.x = -Math.PI / 2; m.position.y = -0.18; scene.add(m); return m; })();
 /* ---- 나무 (인스턴싱) ---- */
 const pineG = new THREE.ConeGeometry(0.95, 2.6, 6); pineG.translate(0, 2.4, 0); const roundG = new THREE.IcosahedronGeometry(1.15, 0); roundG.translate(0, 2.3, 0); const trunkG = new THREE.CylinderGeometry(0.16, 0.22, 1.5, 5); trunkG.translate(0, 0.75, 0);
 const TMAX = 3200, pines = new THREE.InstancedMesh(pineG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0xffffff }), TMAX), rounds = new THREE.InstancedMesh(roundG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0xffffff }), TMAX), trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0x7a5230 }), TMAX * 2);
@@ -31,14 +33,14 @@ const TMAX = 3200, pines = new THREE.InstancedMesh(pineG, new THREE.MeshToonMate
 const TCH = new Map(); TREES.forEach(function (o) { const k = Math.floor(o.x / TS / CS) + ',' + Math.floor(o.y / TS / CS); (TCH.get(k) || TCH.set(k, []).get(k)).push(o); });
 const dm = new THREE.Object3D(), tc = new THREE.Color(); let treeKey = '';
 function refreshTrees(ccx, ccz, rad) {
-  const key = ccx + ',' + ccz + ',' + rad; if (key === treeKey) return; treeKey = key; let np = 0, nr = 0, nt = 0; const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
+  const key = ccx + ',' + ccz + ',' + rad; if (key === treeKey) return; treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
   for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) { const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
     const o = L[q], x = o.x / TS, z = o.y / TS - 0.25, h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
     if (np + nr >= MX) break; dm.position.set(x, h - 0.05, z); dm.rotation.set(0, r * 6.28, 0); dm.scale.set(s, s * (0.9 + r * 0.4), s); dm.updateMatrix();
-    if (use) { if (o.v === 1) { ST.pine.setMatrixAt(np, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.2, 0.85 + r * 0.25); ST.pine.setColorAt(np++, tc); } else { ST.oak.setMatrixAt(nr, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.25, 0.8 + r * 0.25); ST.oak.setColorAt(nr++, tc); } continue; }
+    if (use) { if (o.v === 1) { ST.pine.setMatrixAt(np, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.2, 0.85 + r * 0.25); ST.pine.setColorAt(np++, tc); } else { const r2 = hash2(o.x, o.y, 17); tc.setRGB(0.9 + r * 0.2, 0.92 + r * 0.16, 0.9 + r * 0.18); if (r2 < 0.07 && ns < 399) { ST.sakura.setMatrixAt(ns, dm.matrix); ST.sakura.setColorAt(ns++, tc); } else if (r2 < 0.14 && nm < 399) { ST.maple.setMatrixAt(nm, dm.matrix); ST.maple.setColorAt(nm++, tc); } else { ST.oak.setMatrixAt(nr, dm.matrix); ST.oak.setColorAt(nr++, tc); } } continue; }
     trunks.setMatrixAt(nt++, dm.matrix);
     if (o.v === 1) { pines.setMatrixAt(np, dm.matrix); tc.setHSL(0.36 + r * 0.04, 0.45, 0.24 + r * 0.1); pines.setColorAt(np++, tc); } else { rounds.setMatrixAt(nr, dm.matrix); tc.setHSL(0.24 + r * 0.08, 0.5, 0.34 + r * 0.1); rounds.setColorAt(nr++, tc); } } }
-  if (use) { ST.pine.count = np; ST.oak.count = nr; [ST.pine, ST.oak].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); return; }
+  if (use) { ST.pine.count = np; ST.oak.count = nr; ST.sakura.count = ns; ST.maple.count = nm; [ST.pine, ST.oak, ST.sakura, ST.maple].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); return; }
   pines.count = np; rounds.count = nr; trunks.count = nt; [pines, rounds, trunks].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
 }
 /* ---- 마을 건물 (인스턴싱) ---- */
@@ -72,6 +74,11 @@ function refreshGrass(px, pz, R) {
     const tx = Math.floor(x), tz = Math.floor(z); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] > 0 && hash2(i, j, 44) < 0.7) continue; const h = hgt(x, z); if (h > 3) continue;
     dm.position.set(x, h - 0.02, z); dm.rotation.set(0, hash2(i, j, 45) * 6.28, 0); const s = 0.8 + hash2(i, j, 46) * 0.7; dm.scale.set(s, s, s); dm.updateMatrix(); grass.setMatrixAt(n, dm.matrix); tc.setHSL(0.2 + hash2(i, j, 47) * 0.09, 0.5, 0.4 + hash2(i, j, 48) * 0.12); grass.setColorAt(n++, tc);
   }
+  if (ST.on) { let nf = 0, nk = 0; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const r = hash2(i, j, 71); if (r > 0.5) continue; const x = (i + hash2(i, j, 72)) * sp2, z = (j + hash2(i, j, 73)) * sp2; if (Math.hypot(x - px, z - pz) > R) continue; const tx = Math.floor(x), tz = Math.floor(z); const tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(x, z); if (h < 0.02 || h > 6) continue;
+      const big = r < 0.1; dm.position.set(x, h - 0.03, z); dm.rotation.set(0, hash2(i, j, 74) * 6.28, 0); const s = big ? 0.8 + hash2(i, j, 75) * 1.0 : 0.9 + hash2(i, j, 75) * 0.5; dm.scale.set(s, big ? s * 0.8 : s, s); dm.updateMatrix();
+      if (big && nk < 699) { ST.rock.setMatrixAt(nk++, dm.matrix); } else if (!big && tt === T.GRASS && nf < 1499 && TREEN[tz * GW + tx] === 0) { ST.flowers.setMatrixAt(nf++, dm.matrix); } }
+    ST.rock.count = nk; ST.flowers.count = nf; ST.rock.instanceMatrix.needsUpdate = true; ST.flowers.instanceMatrix.needsUpdate = true; }
   grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 }
 /* ---- 플레이어 ---- */
@@ -86,7 +93,7 @@ const hero = new THREE.Group(), HM = {}, OLM = new THREE.MeshBasicMaterial({ col
 })();
 /* ---- 떠다니는 꽃가루 ---- */
 const PN = 90, pPos = new Float32Array(PN * 3), pSeed = []; for (let i = 0; i < PN; i++) pSeed.push([Math.random() * 6.28, Math.random() * 6.28, 3 + Math.random() * 12, Math.random() * 5]);
-const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); const pollen = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xfff4b0, size: 0.09, transparent: true, opacity: 0.85, depthWrite: false })); pollen.frustumCulled = false; scene.add(pollen);
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); const pollen = new THREE.Points(pGeo, (function () { const pm = new THREE.PointsMaterial({ color: 0xfff4b0, size: 0.09, transparent: true, opacity: 0.85, depthWrite: false }); pm.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n vec2 pc = gl_PointCoord - 0.5; float pd = dot(pc, pc); if (pd > 0.25) discard;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= smoothstep(0.25, 0.04, pd);'); }; return pm; })()); pollen.frustumCulled = false; scene.add(pollen);
 function pollenUpdate() { const t = G3.t; for (let i = 0; i < PN; i++) { const q = pSeed[i]; pPos[i * 3] = G3.x + Math.cos(q[0] + t * 0.12) * q[2]; pPos[i * 3 + 2] = G3.z + Math.sin(q[0] * 1.3 + t * 0.1) * q[2]; pPos[i * 3 + 1] = G3.y + 0.8 + q[3] * 0.7 + Math.sin(t * 0.8 + q[1]) * 0.6; } pGeo.attributes.position.needsUpdate = true; }
 /* ---- 멀리서 보이는 목표: 마을 빛기둥 ---- */
 const beacons = (function () { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.32, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }), cy = new THREE.CylinderGeometry(0.5, 1.4, 70, 8, 1, true); cy.translate(0, 35, 0); const sel = []; NODES.forEach(function (n) { if (n.t !== 'town') return; for (let i = 0; i < sel.length; i++) if (Math.hypot(sel[i].x - n.x, sel[i].y - n.y) < 26 * TS) return; sel.push(n); });
@@ -185,7 +192,7 @@ function animalUpdate(dt) {
 }
 
 /* ---- 정적 모델(집·성문·나무): 같은 모델을 인스턴싱으로 한 번에 그린다 ---- */
-const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak'], ST = {};
+const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak', 'sakura', 'maple', 'rock', 'flowers'], ST = {};
 function loadStatic(name, b64) {
   const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
@@ -194,7 +201,7 @@ const SMAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, s
 function mkInst(geo, max) { const m = new THREE.InstancedMesh(geo, SMAT, max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); return m; }
 function staticReady() {
   if (!STATIC_NAMES.every(function (n) { return STPL[n]; }) || ST.on) return; ST.on = 1;
-  ST.pine = mkInst(STPL.pine, 1800); ST.oak = mkInst(STPL.oak, 1800); [pines, rounds, trunks].forEach(function (m) { m.visible = false; }); treeKey = '';
+  ST.pine = mkInst(STPL.pine, 1800); ST.oak = mkInst(STPL.oak, 1800); ST.sakura = mkInst(STPL.sakura, 400); ST.maple = mkInst(STPL.maple, 400); ST.rock = mkInst(STPL.rock, 700); ST.flowers = mkInst(STPL.flowers, 1500); [pines, rounds, trunks].forEach(function (m) { m.visible = false; }); treeKey = '';
   oldBuild.forEach(function (m) { m.visible = false; });
   const kinds = { giwa: [], choga: [], main: [], gate: [] }; BUILD.forEach(function (b) { const r = hash2(b.x, b.y, 9); const k = b.k === 'main' ? 'main' : b.k === 'gate' ? 'gate' : (b.reg === 'kr' ? (r < 0.5 ? 'giwa' : 'choga') : 'giwa'); kinds[k].push(b); });
   const SC = { giwa: 0.62, choga: 0.62, main: 0.72, gate: 0.85 }, o3 = new THREE.Object3D(); ST.build = [];
