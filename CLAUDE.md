@@ -77,3 +77,5 @@
 - BotW풍 분위기: 3단 툰 셰이딩(MeshToonMaterial+gradientMap), 캐릭터 뒤집은 껍질 외곽선, 따뜻한 햇빛, 풀 바람(onBeforeCompile), 꽃가루 Points, 마을 빛기둥(안개 무시), 가감속+달리기 시 카메라 멀어짐·시야각 증가.
 - 3D에서 물 진입 차단: 2D 충돌(walkable)만으로는 얕은 물이 걸어지므로 `dry()`로 지면 높이>-0.05(다리 제외)를 추가 검사한다. 풀은 원뿔 대신 4날 풀잎 다발(아래 어둡고 끝 밝게, 양면)로 만든다.
 - 상자(박스) 조합 캐릭터는 로블록스처럼 보인다 → 젤다풍은 실제 .glb 캐릭터 모델 필요(사용자 제공/생성 후 연결).
+- 주인공 모델: `python3 tools3d/make_hero.py`(Blender bpy, pip로 설치 가능)가 `public/models/hero.glb` 생성 → build3d.py가 base64로 HTML에 내장. 메시 이름 `<슬롯>_<아이디>__<부위>`(top/bottom/shoes/hair), 게임에서 `setOutfit(슬롯,아이디)`로 갈아입기. 관절 노드 head/armL/armR/legL/legR는 코드로 흔든다.
+- Blender: 관절 empty 만든 뒤 `view_layer.update()` 해야 matrix_world가 맞아 메시 부모 연결이 안 틀어진다(안 하면 팔이 머리 위로 뜸). 머리 부품은 월드 좌표로 옮겨 만든다.

@@ -6,7 +6,7 @@ const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas: canvas, ant
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.2, 400);
 const FOGC = new THREE.Color(0xd9ecf7); scene.background = FOGC.clone(); scene.fog = new THREE.Fog(FOGC, 45, 175);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x8a8a40, 1.0)); const sun = new THREE.DirectionalLight(0xffdfa0, 1.25); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
-const TG = (function () { const d = new Uint8Array([90, 170, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const TG = (function () { const d = new Uint8Array([150, 205, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const mTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG });
 const world = new THREE.Group(); scene.add(world);
 /* ---- 하늘 · 구름 · 물 ---- */
@@ -77,6 +77,29 @@ function pollenUpdate() { const t = G3.t; for (let i = 0; i < PN; i++) { const q
 /* ---- 멀리서 보이는 목표: 마을 빛기둥 ---- */
 const beacons = (function () { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.32, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }), cy = new THREE.CylinderGeometry(0.5, 1.4, 70, 8, 1, true); cy.translate(0, 35, 0); const sel = []; NODES.forEach(function (n) { if (n.t !== 'town') return; for (let i = 0; i < sel.length; i++) if (Math.hypot(sel[i].x - n.x, sel[i].y - n.y) < 26 * TS) return; sel.push(n); });
   sel.slice(0, 14).forEach(function (n) { const c = new THREE.Mesh(cy, m); c.position.set(n.x / TS, hgt(n.x / TS, n.y / TS), n.y / TS); g.add(c); }); scene.add(g); return g; })();
+
+/* ---- 주인공 모델(.glb) 불러오기 + 옷 갈아입기 ----
+   메시 이름 규칙: <슬롯>_<아이디>__<부위>  (슬롯 top/bottom/shoes/hair), skin__*, face__* 는 항상 보임.
+   관절 노드: head, armL, armR, legL, legR */
+const OUTFIT = { top: 'hanbok_white', bottom: 'hanbok_white', shoes: 'beoseon_white', hair: 'sangtu_black' };
+const HJ = {}, HMESH = [];
+function setOutfit(slot, id) { if (id) OUTFIT[slot] = id; else delete OUTFIT[slot]; HMESH.forEach(function (m) { if (m.userData.slot === slot) m.visible = (m.userData.id === OUTFIT[slot]); }); }
+function olMat() { const m = new THREE.MeshBasicMaterial({ color: 0x1c1a24, side: THREE.BackSide }); m.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * 0.011;'); }; return m; }
+function loadHero(buf) {
+  new THREE.GLTFLoader().parse(buf, '', function (gltf) {
+    const g = gltf.scene, OL = olMat(), outs = [];
+    g.traverse(function (o) {
+      if (['head', 'armL', 'armR', 'legL', 'legR'].indexOf(o.name) >= 0) HJ[o.name] = o;
+      if (!o.isMesh) return; const n = o.name, k = n.split('__')[0], i = k.indexOf('_'); o.userData.slot = i > 0 ? k.slice(0, i) : k; o.userData.id = i > 0 ? k.slice(i + 1) : '';
+      const old = o.material; o.material = new THREE.MeshToonMaterial({ color: old.color.clone(), gradientMap: TG, emissive: old.color.clone().multiplyScalar(0.3) }); o.geometry.computeVertexNormals();
+      const ol = new THREE.Mesh(o.geometry, OL); ol.userData.olFor = o; outs.push(ol); HMESH.push(o);
+    });
+    outs.forEach(function (ol) { const o = ol.userData.olFor; o.add(ol); ol.userData.slot = o.userData.slot; ol.userData.id = o.userData.id; });
+    hero.children.slice().forEach(function (c) { if (c !== HM.sh) hero.remove(c); });
+    g.scale.setScalar(0.92); hero.add(g); HM.model = g; HM.glb = 1; Object.keys(OUTFIT).forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
+  }, function (e) { console.error('hero glb', e); });
+}
+if (window.__HERO_GLB) { const bin = atob(window.__HERO_GLB), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); loadHero(u8.buffer); }
 /* ---- 땅 조각 관리 ---- */
 let curChunk = '';
 function wantLod(dx, dz) { return Math.max(Math.abs(dx), Math.abs(dz)) <= 1 ? 0 : 1; }
@@ -137,7 +160,9 @@ function step(dt) {
   if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12); G3.walk += dt * sp * 2.1; G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; } }
   const gh = hgt(G3.x, G3.z); G3.y += (gh - G3.y) * Math.min(1, dt * 14);
   // 캐릭터 그리기
-  hero.position.set(G3.x, G3.y, G3.z); hero.rotation.y = G3.face; const sw = Math.sin(G3.walk) * 0.8 * G3.moving; HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving;
+  hero.position.set(G3.x, G3.y, G3.z); hero.rotation.y = G3.face; const sw = Math.sin(G3.walk) * 0.8 * G3.moving;
+  if (HM.glb) { HJ.legL.rotation.x = -sw; HJ.legR.rotation.x = sw; HJ.armL.rotation.x = sw * 0.9; HJ.armR.rotation.x = -sw * 0.9; HJ.head.rotation.x = Math.sin(G3.t * 1.6) * 0.02; HM.model.position.y = Math.abs(Math.cos(G3.walk)) * 0.05 * G3.moving + Math.sin(G3.t * 1.8) * 0.006; HM.model.rotation.z = Math.sin(G3.walk) * 0.04 * G3.moving; }
+  else { HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving; }
   // 카메라
   const intro = Math.min(1, G3.intro), ease = intro * intro * (3 - 2 * intro), dist = G3.dist * (1.6 - 0.6 * ease) * (1 + 0.14 * Math.min(1, G3.spd / 5.4)), pit = G3.pitch * (0.35 + 0.65 * ease), cp = Math.cos(pit);
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
@@ -165,5 +190,5 @@ function boot() {
   syncChunks(true); G3.started = 1; $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });

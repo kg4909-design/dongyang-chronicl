@@ -3,6 +3,8 @@
 import pathlib
 root = pathlib.Path(__file__).parent
 r = lambda p: (root / p).read_text(encoding='utf8')
+import base64
+glb = base64.b64encode((root / 'public/models/hero.glb').read_bytes()).decode()
 game = '(function(){\n"use strict";\n' + r('src/data.js') + '\n' + r('src/geo.js') + '\n' + r('src/world.js') + '\n' + r('src3d/world3d.js') + '\n' + r('src3d/main3d.js') + '\n})();'
 html = f'''<!DOCTYPE html>
 <html lang="ko">
@@ -19,6 +21,9 @@ html = f'''<!DOCTYPE html>
 {r('src3d/body3d.html')}
 <script>
 {r('vendor/three-lite.js')}
+</script>
+<script>
+window.__HERO_GLB='{glb}';
 </script>
 <script>
 {r('src/bwj-brand.js')}
