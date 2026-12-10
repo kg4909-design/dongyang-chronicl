@@ -37,7 +37,12 @@ function mkFoeHuman(f) {
     if (o.visible === false) return;
   });
   const g = new THREE.Group(); g.add(m); const sc = big ? 1.35 : 1; g.scale.setScalar(sc);
-  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8, 0, 6.283, 0, 1.3), mkToon(new THREE.Color(F.hat))); hat.position.set(0, 0.34, 0); J.head && J.head.add(hat);
+  const hc = mkToon(new THREE.Color(F.hat)); let hat;
+  if (F.hk === 'cone') { hat = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.26, 14), hc); hat.position.set(0, 0.42, 0); }   // 왜구: 삿갓
+  else if (F.hk === 'band') { hat = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.05, 6, 16), hc); hat.rotation.x = Math.PI / 2; hat.position.set(0, 0.3, 0); }   // 홍건·황건: 머리띠
+  else if (F.hk === 'fur') { hat = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8, 0, 6.283, 0, 1.35), hc); hat.scale.set(1.12, 0.95, 1.12); hat.position.set(0, 0.32, 0); const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.1, 12), mkToon(0x5a4630)); fl.position.y = -0.08; hat.add(fl); }   // 북방: 털모자
+  else { hat = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8, 0, 6.283, 0, 1.3), hc); hat.position.set(0, 0.34, 0); }
+  J.head && J.head.add(hat);
   const sash = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.04, 6, 14), mkToon(acc)); sash.rotation.x = Math.PI / 2; sash.position.set(0, 0.38, 0); J.spine && J.spine.add(sash);
   if (f.type === 'archer') { const bow = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 5, 14, Math.PI), M_WOOD); bow.rotation.set(0, 0, Math.PI / 2); bow.position.set(0.0, -0.05, 0.1); J.elbowL && J.elbowL.add(bow); }
   else { const sw = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.02), M_GRAY); sw.position.y = -0.38; const gr = new THREE.Group(); gr.add(sw); gr.rotation.x = -1.2; gr.position.set(0, -0.12, 0); J.elbowR && J.elbowR.add(gr); }
@@ -47,6 +52,13 @@ function mkFoeBeast(f) {
   const o = mkAnimal(f.type); if (!o) return null; scene.remove(o.g); const g = o.g; g.scale.setScalar(FTYPEv(f).size * 1.0);
   const mats = []; g.traverse(function (n) { if (n.isMesh && n.material && n.material.side !== THREE.BackSide) { n.material = n.material.clone(); mats.push(n.material); } });
   return { g: g, J: o.J, mats: mats, kind: 'beast', sp: f.type, v: 0, ph: 0, face: 0, px: f.x, pz: f.y };
+}
+function mkFoeRider(f) {   // 북방 기마병: 말 + 위에 탄 병사
+  const hs = mkAnimal('horse'); if (!hs) return null; scene.remove(hs.g); const hu = mkFoeHuman(f); if (!hu) return null;
+  const g = hs.g; g.scale.setScalar(1.0); hu.g.scale.setScalar(0.72); hu.g.position.set(0, 1.0, -0.05); g.add(hu.g);
+  const mats = []; g.traverse(function (n) { if (n.isMesh && n.material && n.material.side !== THREE.BackSide && hu.mats.indexOf(n.material) < 0) { n.material = n.material.clone(); mats.push(n.material); } });
+  hu.J.legL && (hu.J.legL.rotation.x = -1.2, hu.J.legR.rotation.x = -1.2);
+  return { g: g, J: hs.J, mats: mats.concat(hu.mats), kind: 'beast', sp: 'horse', v: 0, ph: 0, face: 0, px: f.x, pz: f.y, rider: hu };
 }
 function FTYPEv(f) { return CBT.FTYPE[f.type] || { size: 1, rng: 56, cone: 0.6, wind: 0.5 }; }
 function mkTele(f, o) {
@@ -84,7 +96,7 @@ function foesUpdate(dt) {
   CB.foes.forEach(function (f) {
     if (f.dead < 0) return; const x = f.x / TS, z = f.y / TS, d = Math.hypot(x - G3.x, z - G3.z); if (d > 55) return;
     let o = FOE3.get(f);
-    if (!o) { if (cnt >= 34) return; o = f.type === 'dummy' ? mkDummy() : (CBT.FTYPE[f.type] && CBT.FTYPE[f.type].beast ? mkFoeBeast(f) : mkFoeHuman(f)); if (!o) return; o.g.position.set(x, hgt(x, z), z); o.px = f.x; o.pz = f.y; cbRoot.add(o.g); if (o.kind !== 'dummy') mkTele(f, o); FOE3.set(f, o); cnt++; }
+    if (!o) { if (cnt >= 34) return; o = f.type === 'dummy' ? mkDummy() : f.type === 'rider' ? mkFoeRider(f) : (CBT.FTYPE[f.type] && CBT.FTYPE[f.type].beast ? mkFoeBeast(f) : mkFoeHuman(f)); if (!o) return; o.g.position.set(x, hgt(x, z), z); o.px = f.x; o.pz = f.y; cbRoot.add(o.g); if (o.kind !== 'dummy') mkTele(f, o); FOE3.set(f, o); cnt++; }
     seen.add(f);
     const gy = Math.max(hgt(x, z), WATER_Y - 0.5), dx = f.x - o.px, dz = f.y - o.pz, mv = Math.hypot(dx, dz) / TS; o.px = f.x; o.pz = f.y;
     o.v += ((mv / Math.max(dt, 0.001)) - o.v) * Math.min(1, dt * 8); o.g.position.set(x, gy, z);
@@ -93,6 +105,7 @@ function foesUpdate(dt) {
     let df = tf - o.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; o.face += df * Math.min(1, dt * 10); o.g.rotation.y = o.face;
     if (o.kind === 'dummy') { o.m.rotation.z = Math.sin(f.wob * 40) * f.wob * 0.9; foeFlash(o, false); return; }
     foePose(o, f, dt); foeFlash(o, f.flash > 0);
+    if (o.rider) { const R = o.rider.J, k = f.st === 'wind' ? Math.min(1, f.t / (FTYPEv(f).wind || 0.5)) : 0; if (R.armR) { R.armR.rotation.x = -0.6 - 1.9 * k; R.elbowR.rotation.x = -0.5; R.armL.rotation.x = -0.5; R.spine.rotation.x = 0.12 + 0.2 * k; } }
     // 쓰러짐
     const body = o.kind === 'human' ? o.m : o.g; if (f.dead > 0) { const k = Math.min(1, (1.1 - f.dead) / 0.25); body.rotation.x = -1.45 * k; o.g.position.y = gy + (o.kind === 'human' ? 0.1 * k : 0); } else body.rotation.x = 0;
     // 예고 표시(빨간 부채꼴/원) · 느낌표
@@ -151,15 +164,15 @@ function fxUpdate(dt) {
       const wx = fx.x / TS, wz = (fx.y + 48) / TS; SAYV.set(wx, hgt(wx, wz) + 1.7 + fx.t * 1.3, wz).project(cam);
       if (SAYV.z > 1) o.style.display = 'none'; else { o.style.display = 'block'; o.style.left = ((SAYV.x * 0.5 + 0.5) * innerWidth) + 'px'; o.style.top = ((-SAYV.y * 0.5 + 0.5) * innerHeight) + 'px'; o.style.opacity = Math.max(0, 1 - fx.t / 0.9); }
     } else if (fx.k === 'slash') {
-      if (!o) { const A = fx.a, h = fx.half, r = fx.r / TS; o = new THREE.Mesh(new THREE.RingGeometry(r * 0.55, r, 20, 1, -A - h, 2 * h), new THREE.MeshBasicMaterial({ color: fx.big ? 0xffe08a : 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false })); o.rotation.x = -Math.PI / 2; o.position.set(fx.x / TS, hgt(G3.x, G3.z) + 0.8, (fx.y + 16) / TS); cbRoot.add(o); FXMAP.set(fx, o); }
-      o.material.opacity = Math.max(0, 0.85 * (1 - fx.t / 0.26)); o.position.set(G3.x, G3.y + 0.7, G3.z);
+      if (!o) { const A = fx.a, h = fx.half, r = fx.r / TS; o = new THREE.Mesh(new THREE.RingGeometry(r * 0.8, r * 0.98, 24, 1, -A - h, 2 * h), new THREE.MeshBasicMaterial({ color: fx.big ? 0xffd45a : 0xeaf6ff, transparent: true, side: THREE.DoubleSide, depthWrite: false })); o.rotation.x = -Math.PI / 2 + 0.3; o.position.set(fx.x / TS, hgt(G3.x, G3.z) + 0.8, (fx.y + 16) / TS); cbRoot.add(o); FXMAP.set(fx, o); }
+      o.material.opacity = Math.max(0, 0.7 * (1 - fx.t / 0.22)); o.position.set(G3.x, G3.y + 0.45, G3.z);
     } else if (fx.k === 'ring' || fx.k === 'boom') {
       if (!o) { o = fx.k === 'ring' ? new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, side: THREE.DoubleSide, depthWrite: false })) : new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, depthWrite: false })); if (fx.k === 'ring') o.rotation.x = -Math.PI / 2; o.position.set(fx.x / TS, hgt(fx.x / TS, fx.y / TS) + 0.15, fx.y / TS); cbRoot.add(o); FXMAP.set(fx, o); }
       const k = Math.min(1, fx.t / (fx.k === 'ring' ? 0.26 : 0.5)), R = (fx.k === 'ring' ? 90 : 95) / TS * (0.3 + 0.7 * k); o.scale.setScalar(R); o.material.opacity = 0.8 * (1 - k);
     } else if (fx.k === 'sp') { pts.push(fx.x / TS, hgt(fx.x / TS, fx.y / TS) + 0.9, fx.y / TS); }
   });
   FXMAP.forEach(function (o, fx) { if (live.has(fx)) return; if (o.parentNode) o.parentNode.removeChild(o); else { cbRoot.remove(o); o.geometry.dispose(); o.material.dispose(); } FXMAP.delete(fx); });
-  if (!POOL.sp) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(96 * 3), 3)); POOL.sp = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2a0, size: 0.14, depthWrite: false })); POOL.sp.frustumCulled = false; cbRoot.add(POOL.sp); }
+  if (!POOL.sp) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(96 * 3), 3)); POOL.sp = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2a0, size: 0.16, depthWrite: false, map: DOTTEX, transparent: true, alphaTest: 0.3 })); POOL.sp.frustumCulled = false; cbRoot.add(POOL.sp); }
   const a = POOL.sp.geometry.attributes.position, n = Math.min(96, pts.length / 3); for (let i = 0; i < n * 3; i++) a.array[i] = pts[i]; POOL.sp.geometry.setDrawRange(0, n); a.needsUpdate = true;
 }
 
@@ -175,18 +188,43 @@ function tagsUpdate() {
 
 /* ---------- 주인공: 칼·방패·구르기·기절 자세 ---------- */
 let swordG = null, shieldG = null;
+const DOTTEX = (function () { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 2, 16, 16, 15); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(16, 16, 15, 0, 6.283); g.fill(); return new THREE.CanvasTexture(c); })();
+let swordHand = false, shT = 0;
 function heroGear() {
-  if (swordG || !HJ.elbowR) return;
-  const sw = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.75, 0.025), M_GRAY), gd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.06), M_WOOD), gr = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), M_WOOD);
-  sw.position.y = -0.5; gd.position.y = -0.13; gr.position.y = -0.04; swordG = new THREE.Group(); swordG.add(sw, gd, gr); swordG.rotation.x = -1.35; swordG.position.set(0, -0.12, 0); HJ.elbowR.add(swordG); swordG.visible = false;
-  shieldG = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), mkToon(0x9a6a2a)); shieldG.rotation.x = Math.PI / 2; shieldG.position.set(0, 0.5, 0.3); HJ.spine.add(shieldG); shieldG.visible = false;
+  if (swordG || !HJ.elbowR || !HM.model) return;
+  const steel = mkToon(0xe8edf5, 0x3a4048), gold = mkToon(0xd9b04a, 0x2a2210);
+  swordG = new THREE.Group();
+  const bl = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.62, 0.022), steel); bl.position.y = 0.4;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0375, 0.12, 4), steel); tip.rotation.y = Math.PI / 4; tip.scale.set(1, 1, 0.3); tip.position.y = 0.77;
+  const gd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.06), gold); gd.position.y = 0.085;
+  const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.16, 6), M_WOOD);
+  const pm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), gold); pm.position.y = -0.09;
+  swordG.add(bl, tip, gd, gr, pm); swordG.visible = true; HM.model.add(swordG);
+  // 방패: 평소엔 등에 걸고, 막기를 누르면 앞으로 든다
+  shieldG = new THREE.Group();
+  const fc = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 14), mkToon(0x9a6a2a)); fc.rotation.x = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.03, 5, 16), mkToon(0x5a3a18)); const boss = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), gold); boss.position.z = 0.045; boss.scale.z = 0.6;
+  const cr = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.012), mkToon(0xc0392b)); cr.position.z = 0.03;
+  shieldG.add(fc, rim, boss, cr); HM.model.add(shieldG);
+}
+function placeGear(c, dt) {
+  const drawn = c.swing > 0 || c.fight > 0 || c.guard;
+  if (drawn && !swordHand) { swordHand = true; HJ.elbowR.add(swordG); swordG.position.set(0.0, -0.15, 0.0); swordG.rotation.set(1.05, 0, 0); }
+  else if (!drawn && swordHand) { swordHand = false; HJ.hips.add(swordG); swordG.position.set(0.2, 0.05, 0.03); swordG.rotation.set(-2.2, 0, 0.15); }
+  if (!swordHand && swordG.parent !== HJ.hips) { HJ.hips.add(swordG); swordG.position.set(0.2, 0.05, 0.03); swordG.rotation.set(-2.2, 0, 0.15); }
+  shT += ((c.guard ? 1 : 0) - shT) * Math.min(1, dt * 14);
+  const k = shT, e = k * k * (3 - 2 * k);
+  // 등(0) → 앞(1)
+  shieldG.position.set(0.0 + 0.12 * e, 0.46 + 0.04 * e, -0.2 + 0.5 * e);
+  shieldG.rotation.set(0.25 * (1 - e), Math.PI * (1 - e), 0.0);
+  shieldG.scale.setScalar(0.85 + 0.15 * e);
 }
 function heroCombatPose(dt) {
-  const c = cbc(); if (!c || !HM.model) return; heroGear(); const J = HJ, mdl = HM.model;
+  const c = cbc(); if (!c || !HM.model) return; heroGear(); if (!swordG) return; placeGear(c, dt); const J = HJ, mdl = HM.model;
   const swing = c.swing > 0, dur = c.combo === 3 ? 0.42 : 0.3, pr = swing ? 1 - c.swing / dur : 0;
-  if (swordG) swordG.visible = swing || c.fight > 0 || c.guard; if (shieldG) shieldG.visible = !!c.guard;
-  if (swing) { const e = pr * pr * (3 - 2 * pr); J.armR.rotation.x = -2.7 + 2.5 * e; J.armR.rotation.z = -0.2; J.elbowR.rotation.x = -0.35; J.spine.rotation.y = (c.combo === 2 ? -1 : 1) * 0.5 * (1 - e); J.armL.rotation.x = -0.4 + 0.5 * e; }
-  if (c.guard) { J.armL.rotation.x = -1.35; J.armR.rotation.x = -1.35; J.elbowL.rotation.x = -1.2; J.elbowR.rotation.x = -1.2; J.armL.rotation.z = 0.25; J.armR.rotation.z = -0.25; }
+  if (swing) { const e = pr * pr * (3 - 2 * pr); J.armR.rotation.x = -2.7 + 2.8 * e; J.armR.rotation.z = -0.2; J.elbowR.rotation.x = -0.35; J.spine.rotation.y = (c.combo === 2 ? -1 : 1) * 0.5 * (1 - e); J.armL.rotation.x = -0.4 + 0.5 * e; }
+  if (c.guard) { J.armL.rotation.x = -1.25; J.elbowL.rotation.x = -1.1; J.armL.rotation.z = 0.15; J.armR.rotation.x = -0.55; J.elbowR.rotation.x = -0.9; J.armR.rotation.z = -0.15; }
+  else if (!swing && c.fight > 0) { J.armR.rotation.x = -0.7; J.elbowR.rotation.x = -0.8; J.armR.rotation.z = -0.1; }
   else if (c.bowCd > 0.4) { J.armL.rotation.x = -1.55; J.elbowL.rotation.x = -0.1; J.armR.rotation.x = -1.0; J.elbowR.rotation.x = -1.6; }
   if (c.rollT > 0) { const pr2 = 1 - c.rollT / 0.34; mdl.rotation.x = pr2 * 6.283; mdl.position.y = 0.5 * Math.sin(pr2 * Math.PI); G3.rolling = 1; }
   else if (c.stunT > 0) { mdl.rotation.x += (-1.45 - mdl.rotation.x) * Math.min(1, dt * 10); mdl.position.y = 0.14; G3.rolling = 0; }

@@ -3,18 +3,40 @@
    표현: 피 없이 "기절" 하면 별이 돌고 물러나요. 사병·재산은 이 위에 나중에 얹어요.
    상태 변경(엽전·칭호)은 GSM.dispatch('FOE_DOWN'/'CAMP_CLEAR')에서만 해요. 체력·타이머는 p.cb(저장 안 함). */
 const FACS = {
-  bandit: { n: '도적', body: '#6b4a2a', hat: '#3a2a1a', acc: '#c0392b' },
-  han: { n: '한나라 척후병', body: '#8b2a2a', hat: '#2a2a2a', acc: '#e0b030' },
-  malgal: { n: '말갈 척후병', body: '#6a5a3a', hat: '#e8dcc0', acc: '#8a6a3a' },
-  khitan: { n: '거란 군사', body: '#2a4a7a', hat: '#222', acc: '#c9b27a' },
-  red: { n: '홍건적', body: '#d8c9a0', hat: '#b3261e', acc: '#b3261e' },
-  waegu: { n: '왜구', body: '#2e3a4a', hat: '#cfc7b0', acc: '#7a2a2a' }
+  bandit: { n: '도적', body: '#6b4a2a', hat: '#3a2a1a', acc: '#c0392b', hk: 'cloth' },
+  han: { n: '한나라 척후병', body: '#8b2a2a', hat: '#2a2a2a', acc: '#e0b030', hk: 'cap' },
+  tang: { n: '수·당 척후병', body: '#a8323a', hat: '#2a2a2a', acc: '#e0b030', hk: 'cap' },
+  xiongnu: { n: '흉노 기병', body: '#7a4a2a', hat: '#8a6a4a', acc: '#d9b64a', hk: 'fur' },
+  malgal: { n: '말갈 척후병', body: '#6a5a3a', hat: '#e8dcc0', acc: '#8a6a3a', hk: 'fur' },
+  khitan: { n: '거란 군사', body: '#2a4a7a', hat: '#4a3a2a', acc: '#c9b27a', hk: 'fur' },
+  jurchen: { n: '여진 군사', body: '#3f5a3a', hat: '#6a4a2a', acc: '#d8c9a0', hk: 'fur' },
+  huangjin: { n: '황건적', body: '#c9a227', hat: '#e0c040', acc: '#e0c040', hk: 'band' },
+  red: { n: '홍건적', body: '#d8c9a0', hat: '#b3261e', acc: '#b3261e', hk: 'band' },
+  waegu: { n: '왜구', body: '#2e3a4a', hat: '#cfc7b0', acc: '#7a2a2a', hk: 'cone' }
 };
-const ERA_FACS = [['bandit', 'han'], ['bandit', 'malgal'], ['khitan', 'red'], ['waegu', 'bandit']];
+/* 시대별로 나올 수 있는 무리: [무리, 지역(north=북방·만주, china=중원, korea=한반도, coast=바닷가), 가중치] */
+const ERA_POOL = [
+  [['bandit', 'any', 1], ['han', 'china', 2], ['xiongnu', 'north', 3]],
+  [['bandit', 'any', 1], ['tang', 'china', 1.5], ['huangjin', 'china', 2], ['malgal', 'north', 3], ['waegu', 'coast', 1.2]],
+  [['bandit', 'any', 1], ['red', 'china', 3], ['red', 'korea', 0.7], ['khitan', 'north', 2], ['jurchen', 'north', 2], ['waegu', 'coast', 2.5]],
+  [['bandit', 'any', 1], ['jurchen', 'north', 3], ['waegu', 'coast', 3]]
+];
+const NOMAD = { xiongnu: 1, malgal: 1, khitan: 1, jurchen: 1 };
+function cbRegion(x, y) {
+  const lon = LON0 + x / KX, lat = LAT1 - y / KY, r = {};
+  if (lat > 39.8 || lon > 125.2 && lat > 38.5) r.north = 1; else if (lon < 122.5 && lat < 40) r.china = 1; else if (lon > 124.3 && lon < 130.5 && lat > 33 && lat < 39.8) r.korea = 1;
+  for (let a = 0; a < 8; a++) { if (terrAt(x + Math.cos(a * 0.785) * 420, y + Math.sin(a * 0.785) * 420) <= T.SHAL) { r.coast = 1; break; } }
+  return r;
+}
+function cbPickFac(x, y, era, rng) {
+  const pool = ERA_POOL[Math.min(3, Math.max(0, era - 1))], R = cbRegion(x, y), ok = pool.filter(function (e) { return e[1] === 'any' || R[e[1]]; });
+  let tot = 0; ok.forEach(function (e) { tot += e[2]; }); let q = rng() * tot; for (let i = 0; i < ok.length; i++) { q -= ok[i][2]; if (q <= 0) return ok[i][0]; } return 'bandit';
+}
 const FTYPE = {
   melee: { n: '', hp: 3, sp: 92, wind: 0.55, rng: 56, cone: 0.62, dmg: 1, notice: 240, coin: 4, size: 1 },
   archer: { n: '궁수', hp: 2, sp: 80, wind: 0.75, rng: 300, dmg: 1, notice: 320, coin: 5, size: 1 },
   brute: { n: '두목', hp: 8, sp: 66, wind: 0.95, rng: 78, dmg: 2, notice: 260, coin: 16, size: 1.35 },
+  rider: { n: '기마병', hp: 5, sp: 150, wind: 0.8, rng: 72, cone: 0.95, dmg: 1, notice: 340, coin: 12, size: 1.3 },
   dummy: { n: '허수아비', hp: 9999, sp: 0, size: 1.1 }
 };
 const CB = { foes: [], camps: [], arrows: [], fx: [], barrels: [], parrows: [], apples: [], slowT: 0, stop: 0, frozen: false, jdFoe: null, era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
@@ -44,20 +66,20 @@ const DSPR = (function () { const c = mkc(26, 40), g = c.getContext('2d'); g.fil
 /* ---------- 야영지 만들기 ---------- */
 function cbBuild() {
   CB.era = S.era; CB.foes.length = 0; CB.camps.length = 0; CB.arrows.length = 0; CB.barrels.length = 0; CB.parrows.length = 0; CB.apples.length = 0;
-  const rng = mkRng(5000 + S.era), towns = NODES.filter(function (n) { return n.t === 'town'; }), fk = ERA_FACS[S.era - 1] || ERA_FACS[0];
+  const rng = mkRng(5000 + S.era), towns = NODES.filter(function (n) { return n.t === 'town'; });
   towns.forEach(function (n) {   // 마을마다 허수아비(연습용)
     for (let a = 0; a < 14; a++) { const x = n.x + 170 + (rng() - 0.5) * 60, y = n.y + 120 + (rng() - 0.5) * 50; if (walkable(x, y) && walkable(x - 14, y) && walkable(x + 14, y)) { CB.foes.push({ id: CB.foes.length, type: 'dummy', fk: 'bandit', x: x, y: y, hx: x, hy: y, hp: 9999, hpMax: 9999, st: 'idle', t: 0, wob: 0, flash: 0, camp: null, face: 1, dead: 0, aim: { x: 0, y: 1 } }); break; } }
   });
-  for (let i = 0, tries = 0; i < 26 && tries < 2000; tries++) {
+  for (let i = 0, tries = 0; i < 34 && tries < 3000; tries++) {
     const n = towns[(rng() * towns.length) | 0], ang = rng() * 6.283, d = 800 + rng() * 1400, x = n.x + Math.cos(ang) * d, y = n.y + Math.sin(ang) * d;
     if (!walkable(x, y) || terrAt(x, y) !== T.GRASS) continue;
     let bad = false; NODES.forEach(function (m) { if (Math.hypot(m.x - x, m.y - y) < 760) bad = true; }); CB.camps.forEach(function (c) { if (Math.hypot(c.x - x, c.y - y) < 1300) bad = true; }); if (zeldaBeaconNear(x, y, 520)) bad = true; if (bad) continue;
-    const camp = { id: i, x: Math.round(x), y: Math.round(y), foes: [], cleared: false, reAt: 0, fac: fk[i % 2], claimed: false }; CB.camps.push(camp); cbSpawn(camp, rng); i++;
+    const camp = { id: i, x: Math.round(x), y: Math.round(y), foes: [], cleared: false, reAt: 0, fac: cbPickFac(x, y, S.era, rng), claimed: false }; CB.camps.push(camp); cbSpawn(camp, rng); i++;
   }
 }
 function cbSpawn(camp, rng) {
   camp.foes.forEach(function (f) { const i = CB.foes.indexOf(f); if (i >= 0) CB.foes.splice(i, 1); }); camp.foes = []; camp.cleared = false; camp.claimed = false;
-  const layout = ['melee', 'melee', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : (camp.id % 2 ? ['melee'] : []));
+  const layout = NOMAD[camp.fac] ? ['rider', 'rider', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : (camp.id % 2 ? ['rider'] : [])) : (camp.fac === 'waegu' || camp.fac === 'red' || camp.fac === 'huangjin') ? ['melee', 'melee', 'melee', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : []) : ['melee', 'melee', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : (camp.id % 2 ? ['melee'] : []));
   layout.forEach(function (tp, k) {
     for (let a = 0; a < 20; a++) {
       const ang = (k / layout.length) * 6.283 + (rng ? rng() : Math.random()) * 0.6, d = 50 + (rng ? rng() : Math.random()) * 50, x = camp.x + Math.cos(ang) * d, y = camp.y + Math.sin(ang) * d;

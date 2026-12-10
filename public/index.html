@@ -6423,18 +6423,40 @@ function homeClick(e) {
    표현: 피 없이 "기절" 하면 별이 돌고 물러나요. 사병·재산은 이 위에 나중에 얹어요.
    상태 변경(엽전·칭호)은 GSM.dispatch('FOE_DOWN'/'CAMP_CLEAR')에서만 해요. 체력·타이머는 p.cb(저장 안 함). */
 const FACS = {
-  bandit: { n: '도적', body: '#6b4a2a', hat: '#3a2a1a', acc: '#c0392b' },
-  han: { n: '한나라 척후병', body: '#8b2a2a', hat: '#2a2a2a', acc: '#e0b030' },
-  malgal: { n: '말갈 척후병', body: '#6a5a3a', hat: '#e8dcc0', acc: '#8a6a3a' },
-  khitan: { n: '거란 군사', body: '#2a4a7a', hat: '#222', acc: '#c9b27a' },
-  red: { n: '홍건적', body: '#d8c9a0', hat: '#b3261e', acc: '#b3261e' },
-  waegu: { n: '왜구', body: '#2e3a4a', hat: '#cfc7b0', acc: '#7a2a2a' }
+  bandit: { n: '도적', body: '#6b4a2a', hat: '#3a2a1a', acc: '#c0392b', hk: 'cloth' },
+  han: { n: '한나라 척후병', body: '#8b2a2a', hat: '#2a2a2a', acc: '#e0b030', hk: 'cap' },
+  tang: { n: '수·당 척후병', body: '#a8323a', hat: '#2a2a2a', acc: '#e0b030', hk: 'cap' },
+  xiongnu: { n: '흉노 기병', body: '#7a4a2a', hat: '#8a6a4a', acc: '#d9b64a', hk: 'fur' },
+  malgal: { n: '말갈 척후병', body: '#6a5a3a', hat: '#e8dcc0', acc: '#8a6a3a', hk: 'fur' },
+  khitan: { n: '거란 군사', body: '#2a4a7a', hat: '#4a3a2a', acc: '#c9b27a', hk: 'fur' },
+  jurchen: { n: '여진 군사', body: '#3f5a3a', hat: '#6a4a2a', acc: '#d8c9a0', hk: 'fur' },
+  huangjin: { n: '황건적', body: '#c9a227', hat: '#e0c040', acc: '#e0c040', hk: 'band' },
+  red: { n: '홍건적', body: '#d8c9a0', hat: '#b3261e', acc: '#b3261e', hk: 'band' },
+  waegu: { n: '왜구', body: '#2e3a4a', hat: '#cfc7b0', acc: '#7a2a2a', hk: 'cone' }
 };
-const ERA_FACS = [['bandit', 'han'], ['bandit', 'malgal'], ['khitan', 'red'], ['waegu', 'bandit']];
+/* 시대별로 나올 수 있는 무리: [무리, 지역(north=북방·만주, china=중원, korea=한반도, coast=바닷가), 가중치] */
+const ERA_POOL = [
+  [['bandit', 'any', 1], ['han', 'china', 2], ['xiongnu', 'north', 3]],
+  [['bandit', 'any', 1], ['tang', 'china', 1.5], ['huangjin', 'china', 2], ['malgal', 'north', 3], ['waegu', 'coast', 1.2]],
+  [['bandit', 'any', 1], ['red', 'china', 3], ['red', 'korea', 0.7], ['khitan', 'north', 2], ['jurchen', 'north', 2], ['waegu', 'coast', 2.5]],
+  [['bandit', 'any', 1], ['jurchen', 'north', 3], ['waegu', 'coast', 3]]
+];
+const NOMAD = { xiongnu: 1, malgal: 1, khitan: 1, jurchen: 1 };
+function cbRegion(x, y) {
+  const lon = LON0 + x / KX, lat = LAT1 - y / KY, r = {};
+  if (lat > 39.8 || lon > 125.2 && lat > 38.5) r.north = 1; else if (lon < 122.5 && lat < 40) r.china = 1; else if (lon > 124.3 && lon < 130.5 && lat > 33 && lat < 39.8) r.korea = 1;
+  for (let a = 0; a < 8; a++) { if (terrAt(x + Math.cos(a * 0.785) * 420, y + Math.sin(a * 0.785) * 420) <= T.SHAL) { r.coast = 1; break; } }
+  return r;
+}
+function cbPickFac(x, y, era, rng) {
+  const pool = ERA_POOL[Math.min(3, Math.max(0, era - 1))], R = cbRegion(x, y), ok = pool.filter(function (e) { return e[1] === 'any' || R[e[1]]; });
+  let tot = 0; ok.forEach(function (e) { tot += e[2]; }); let q = rng() * tot; for (let i = 0; i < ok.length; i++) { q -= ok[i][2]; if (q <= 0) return ok[i][0]; } return 'bandit';
+}
 const FTYPE = {
   melee: { n: '', hp: 3, sp: 92, wind: 0.55, rng: 56, cone: 0.62, dmg: 1, notice: 240, coin: 4, size: 1 },
   archer: { n: '궁수', hp: 2, sp: 80, wind: 0.75, rng: 300, dmg: 1, notice: 320, coin: 5, size: 1 },
   brute: { n: '두목', hp: 8, sp: 66, wind: 0.95, rng: 78, dmg: 2, notice: 260, coin: 16, size: 1.35 },
+  rider: { n: '기마병', hp: 5, sp: 150, wind: 0.8, rng: 72, cone: 0.95, dmg: 1, notice: 340, coin: 12, size: 1.3 },
   dummy: { n: '허수아비', hp: 9999, sp: 0, size: 1.1 }
 };
 const CB = { foes: [], camps: [], arrows: [], fx: [], barrels: [], parrows: [], apples: [], slowT: 0, stop: 0, frozen: false, jdFoe: null, era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
@@ -6464,20 +6486,20 @@ const DSPR = (function () { const c = mkc(26, 40), g = c.getContext('2d'); g.fil
 /* ---------- 야영지 만들기 ---------- */
 function cbBuild() {
   CB.era = S.era; CB.foes.length = 0; CB.camps.length = 0; CB.arrows.length = 0; CB.barrels.length = 0; CB.parrows.length = 0; CB.apples.length = 0;
-  const rng = mkRng(5000 + S.era), towns = NODES.filter(function (n) { return n.t === 'town'; }), fk = ERA_FACS[S.era - 1] || ERA_FACS[0];
+  const rng = mkRng(5000 + S.era), towns = NODES.filter(function (n) { return n.t === 'town'; });
   towns.forEach(function (n) {   // 마을마다 허수아비(연습용)
     for (let a = 0; a < 14; a++) { const x = n.x + 170 + (rng() - 0.5) * 60, y = n.y + 120 + (rng() - 0.5) * 50; if (walkable(x, y) && walkable(x - 14, y) && walkable(x + 14, y)) { CB.foes.push({ id: CB.foes.length, type: 'dummy', fk: 'bandit', x: x, y: y, hx: x, hy: y, hp: 9999, hpMax: 9999, st: 'idle', t: 0, wob: 0, flash: 0, camp: null, face: 1, dead: 0, aim: { x: 0, y: 1 } }); break; } }
   });
-  for (let i = 0, tries = 0; i < 26 && tries < 2000; tries++) {
+  for (let i = 0, tries = 0; i < 34 && tries < 3000; tries++) {
     const n = towns[(rng() * towns.length) | 0], ang = rng() * 6.283, d = 800 + rng() * 1400, x = n.x + Math.cos(ang) * d, y = n.y + Math.sin(ang) * d;
     if (!walkable(x, y) || terrAt(x, y) !== T.GRASS) continue;
     let bad = false; NODES.forEach(function (m) { if (Math.hypot(m.x - x, m.y - y) < 760) bad = true; }); CB.camps.forEach(function (c) { if (Math.hypot(c.x - x, c.y - y) < 1300) bad = true; }); if (zeldaBeaconNear(x, y, 520)) bad = true; if (bad) continue;
-    const camp = { id: i, x: Math.round(x), y: Math.round(y), foes: [], cleared: false, reAt: 0, fac: fk[i % 2], claimed: false }; CB.camps.push(camp); cbSpawn(camp, rng); i++;
+    const camp = { id: i, x: Math.round(x), y: Math.round(y), foes: [], cleared: false, reAt: 0, fac: cbPickFac(x, y, S.era, rng), claimed: false }; CB.camps.push(camp); cbSpawn(camp, rng); i++;
   }
 }
 function cbSpawn(camp, rng) {
   camp.foes.forEach(function (f) { const i = CB.foes.indexOf(f); if (i >= 0) CB.foes.splice(i, 1); }); camp.foes = []; camp.cleared = false; camp.claimed = false;
-  const layout = ['melee', 'melee', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : (camp.id % 2 ? ['melee'] : []));
+  const layout = NOMAD[camp.fac] ? ['rider', 'rider', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : (camp.id % 2 ? ['rider'] : [])) : (camp.fac === 'waegu' || camp.fac === 'red' || camp.fac === 'huangjin') ? ['melee', 'melee', 'melee', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : []) : ['melee', 'melee', 'archer'].concat(camp.id % 3 === 0 ? ['brute'] : (camp.id % 2 ? ['melee'] : []));
   layout.forEach(function (tp, k) {
     for (let a = 0; a < 20; a++) {
       const ang = (k / layout.length) * 6.283 + (rng ? rng() : Math.random()) * 0.6, d = 50 + (rng ? rng() : Math.random()) * 50, x = camp.x + Math.cos(ang) * d, y = camp.y + Math.sin(ang) * d;
@@ -8344,6 +8366,10 @@ const TREES = [], BUILD = [], PEAKS = [];
     HV[j * VW + i] = h;
   }
   PEAKS.forEach(function (p) { const R = p.r * 3.2; for (let j = Math.max(0, Math.floor(p.z - R)); j <= Math.min(VH - 1, Math.ceil(p.z + R)); j++) for (let i = Math.max(0, Math.floor(p.x - R)); i <= Math.min(VW - 1, Math.ceil(p.x + R)); i++) { const d = Math.hypot(i - p.x, j - p.z) / p.r; if (d > 3.2) continue; const w = Math.exp(-d * d) + 0.18 * Math.exp(-d * d / 6); if (!isWater(tileT(i, j))) { const ang = Math.atan2(j - p.z, i - p.x), rid = 1 - Math.abs(Math.sin(ang * 4.5 + vnoise(i * 0.2, j * 0.2, 24) * 4)), crag = vnoise(i * 0.9, j * 0.9, 22) - 0.5, ridge = (0.8 + 0.42 * rid * Math.min(1, d * 1.6)) * (0.85 + 0.3 * vnoise(i * 0.5, j * 0.5, 21)); HV[j * VW + i] += p.h * w * ridge + crag * 1.1 * Math.min(1, w * 3) * Math.min(1, p.h / 5); } } });
+  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { if (terr[ty * GW + tx] !== T.WALL) continue; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { const k = (ty + a) * VW + tx + b, mh = 1.5 + vnoise((tx + b) * 0.7, (ty + a) * 0.7, 31) * 0.8; if (HV[k] < mh) HV[k] = mh; } }   // 막힌 산 타일은 눈에 보이게 최소 높이를 보장
+  // 물에 잠겨 보이는 땅(나무·막힘)은 치운다: 안 보이는 벽 방지
+  const wet = new Set(); for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { const id = ty * GW + tx; if (!blk[id] || terr[id] === T.WALL || terr[id] < T.GRASS) continue; if (hgt(tx + 0.5, ty + 0.5) < -0.1) { blk[id] = 0; wet.add(id); } }
+  for (let q = TREES.length - 1; q >= 0; q--) { const o = TREES[q], tx = Math.floor(o.x / TS), tz = Math.floor((o.y - 1) / TS); if (wet.has(tz * GW + tx)) { TREES.splice(q, 1); if (TREEN[tz * GW + tx] > 0) TREEN[tz * GW + tx]--; } }
 })();
 function hgt(x, z) {   // 3D 좌표의 땅 높이(쌍선형)
   x = Math.max(0, Math.min(GW - 0.001, x)); z = Math.max(0, Math.min(GH - 0.001, z)); const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, a = HV[j * VW + i], b = HV[j * VW + i + 1], c = HV[(j + 1) * VW + i], d = HV[(j + 1) * VW + i + 1];
@@ -8419,7 +8445,8 @@ const TCH = new Map(); TREES.forEach(function (o) { const k = Math.floor(o.x / T
 const dm = new THREE.Object3D(), tc = new THREE.Color(); let treeKey = '';
 function refreshTrees(ccx, ccz, rad) {
   const key = ccx + ',' + ccz + ',' + rad; if (key === treeKey) return; treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
-  for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) { const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
+  const ord = []; for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) ord.push([dx, dz, dx * dx + dz * dz]); ord.sort(function (a, b) { return a[2] - b[2]; });
+  for (let oi = 0; oi < ord.length; oi++) { const dx = ord[oi][0], dz = ord[oi][1]; const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
     const o = L[q], x = o.x / TS, z = o.y / TS - 0.25, h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
     if (np + nr >= MX) break; dm.position.set(x, h - 0.05, z); dm.rotation.set(0, r * 6.28, 0); dm.scale.set(s, s * (0.9 + r * 0.4), s); dm.updateMatrix();
     if (use) { if (o.v === 1) { ST.pine.setMatrixAt(np, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.2, 0.85 + r * 0.25); ST.pine.setColorAt(np++, tc); } else { const r2 = hash2(o.x, o.y, 17); tc.setRGB(0.9 + r * 0.2, 0.92 + r * 0.16, 0.9 + r * 0.18); if (r2 < 0.07 && ns < 399) { ST.sakura.setMatrixAt(ns, dm.matrix); ST.sakura.setColorAt(ns++, tc); } else if (r2 < 0.14 && nm < 399) { ST.maple.setMatrixAt(nm, dm.matrix); ST.maple.setColorAt(nm++, tc); } else { ST.oak.setMatrixAt(nr, dm.matrix); ST.oak.setColorAt(nr++, tc); } } continue; }
@@ -8456,7 +8483,7 @@ function refreshGrass(px, pz, R) {
   if (Math.hypot(px - grassAt[0], pz - grassAt[1]) < 3) return; grassAt = [px, pz]; let n = 0; const sp = 0.46, i0 = Math.floor((px - R) / sp), i1 = Math.floor((px + R) / sp), j0 = Math.floor((pz - R) / sp), j1 = Math.floor((pz + R) / sp);
   for (let j = j0; j <= j1 && n < GMAX; j++) for (let i = i0; i <= i1 && n < GMAX; i++) {
     const r = hash2(i, j, 41); if (r > 0.7) continue; const x = (i + hash2(i, j, 42)) * sp, z = (j + hash2(i, j, 43)) * sp; if (Math.hypot(x - px, z - pz) > R) continue;
-    const tx = Math.floor(x), tz = Math.floor(z); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] > 0 && hash2(i, j, 44) < 0.7) continue; const h = hgt(x, z); if (h > 3) continue;
+    const tx = Math.floor(x), tz = Math.floor(z); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] > 0 && hash2(i, j, 44) < 0.7) continue; const h = hgt(x, z); if (h > 3 || h < 0.04) continue;
     dm.position.set(x, h - 0.02, z); dm.rotation.set(0, hash2(i, j, 45) * 6.28, 0); const s = 0.8 + hash2(i, j, 46) * 0.7; dm.scale.set(s, s, s); dm.updateMatrix(); grass.setMatrixAt(n, dm.matrix); tc.setHSL(0.2 + hash2(i, j, 47) * 0.09, 0.5, 0.4 + hash2(i, j, 48) * 0.12); grass.setColorAt(n++, tc);
   }
   if (ST.on) { let nf = 0, nk = 0; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
@@ -8583,6 +8610,15 @@ function loadStatic(name, b64) {
   new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
 }
 const SMAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f });
+const CUT = { uHero: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() } };
+SMAT.onBeforeCompile = function (sh) {   // 카메라와 주인공 사이를 가리는 나무·집은 디더링으로 뚫어 보이게(젤다식)
+  sh.uniforms.uHero = CUT.uHero; sh.uniforms.uCam = CUT.uCam;
+  sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'varying vec3 vWP; uniform vec3 uHero; uniform vec3 uCam;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+ { vec3 ab = uHero - uCam; float tt = clamp(dot(vWP - uCam, ab) / dot(ab, ab), 0.0, 1.0); float dd = distance(vWP, uCam + ab * tt); float dc = distance(vWP, uCam);
+   float a = (tt < 0.96 ? smoothstep(2.6, 1.0, dd) : 0.0); a = max(a, smoothstep(2.4, 0.9, dc));
+   vec2 fp = floor(mod(gl_FragCoord.xy, 4.0)); float th = (mod(fp.x * 5.0 + fp.y * 3.0, 16.0) + 0.5) / 16.0; if (a > th) discard; }`);
+};
 function mkInst(geo, max) { const m = new THREE.InstancedMesh(geo, SMAT, max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); return m; }
 function staticReady() {
   if (!STATIC_NAMES.every(function (n) { return STPL[n]; }) || ST.on) return; ST.on = 1;
@@ -8650,6 +8686,7 @@ function drawMini() {
 function dry(x, z) { return walkable(x * TS, z * TS) && (terrAt(x * TS, z * TS) === T.BRIDGE || hgt(x, z) > -0.05); }
 
 const DY = window.__DYC || null;   // 2D 엔진(퀘스트·가방·마을 창)
+if (DY && DY.blk && DY.blk.length === blk.length) DY.blk.set(blk);   // 3D에서 고친 막힘 지도를 엔진(구르기·적 이동)에도 똑같이
 const WATER_Y = -0.18;
 const SAYV = new THREE.Vector3();
 function sayUpdate() {   // 이모티콘·말풍선: 주인공 머리 위에 띄워요
@@ -8688,6 +8725,24 @@ $('dStart').addEventListener('click', function () { respawn(NODEMAP[ERAS[0].star
 $('dHome').addEventListener('click', function () { respawn(G3.homeNode || NODEMAP[ERAS[0].start]); });
 function nearTown() { let b = null, bd = 1e9; NODES.forEach(function (n) { if (n.t !== 'town') return; const d = Math.hypot(n.x / TS - G3.x, n.y / TS - G3.z); if (d < bd) { bd = d; b = n; } }); return { n: b, d: bd }; }
 let lastPlace = '', placeT = 0;
+/* 걷기 충돌: 축별 미끄러짐 + 모서리 살짝 밀어주기(나무·벽 모서리에 걸리지 않게) + 갇히면 가까운 빈 곳으로 꺼내기 */
+function moveHero(dt) {
+  const px = G3.x * TS, pz = G3.z * TS;
+  if (!walkable(px, pz)) { let bx = 0, bz = 0, bd = 1e9; for (let r = 1; r <= 6; r++) { for (let a = 0; a < 16; a++) { const qx = G3.x + Math.cos(a * 0.3927) * r * 0.5, qz = G3.z + Math.sin(a * 0.3927) * r * 0.5; if (walkable(qx * TS, qz * TS)) { const d = r; if (d < bd) { bd = d; bx = qx; bz = qz; } } } if (bd < 1e9) break; } if (bd < 1e9) { G3.x += (bx - G3.x) * Math.min(1, dt * 8); G3.z += (bz - G3.z) * Math.min(1, dt * 8); } return; }
+  if (G3.spd < 0.05) return;
+  const nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt;
+  if (walkable(nx * TS, nz * TS)) { G3.x = nx; G3.z = nz; return; }
+  let mx = false, mz = false;
+  if (walkable(nx * TS, G3.z * TS)) { G3.x = nx; mx = true; } else G3.vx *= 0.2;
+  if (walkable(G3.x * TS, nz * TS)) { G3.z = nz; mz = true; } else G3.vz *= 0.2;
+  if (mx || mz) return;
+  // 둘 다 막힘(모서리 정면): 가까운 빈 쪽으로 옆걸음
+  const hx = Math.abs(G3.vx) > Math.abs(G3.vz);
+  for (let d = 0.08; d <= 0.5; d += 0.08) for (let sg = -1; sg <= 1; sg += 2) {
+    const ox = hx ? 0 : sg * d, oz = hx ? sg * d : 0;
+    if (walkable((G3.x + ox + G3.vx * dt) * TS, (G3.z + oz + G3.vz * dt) * TS)) { const k = Math.min(1, dt * 9); G3.x += ox * k; G3.z += oz * k; return; }
+  }
+}
 function step(dt) {
   G3.t += dt; const k = G3.kd; let jx = (G3.dead || (DY && DY.M.open)) ? 0 : (G3.jx || 0), jz = G3.dead ? 0 : (G3.jz || 0);
   if (k.w || k.arrowup) jz -= 1; if (k.s || k.arrowdown) jz += 1; if (k.a || k.arrowleft) jx -= 1; if (k.d || k.arrowright) jx += 1; if (k.q) G3.yaw += dt * 1.6; if (k.e) G3.yaw -= dt * 1.6;
@@ -8696,7 +8751,8 @@ function step(dt) {
   const dep = depthAt(G3.x, G3.z), wadeNow = dep > 0.12, swimNow = dep > 1.0; G3.wade += ((wadeNow ? 1 : 0) - G3.wade) * Math.min(1, dt * 6); G3.swim += ((swimNow ? 1 : 0) - G3.swim) * Math.min(1, dt * 6);
   const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
   const tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10)); G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); G3.walk += dt * G3.spd * 2.6;
-  if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; } }
+  moveHero(dt);
+  if (m > 0.05 && ok) { const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); }
   const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05); G3.y += (gh - G3.y) * Math.min(1, dt * 14); syncEngine();
   // 깊은 물: 하트가 2초마다 하나씩 줄고, 땅에서는 천천히 회복
   if (!G3.dead) { if (G3.inv > 0) G3.inv -= dt; const cc = DY && DY.human().cb; if (swimNow && G3.inv <= 0 && cc && cc.stunT <= 0) { G3.drownT += dt; if (G3.drownT >= 2) { G3.drownT = 0; cc.hp = Math.max(0, cc.hp - 1); flash($('dmg'), 1); if (cc.hp <= 0) die(); } } else if (!swimNow) G3.drownT = Math.max(0, G3.drownT - dt); }
@@ -8712,7 +8768,7 @@ function step(dt) {
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
   for (let f = 1; f > 0.25; f -= 0.1) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; break; } }
   const gc = hgt(cx, cz) + 0.9; if (cy < gc) cy = gc; const fv = 58 + 7 * Math.min(1, G3.spd / 5.4); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
-  if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz);
+  if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz); CUT.uCam.value.set(cx, cy, cz); CUT.uHero.value.set(G3.x, G3.y + 0.8, G3.z);
   sky.position.copy(camera.position); water.position.x = Math.round(camera.position.x / 8) * 8; water.position.z = Math.round(camera.position.z / 8) * 8; clouds.position.set(camera.position.x + G3.t * 0.8 % 400 - 200 * 0, 0, camera.position.z); clouds.children.forEach(function (c) { });
   clouds.rotation.y = G3.t * 0.004;
   syncChunks(); refreshGrass(G3.x, G3.z, G3.grassR); WIND.value = G3.t; pollenUpdate(); beacons.children.forEach(function (c) { c.material.opacity = 0.28 + 0.06 * Math.sin(G3.t * 1.5); });
@@ -8782,7 +8838,12 @@ function mkFoeHuman(f) {
     if (o.visible === false) return;
   });
   const g = new THREE.Group(); g.add(m); const sc = big ? 1.35 : 1; g.scale.setScalar(sc);
-  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8, 0, 6.283, 0, 1.3), mkToon(new THREE.Color(F.hat))); hat.position.set(0, 0.34, 0); J.head && J.head.add(hat);
+  const hc = mkToon(new THREE.Color(F.hat)); let hat;
+  if (F.hk === 'cone') { hat = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.26, 14), hc); hat.position.set(0, 0.42, 0); }   // 왜구: 삿갓
+  else if (F.hk === 'band') { hat = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.05, 6, 16), hc); hat.rotation.x = Math.PI / 2; hat.position.set(0, 0.3, 0); }   // 홍건·황건: 머리띠
+  else if (F.hk === 'fur') { hat = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8, 0, 6.283, 0, 1.35), hc); hat.scale.set(1.12, 0.95, 1.12); hat.position.set(0, 0.32, 0); const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.1, 12), mkToon(0x5a4630)); fl.position.y = -0.08; hat.add(fl); }   // 북방: 털모자
+  else { hat = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8, 0, 6.283, 0, 1.3), hc); hat.position.set(0, 0.34, 0); }
+  J.head && J.head.add(hat);
   const sash = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.04, 6, 14), mkToon(acc)); sash.rotation.x = Math.PI / 2; sash.position.set(0, 0.38, 0); J.spine && J.spine.add(sash);
   if (f.type === 'archer') { const bow = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 5, 14, Math.PI), M_WOOD); bow.rotation.set(0, 0, Math.PI / 2); bow.position.set(0.0, -0.05, 0.1); J.elbowL && J.elbowL.add(bow); }
   else { const sw = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.02), M_GRAY); sw.position.y = -0.38; const gr = new THREE.Group(); gr.add(sw); gr.rotation.x = -1.2; gr.position.set(0, -0.12, 0); J.elbowR && J.elbowR.add(gr); }
@@ -8792,6 +8853,13 @@ function mkFoeBeast(f) {
   const o = mkAnimal(f.type); if (!o) return null; scene.remove(o.g); const g = o.g; g.scale.setScalar(FTYPEv(f).size * 1.0);
   const mats = []; g.traverse(function (n) { if (n.isMesh && n.material && n.material.side !== THREE.BackSide) { n.material = n.material.clone(); mats.push(n.material); } });
   return { g: g, J: o.J, mats: mats, kind: 'beast', sp: f.type, v: 0, ph: 0, face: 0, px: f.x, pz: f.y };
+}
+function mkFoeRider(f) {   // 북방 기마병: 말 + 위에 탄 병사
+  const hs = mkAnimal('horse'); if (!hs) return null; scene.remove(hs.g); const hu = mkFoeHuman(f); if (!hu) return null;
+  const g = hs.g; g.scale.setScalar(1.0); hu.g.scale.setScalar(0.72); hu.g.position.set(0, 1.0, -0.05); g.add(hu.g);
+  const mats = []; g.traverse(function (n) { if (n.isMesh && n.material && n.material.side !== THREE.BackSide && hu.mats.indexOf(n.material) < 0) { n.material = n.material.clone(); mats.push(n.material); } });
+  hu.J.legL && (hu.J.legL.rotation.x = -1.2, hu.J.legR.rotation.x = -1.2);
+  return { g: g, J: hs.J, mats: mats.concat(hu.mats), kind: 'beast', sp: 'horse', v: 0, ph: 0, face: 0, px: f.x, pz: f.y, rider: hu };
 }
 function FTYPEv(f) { return CBT.FTYPE[f.type] || { size: 1, rng: 56, cone: 0.6, wind: 0.5 }; }
 function mkTele(f, o) {
@@ -8829,7 +8897,7 @@ function foesUpdate(dt) {
   CB.foes.forEach(function (f) {
     if (f.dead < 0) return; const x = f.x / TS, z = f.y / TS, d = Math.hypot(x - G3.x, z - G3.z); if (d > 55) return;
     let o = FOE3.get(f);
-    if (!o) { if (cnt >= 34) return; o = f.type === 'dummy' ? mkDummy() : (CBT.FTYPE[f.type] && CBT.FTYPE[f.type].beast ? mkFoeBeast(f) : mkFoeHuman(f)); if (!o) return; o.g.position.set(x, hgt(x, z), z); o.px = f.x; o.pz = f.y; cbRoot.add(o.g); if (o.kind !== 'dummy') mkTele(f, o); FOE3.set(f, o); cnt++; }
+    if (!o) { if (cnt >= 34) return; o = f.type === 'dummy' ? mkDummy() : f.type === 'rider' ? mkFoeRider(f) : (CBT.FTYPE[f.type] && CBT.FTYPE[f.type].beast ? mkFoeBeast(f) : mkFoeHuman(f)); if (!o) return; o.g.position.set(x, hgt(x, z), z); o.px = f.x; o.pz = f.y; cbRoot.add(o.g); if (o.kind !== 'dummy') mkTele(f, o); FOE3.set(f, o); cnt++; }
     seen.add(f);
     const gy = Math.max(hgt(x, z), WATER_Y - 0.5), dx = f.x - o.px, dz = f.y - o.pz, mv = Math.hypot(dx, dz) / TS; o.px = f.x; o.pz = f.y;
     o.v += ((mv / Math.max(dt, 0.001)) - o.v) * Math.min(1, dt * 8); o.g.position.set(x, gy, z);
@@ -8838,6 +8906,7 @@ function foesUpdate(dt) {
     let df = tf - o.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; o.face += df * Math.min(1, dt * 10); o.g.rotation.y = o.face;
     if (o.kind === 'dummy') { o.m.rotation.z = Math.sin(f.wob * 40) * f.wob * 0.9; foeFlash(o, false); return; }
     foePose(o, f, dt); foeFlash(o, f.flash > 0);
+    if (o.rider) { const R = o.rider.J, k = f.st === 'wind' ? Math.min(1, f.t / (FTYPEv(f).wind || 0.5)) : 0; if (R.armR) { R.armR.rotation.x = -0.6 - 1.9 * k; R.elbowR.rotation.x = -0.5; R.armL.rotation.x = -0.5; R.spine.rotation.x = 0.12 + 0.2 * k; } }
     // 쓰러짐
     const body = o.kind === 'human' ? o.m : o.g; if (f.dead > 0) { const k = Math.min(1, (1.1 - f.dead) / 0.25); body.rotation.x = -1.45 * k; o.g.position.y = gy + (o.kind === 'human' ? 0.1 * k : 0); } else body.rotation.x = 0;
     // 예고 표시(빨간 부채꼴/원) · 느낌표
@@ -8896,15 +8965,15 @@ function fxUpdate(dt) {
       const wx = fx.x / TS, wz = (fx.y + 48) / TS; SAYV.set(wx, hgt(wx, wz) + 1.7 + fx.t * 1.3, wz).project(cam);
       if (SAYV.z > 1) o.style.display = 'none'; else { o.style.display = 'block'; o.style.left = ((SAYV.x * 0.5 + 0.5) * innerWidth) + 'px'; o.style.top = ((-SAYV.y * 0.5 + 0.5) * innerHeight) + 'px'; o.style.opacity = Math.max(0, 1 - fx.t / 0.9); }
     } else if (fx.k === 'slash') {
-      if (!o) { const A = fx.a, h = fx.half, r = fx.r / TS; o = new THREE.Mesh(new THREE.RingGeometry(r * 0.55, r, 20, 1, -A - h, 2 * h), new THREE.MeshBasicMaterial({ color: fx.big ? 0xffe08a : 0xffffff, transparent: true, side: THREE.DoubleSide, depthWrite: false })); o.rotation.x = -Math.PI / 2; o.position.set(fx.x / TS, hgt(G3.x, G3.z) + 0.8, (fx.y + 16) / TS); cbRoot.add(o); FXMAP.set(fx, o); }
-      o.material.opacity = Math.max(0, 0.85 * (1 - fx.t / 0.26)); o.position.set(G3.x, G3.y + 0.7, G3.z);
+      if (!o) { const A = fx.a, h = fx.half, r = fx.r / TS; o = new THREE.Mesh(new THREE.RingGeometry(r * 0.8, r * 0.98, 24, 1, -A - h, 2 * h), new THREE.MeshBasicMaterial({ color: fx.big ? 0xffd45a : 0xeaf6ff, transparent: true, side: THREE.DoubleSide, depthWrite: false })); o.rotation.x = -Math.PI / 2 + 0.3; o.position.set(fx.x / TS, hgt(G3.x, G3.z) + 0.8, (fx.y + 16) / TS); cbRoot.add(o); FXMAP.set(fx, o); }
+      o.material.opacity = Math.max(0, 0.7 * (1 - fx.t / 0.22)); o.position.set(G3.x, G3.y + 0.45, G3.z);
     } else if (fx.k === 'ring' || fx.k === 'boom') {
       if (!o) { o = fx.k === 'ring' ? new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 28), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, side: THREE.DoubleSide, depthWrite: false })) : new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, depthWrite: false })); if (fx.k === 'ring') o.rotation.x = -Math.PI / 2; o.position.set(fx.x / TS, hgt(fx.x / TS, fx.y / TS) + 0.15, fx.y / TS); cbRoot.add(o); FXMAP.set(fx, o); }
       const k = Math.min(1, fx.t / (fx.k === 'ring' ? 0.26 : 0.5)), R = (fx.k === 'ring' ? 90 : 95) / TS * (0.3 + 0.7 * k); o.scale.setScalar(R); o.material.opacity = 0.8 * (1 - k);
     } else if (fx.k === 'sp') { pts.push(fx.x / TS, hgt(fx.x / TS, fx.y / TS) + 0.9, fx.y / TS); }
   });
   FXMAP.forEach(function (o, fx) { if (live.has(fx)) return; if (o.parentNode) o.parentNode.removeChild(o); else { cbRoot.remove(o); o.geometry.dispose(); o.material.dispose(); } FXMAP.delete(fx); });
-  if (!POOL.sp) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(96 * 3), 3)); POOL.sp = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2a0, size: 0.14, depthWrite: false })); POOL.sp.frustumCulled = false; cbRoot.add(POOL.sp); }
+  if (!POOL.sp) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(96 * 3), 3)); POOL.sp = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2a0, size: 0.16, depthWrite: false, map: DOTTEX, transparent: true, alphaTest: 0.3 })); POOL.sp.frustumCulled = false; cbRoot.add(POOL.sp); }
   const a = POOL.sp.geometry.attributes.position, n = Math.min(96, pts.length / 3); for (let i = 0; i < n * 3; i++) a.array[i] = pts[i]; POOL.sp.geometry.setDrawRange(0, n); a.needsUpdate = true;
 }
 
@@ -8920,18 +8989,43 @@ function tagsUpdate() {
 
 /* ---------- 주인공: 칼·방패·구르기·기절 자세 ---------- */
 let swordG = null, shieldG = null;
+const DOTTEX = (function () { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 2, 16, 16, 15); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(16, 16, 15, 0, 6.283); g.fill(); return new THREE.CanvasTexture(c); })();
+let swordHand = false, shT = 0;
 function heroGear() {
-  if (swordG || !HJ.elbowR) return;
-  const sw = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.75, 0.025), M_GRAY), gd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.06), M_WOOD), gr = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), M_WOOD);
-  sw.position.y = -0.5; gd.position.y = -0.13; gr.position.y = -0.04; swordG = new THREE.Group(); swordG.add(sw, gd, gr); swordG.rotation.x = -1.35; swordG.position.set(0, -0.12, 0); HJ.elbowR.add(swordG); swordG.visible = false;
-  shieldG = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 12), mkToon(0x9a6a2a)); shieldG.rotation.x = Math.PI / 2; shieldG.position.set(0, 0.5, 0.3); HJ.spine.add(shieldG); shieldG.visible = false;
+  if (swordG || !HJ.elbowR || !HM.model) return;
+  const steel = mkToon(0xe8edf5, 0x3a4048), gold = mkToon(0xd9b04a, 0x2a2210);
+  swordG = new THREE.Group();
+  const bl = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.62, 0.022), steel); bl.position.y = 0.4;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0375, 0.12, 4), steel); tip.rotation.y = Math.PI / 4; tip.scale.set(1, 1, 0.3); tip.position.y = 0.77;
+  const gd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.06), gold); gd.position.y = 0.085;
+  const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.16, 6), M_WOOD);
+  const pm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 5), gold); pm.position.y = -0.09;
+  swordG.add(bl, tip, gd, gr, pm); swordG.visible = true; HM.model.add(swordG);
+  // 방패: 평소엔 등에 걸고, 막기를 누르면 앞으로 든다
+  shieldG = new THREE.Group();
+  const fc = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 14), mkToon(0x9a6a2a)); fc.rotation.x = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.03, 5, 16), mkToon(0x5a3a18)); const boss = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), gold); boss.position.z = 0.045; boss.scale.z = 0.6;
+  const cr = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.4, 0.012), mkToon(0xc0392b)); cr.position.z = 0.03;
+  shieldG.add(fc, rim, boss, cr); HM.model.add(shieldG);
+}
+function placeGear(c, dt) {
+  const drawn = c.swing > 0 || c.fight > 0 || c.guard;
+  if (drawn && !swordHand) { swordHand = true; HJ.elbowR.add(swordG); swordG.position.set(0.0, -0.15, 0.0); swordG.rotation.set(1.05, 0, 0); }
+  else if (!drawn && swordHand) { swordHand = false; HJ.hips.add(swordG); swordG.position.set(0.2, 0.05, 0.03); swordG.rotation.set(-2.2, 0, 0.15); }
+  if (!swordHand && swordG.parent !== HJ.hips) { HJ.hips.add(swordG); swordG.position.set(0.2, 0.05, 0.03); swordG.rotation.set(-2.2, 0, 0.15); }
+  shT += ((c.guard ? 1 : 0) - shT) * Math.min(1, dt * 14);
+  const k = shT, e = k * k * (3 - 2 * k);
+  // 등(0) → 앞(1)
+  shieldG.position.set(0.0 + 0.12 * e, 0.46 + 0.04 * e, -0.2 + 0.5 * e);
+  shieldG.rotation.set(0.25 * (1 - e), Math.PI * (1 - e), 0.0);
+  shieldG.scale.setScalar(0.85 + 0.15 * e);
 }
 function heroCombatPose(dt) {
-  const c = cbc(); if (!c || !HM.model) return; heroGear(); const J = HJ, mdl = HM.model;
+  const c = cbc(); if (!c || !HM.model) return; heroGear(); if (!swordG) return; placeGear(c, dt); const J = HJ, mdl = HM.model;
   const swing = c.swing > 0, dur = c.combo === 3 ? 0.42 : 0.3, pr = swing ? 1 - c.swing / dur : 0;
-  if (swordG) swordG.visible = swing || c.fight > 0 || c.guard; if (shieldG) shieldG.visible = !!c.guard;
-  if (swing) { const e = pr * pr * (3 - 2 * pr); J.armR.rotation.x = -2.7 + 2.5 * e; J.armR.rotation.z = -0.2; J.elbowR.rotation.x = -0.35; J.spine.rotation.y = (c.combo === 2 ? -1 : 1) * 0.5 * (1 - e); J.armL.rotation.x = -0.4 + 0.5 * e; }
-  if (c.guard) { J.armL.rotation.x = -1.35; J.armR.rotation.x = -1.35; J.elbowL.rotation.x = -1.2; J.elbowR.rotation.x = -1.2; J.armL.rotation.z = 0.25; J.armR.rotation.z = -0.25; }
+  if (swing) { const e = pr * pr * (3 - 2 * pr); J.armR.rotation.x = -2.7 + 2.8 * e; J.armR.rotation.z = -0.2; J.elbowR.rotation.x = -0.35; J.spine.rotation.y = (c.combo === 2 ? -1 : 1) * 0.5 * (1 - e); J.armL.rotation.x = -0.4 + 0.5 * e; }
+  if (c.guard) { J.armL.rotation.x = -1.25; J.elbowL.rotation.x = -1.1; J.armL.rotation.z = 0.15; J.armR.rotation.x = -0.55; J.elbowR.rotation.x = -0.9; J.armR.rotation.z = -0.15; }
+  else if (!swing && c.fight > 0) { J.armR.rotation.x = -0.7; J.elbowR.rotation.x = -0.8; J.armR.rotation.z = -0.1; }
   else if (c.bowCd > 0.4) { J.armL.rotation.x = -1.55; J.elbowL.rotation.x = -0.1; J.armR.rotation.x = -1.0; J.elbowR.rotation.x = -1.6; }
   if (c.rollT > 0) { const pr2 = 1 - c.rollT / 0.34; mdl.rotation.x = pr2 * 6.283; mdl.position.y = 0.5 * Math.sin(pr2 * Math.PI); G3.rolling = 1; }
   else if (c.stunT > 0) { mdl.rotation.x += (-1.45 - mdl.rotation.x) * Math.min(1, dt * 10); mdl.position.y = 0.14; G3.rolling = 0; }

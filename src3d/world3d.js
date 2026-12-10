@@ -17,6 +17,10 @@ const TREES = [], BUILD = [], PEAKS = [];
     HV[j * VW + i] = h;
   }
   PEAKS.forEach(function (p) { const R = p.r * 3.2; for (let j = Math.max(0, Math.floor(p.z - R)); j <= Math.min(VH - 1, Math.ceil(p.z + R)); j++) for (let i = Math.max(0, Math.floor(p.x - R)); i <= Math.min(VW - 1, Math.ceil(p.x + R)); i++) { const d = Math.hypot(i - p.x, j - p.z) / p.r; if (d > 3.2) continue; const w = Math.exp(-d * d) + 0.18 * Math.exp(-d * d / 6); if (!isWater(tileT(i, j))) { const ang = Math.atan2(j - p.z, i - p.x), rid = 1 - Math.abs(Math.sin(ang * 4.5 + vnoise(i * 0.2, j * 0.2, 24) * 4)), crag = vnoise(i * 0.9, j * 0.9, 22) - 0.5, ridge = (0.8 + 0.42 * rid * Math.min(1, d * 1.6)) * (0.85 + 0.3 * vnoise(i * 0.5, j * 0.5, 21)); HV[j * VW + i] += p.h * w * ridge + crag * 1.1 * Math.min(1, w * 3) * Math.min(1, p.h / 5); } } });
+  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { if (terr[ty * GW + tx] !== T.WALL) continue; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { const k = (ty + a) * VW + tx + b, mh = 1.5 + vnoise((tx + b) * 0.7, (ty + a) * 0.7, 31) * 0.8; if (HV[k] < mh) HV[k] = mh; } }   // 막힌 산 타일은 눈에 보이게 최소 높이를 보장
+  // 물에 잠겨 보이는 땅(나무·막힘)은 치운다: 안 보이는 벽 방지
+  const wet = new Set(); for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { const id = ty * GW + tx; if (!blk[id] || terr[id] === T.WALL || terr[id] < T.GRASS) continue; if (hgt(tx + 0.5, ty + 0.5) < -0.1) { blk[id] = 0; wet.add(id); } }
+  for (let q = TREES.length - 1; q >= 0; q--) { const o = TREES[q], tx = Math.floor(o.x / TS), tz = Math.floor((o.y - 1) / TS); if (wet.has(tz * GW + tx)) { TREES.splice(q, 1); if (TREEN[tz * GW + tx] > 0) TREEN[tz * GW + tx]--; } }
 })();
 function hgt(x, z) {   // 3D 좌표의 땅 높이(쌍선형)
   x = Math.max(0, Math.min(GW - 0.001, x)); z = Math.max(0, Math.min(GH - 0.001, z)); const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, a = HV[j * VW + i], b = HV[j * VW + i + 1], c = HV[(j + 1) * VW + i], d = HV[(j + 1) * VW + i + 1];

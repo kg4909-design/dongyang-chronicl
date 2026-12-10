@@ -34,7 +34,8 @@ const TCH = new Map(); TREES.forEach(function (o) { const k = Math.floor(o.x / T
 const dm = new THREE.Object3D(), tc = new THREE.Color(); let treeKey = '';
 function refreshTrees(ccx, ccz, rad) {
   const key = ccx + ',' + ccz + ',' + rad; if (key === treeKey) return; treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
-  for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) { const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
+  const ord = []; for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) ord.push([dx, dz, dx * dx + dz * dz]); ord.sort(function (a, b) { return a[2] - b[2]; });
+  for (let oi = 0; oi < ord.length; oi++) { const dx = ord[oi][0], dz = ord[oi][1]; const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
     const o = L[q], x = o.x / TS, z = o.y / TS - 0.25, h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
     if (np + nr >= MX) break; dm.position.set(x, h - 0.05, z); dm.rotation.set(0, r * 6.28, 0); dm.scale.set(s, s * (0.9 + r * 0.4), s); dm.updateMatrix();
     if (use) { if (o.v === 1) { ST.pine.setMatrixAt(np, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.2, 0.85 + r * 0.25); ST.pine.setColorAt(np++, tc); } else { const r2 = hash2(o.x, o.y, 17); tc.setRGB(0.9 + r * 0.2, 0.92 + r * 0.16, 0.9 + r * 0.18); if (r2 < 0.07 && ns < 399) { ST.sakura.setMatrixAt(ns, dm.matrix); ST.sakura.setColorAt(ns++, tc); } else if (r2 < 0.14 && nm < 399) { ST.maple.setMatrixAt(nm, dm.matrix); ST.maple.setColorAt(nm++, tc); } else { ST.oak.setMatrixAt(nr, dm.matrix); ST.oak.setColorAt(nr++, tc); } } continue; }
@@ -71,7 +72,7 @@ function refreshGrass(px, pz, R) {
   if (Math.hypot(px - grassAt[0], pz - grassAt[1]) < 3) return; grassAt = [px, pz]; let n = 0; const sp = 0.46, i0 = Math.floor((px - R) / sp), i1 = Math.floor((px + R) / sp), j0 = Math.floor((pz - R) / sp), j1 = Math.floor((pz + R) / sp);
   for (let j = j0; j <= j1 && n < GMAX; j++) for (let i = i0; i <= i1 && n < GMAX; i++) {
     const r = hash2(i, j, 41); if (r > 0.7) continue; const x = (i + hash2(i, j, 42)) * sp, z = (j + hash2(i, j, 43)) * sp; if (Math.hypot(x - px, z - pz) > R) continue;
-    const tx = Math.floor(x), tz = Math.floor(z); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] > 0 && hash2(i, j, 44) < 0.7) continue; const h = hgt(x, z); if (h > 3) continue;
+    const tx = Math.floor(x), tz = Math.floor(z); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] > 0 && hash2(i, j, 44) < 0.7) continue; const h = hgt(x, z); if (h > 3 || h < 0.04) continue;
     dm.position.set(x, h - 0.02, z); dm.rotation.set(0, hash2(i, j, 45) * 6.28, 0); const s = 0.8 + hash2(i, j, 46) * 0.7; dm.scale.set(s, s, s); dm.updateMatrix(); grass.setMatrixAt(n, dm.matrix); tc.setHSL(0.2 + hash2(i, j, 47) * 0.09, 0.5, 0.4 + hash2(i, j, 48) * 0.12); grass.setColorAt(n++, tc);
   }
   if (ST.on) { let nf = 0, nk = 0; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
@@ -198,6 +199,15 @@ function loadStatic(name, b64) {
   new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
 }
 const SMAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f });
+const CUT = { uHero: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() } };
+SMAT.onBeforeCompile = function (sh) {   // 카메라와 주인공 사이를 가리는 나무·집은 디더링으로 뚫어 보이게(젤다식)
+  sh.uniforms.uHero = CUT.uHero; sh.uniforms.uCam = CUT.uCam;
+  sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = 'varying vec3 vWP; uniform vec3 uHero; uniform vec3 uCam;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+ { vec3 ab = uHero - uCam; float tt = clamp(dot(vWP - uCam, ab) / dot(ab, ab), 0.0, 1.0); float dd = distance(vWP, uCam + ab * tt); float dc = distance(vWP, uCam);
+   float a = (tt < 0.96 ? smoothstep(2.6, 1.0, dd) : 0.0); a = max(a, smoothstep(2.4, 0.9, dc));
+   vec2 fp = floor(mod(gl_FragCoord.xy, 4.0)); float th = (mod(fp.x * 5.0 + fp.y * 3.0, 16.0) + 0.5) / 16.0; if (a > th) discard; }`);
+};
 function mkInst(geo, max) { const m = new THREE.InstancedMesh(geo, SMAT, max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); return m; }
 function staticReady() {
   if (!STATIC_NAMES.every(function (n) { return STPL[n]; }) || ST.on) return; ST.on = 1;
@@ -265,6 +275,7 @@ function drawMini() {
 function dry(x, z) { return walkable(x * TS, z * TS) && (terrAt(x * TS, z * TS) === T.BRIDGE || hgt(x, z) > -0.05); }
 
 const DY = window.__DYC || null;   // 2D 엔진(퀘스트·가방·마을 창)
+if (DY && DY.blk && DY.blk.length === blk.length) DY.blk.set(blk);   // 3D에서 고친 막힘 지도를 엔진(구르기·적 이동)에도 똑같이
 const WATER_Y = -0.18;
 const SAYV = new THREE.Vector3();
 function sayUpdate() {   // 이모티콘·말풍선: 주인공 머리 위에 띄워요
@@ -303,6 +314,24 @@ $('dStart').addEventListener('click', function () { respawn(NODEMAP[ERAS[0].star
 $('dHome').addEventListener('click', function () { respawn(G3.homeNode || NODEMAP[ERAS[0].start]); });
 function nearTown() { let b = null, bd = 1e9; NODES.forEach(function (n) { if (n.t !== 'town') return; const d = Math.hypot(n.x / TS - G3.x, n.y / TS - G3.z); if (d < bd) { bd = d; b = n; } }); return { n: b, d: bd }; }
 let lastPlace = '', placeT = 0;
+/* 걷기 충돌: 축별 미끄러짐 + 모서리 살짝 밀어주기(나무·벽 모서리에 걸리지 않게) + 갇히면 가까운 빈 곳으로 꺼내기 */
+function moveHero(dt) {
+  const px = G3.x * TS, pz = G3.z * TS;
+  if (!walkable(px, pz)) { let bx = 0, bz = 0, bd = 1e9; for (let r = 1; r <= 6; r++) { for (let a = 0; a < 16; a++) { const qx = G3.x + Math.cos(a * 0.3927) * r * 0.5, qz = G3.z + Math.sin(a * 0.3927) * r * 0.5; if (walkable(qx * TS, qz * TS)) { const d = r; if (d < bd) { bd = d; bx = qx; bz = qz; } } } if (bd < 1e9) break; } if (bd < 1e9) { G3.x += (bx - G3.x) * Math.min(1, dt * 8); G3.z += (bz - G3.z) * Math.min(1, dt * 8); } return; }
+  if (G3.spd < 0.05) return;
+  const nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt;
+  if (walkable(nx * TS, nz * TS)) { G3.x = nx; G3.z = nz; return; }
+  let mx = false, mz = false;
+  if (walkable(nx * TS, G3.z * TS)) { G3.x = nx; mx = true; } else G3.vx *= 0.2;
+  if (walkable(G3.x * TS, nz * TS)) { G3.z = nz; mz = true; } else G3.vz *= 0.2;
+  if (mx || mz) return;
+  // 둘 다 막힘(모서리 정면): 가까운 빈 쪽으로 옆걸음
+  const hx = Math.abs(G3.vx) > Math.abs(G3.vz);
+  for (let d = 0.08; d <= 0.5; d += 0.08) for (let sg = -1; sg <= 1; sg += 2) {
+    const ox = hx ? 0 : sg * d, oz = hx ? sg * d : 0;
+    if (walkable((G3.x + ox + G3.vx * dt) * TS, (G3.z + oz + G3.vz * dt) * TS)) { const k = Math.min(1, dt * 9); G3.x += ox * k; G3.z += oz * k; return; }
+  }
+}
 function step(dt) {
   G3.t += dt; const k = G3.kd; let jx = (G3.dead || (DY && DY.M.open)) ? 0 : (G3.jx || 0), jz = G3.dead ? 0 : (G3.jz || 0);
   if (k.w || k.arrowup) jz -= 1; if (k.s || k.arrowdown) jz += 1; if (k.a || k.arrowleft) jx -= 1; if (k.d || k.arrowright) jx += 1; if (k.q) G3.yaw += dt * 1.6; if (k.e) G3.yaw -= dt * 1.6;
@@ -311,7 +340,8 @@ function step(dt) {
   const dep = depthAt(G3.x, G3.z), wadeNow = dep > 0.12, swimNow = dep > 1.0; G3.wade += ((wadeNow ? 1 : 0) - G3.wade) * Math.min(1, dt * 6); G3.swim += ((swimNow ? 1 : 0) - G3.swim) * Math.min(1, dt * 6);
   const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
   const tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10)); G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); G3.walk += dt * G3.spd * 2.6;
-  if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; } }
+  moveHero(dt);
+  if (m > 0.05 && ok) { const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); }
   const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05); G3.y += (gh - G3.y) * Math.min(1, dt * 14); syncEngine();
   // 깊은 물: 하트가 2초마다 하나씩 줄고, 땅에서는 천천히 회복
   if (!G3.dead) { if (G3.inv > 0) G3.inv -= dt; const cc = DY && DY.human().cb; if (swimNow && G3.inv <= 0 && cc && cc.stunT <= 0) { G3.drownT += dt; if (G3.drownT >= 2) { G3.drownT = 0; cc.hp = Math.max(0, cc.hp - 1); flash($('dmg'), 1); if (cc.hp <= 0) die(); } } else if (!swimNow) G3.drownT = Math.max(0, G3.drownT - dt); }
@@ -327,7 +357,7 @@ function step(dt) {
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
   for (let f = 1; f > 0.25; f -= 0.1) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; break; } }
   const gc = hgt(cx, cz) + 0.9; if (cy < gc) cy = gc; const fv = 58 + 7 * Math.min(1, G3.spd / 5.4); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
-  if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz);
+  if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz); CUT.uCam.value.set(cx, cy, cz); CUT.uHero.value.set(G3.x, G3.y + 0.8, G3.z);
   sky.position.copy(camera.position); water.position.x = Math.round(camera.position.x / 8) * 8; water.position.z = Math.round(camera.position.z / 8) * 8; clouds.position.set(camera.position.x + G3.t * 0.8 % 400 - 200 * 0, 0, camera.position.z); clouds.children.forEach(function (c) { });
   clouds.rotation.y = G3.t * 0.004;
   syncChunks(); refreshGrass(G3.x, G3.z, G3.grassR); WIND.value = G3.t; pollenUpdate(); beacons.children.forEach(function (c) { c.material.opacity = 0.28 + 0.06 * Math.sin(G3.t * 1.5); });
