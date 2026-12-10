@@ -107,3 +107,4 @@
 - `display`를 지정한 요소는 `hidden` 속성이 무시된다 → `#prompt3[hidden]{display:none}`처럼 [hidden] 규칙을 따로 둘 것(안 하면 빈 "A" 버튼이 계속 떠 있었다).
 - 폰은 가로 전용: 3D에도 세로 안내 `#rot3`(그래도 계속하기 가능)을 두고, 세로에서는 `#cbtns/#bottom`을 조이스틱 위(bottom:152px)로 올리고 장소 이름·힌트는 숨긴다. WebGL이 안 되는 화면(미리보기 등)은 `#nogl` 안내로 크롬 사용을 알린다. 검사: `test/phone.py`(390x844·844x390·667x375·932x430·1180x820 겹침 검사).
 - 창 스킨(BotW풍)은 `style3d.css` 맨 아래 블록의 `#modal/#mc/.mh/.tab` 덮어쓰기로만 바꾼다(배치 규칙은 style.css 그대로). 건물 외관(디딤돌·처마 등불)은 `tools3d/make_buildings.py` 의 giwa()에서 만든다.
+- 3D HUD: 시계 `#clk3`(엔진 `clockText`를 `__DYC`로 노출, 0.1초마다 갱신)는 미니맵 아래. 미니맵에 봉수대(주황 삼각형, 점화 금색)·안 푼 유적(청록 마름모)을 가장자리에 붙여 표시한다. 집 울타리는 `fence()`(make_buildings.py).

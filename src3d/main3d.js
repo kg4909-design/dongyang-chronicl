@@ -269,6 +269,9 @@ const mmBase = (function () { const c = document.createElement('canvas'); c.widt
 const mmc = $('mm3').getContext('2d');
 function drawMini() {
   const W = 264, s = 3, g = mmc; g.fillStyle = '#4aa8d8'; g.fillRect(0, 0, W, W); g.save(); g.translate(W / 2, W / 2); g.rotate(G3.yaw); g.imageSmoothingEnabled = false; g.drawImage(mmBase, -G3.x * s, -G3.z * s, GW * s, GH * s);
+  if (typeof VISTA !== 'undefined') { const H = DY.human(); function mk(x, z, f) { let dx = (x - G3.x) * s, dz = (z - G3.z) * s; const d = Math.hypot(dx, dz), R = 118; if (d > R) { dx = dx / d * R; dz = dz / d * R; } f(dx, dz, d > R); }
+    VISTA.towers.forEach(function (t) { const lit = H.beacons.indexOf(t.b.id) >= 0; mk(t.x, t.z, function (dx, dz, edge) { g.save(); g.translate(dx, dz); g.rotate(-G3.yaw); g.fillStyle = lit ? '#ffd24a' : '#f59e0b'; g.strokeStyle = '#4a2a08'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 4); g.lineTo(-5, 4); g.closePath(); g.fill(); g.stroke(); g.restore(); }); });
+    VISTA.ruinBeams.forEach(function (b) { if (H.ruins.indexOf(DY.S.era + b.r.id) >= 0) return; mk(b.r.x / TS, b.r.y / TS, function (dx, dz) { g.save(); g.translate(dx, dz); g.rotate(-G3.yaw); g.fillStyle = '#9be8ff'; g.strokeStyle = '#0d4a5c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 0); g.lineTo(0, 6); g.lineTo(-5, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); }); }); }
   g.fillStyle = '#fff'; g.strokeStyle = '#7a3a10'; g.lineWidth = 1.5; NODES.forEach(function (n) { const x = (n.x / TS - G3.x) * s, z = (n.y / TS - G3.z) * s; if (x * x + z * z > 140 * 140) return; g.beginPath(); g.arc(x, z, 4, 0, 7); g.fill(); g.stroke(); }); g.restore();
 }
 /* ---- 매 프레임 ---- */
@@ -371,7 +374,7 @@ function step(dt) {
 function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 6 || Math.abs(bz - z) > 6) continue; const big = b.k === 'main', gate = b.k === 'gate', w = (big ? 6 : gate ? 5 : 2.8) * 0.85, d = (big ? 4.4 : gate ? 1.6 : 2.4) * 0.85, top = hgt(bx, bz) + (big ? 5 : gate ? 4.6 : 3.2) + 0.5; if (Math.abs(bx - x) < w && Math.abs(bz - z) < d && y < top) return true; } return false; }
 let last = performance.now(), mmT = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }

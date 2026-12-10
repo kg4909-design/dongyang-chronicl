@@ -26,6 +26,15 @@ def roof(w, d, z0, h, over, color, rim=None, nx=22, ny=16, lift=0.16, hip=1.7, t
     return P(bm, color)
 def ridge(w, z0, h, color, y=0.0): return P(box((0, y, z0 + h + 0.03), (w * 0.62, 0.14, 0.12)), color)
 def cyl(c, r, h, seg=8): return cone((c[0], c[1], c[2] + h / 2), r, r, h, seg)
+
+def fence(parts, w, d, color=(0.5, 0.36, 0.2)):   # 마당 낮은 나무 울타리(양옆·뒤)
+    xs = w / 2 + 0.95; n = max(3, int(d / 0.7))
+    for sx in (-1, 1):
+        for i in range(n + 1):
+            y = -d / 2 + 0.2 + (d - 0.1) * i / n; parts.append(P(cyl((sx * xs, y, 0), 0.05, 0.62), color))
+        parts.append(P(box((sx * xs, 0.05, 0.46), (0.05, d + 0.1, 0.07)), color)); parts.append(P(box((sx * xs, 0.05, 0.24), (0.05, d + 0.1, 0.07)), color))
+    parts.append(P(box((0, d / 2 + 0.95, 0.46), (2 * xs, 0.05, 0.07)), color)); parts.append(P(box((0, d / 2 + 0.95, 0.24), (2 * xs, 0.05, 0.07)), color))
+    for i in range(int(2 * xs / 0.7) + 1): parts.append(P(cyl((-xs + i * 0.7, d / 2 + 0.95, 0), 0.05, 0.62), color))
 def giwa(name, w=4.6, d=3.2, wallh=1.5, big=False, pillar=(0.42, 0.27, 0.16), roofc=(0.2, 0.23, 0.28)):
     parts = []; base = 0.32 if not big else 0.55
     parts.append(P(box((0, 0, base / 2), (w + 0.5, d + 0.5, base)), (0.62, 0.6, 0.57)))                       # 돌 기단
@@ -54,6 +63,7 @@ def giwa(name, w=4.6, d=3.2, wallh=1.5, big=False, pillar=(0.42, 0.27, 0.16), ro
         parts.append(P(box((0, -d / 2, zb + wallh * 0.92), (w + 0.04, 0.12, 0.14)), (0.7, 0.2, 0.15)))
         parts.append(P(box((0, 0, z0 + h + 0.1), (w * 0.4, d * 0.5, 0.5)), (0.9, 0.86, 0.75)))
         parts.append(roof(w * 0.4, d * 0.5, z0 + h + 0.35, 0.8, 0.5, roofc)); parts.append(ridge(w * 0.4, z0 + h + 0.35, 0.8, (0.12, 0.14, 0.17)))
+    if not big: fence(parts, w, d)
     finish(name, join(*parts), mat('vc', (1, 1, 1)), ROOT)
 def choga(name, w=3.2, d=2.6):
     parts = []; zb = 0.12
@@ -63,6 +73,7 @@ def choga(name, w=3.2, d=2.6):
     parts.append(P(box((0.85, -d / 2 - 0.01, zb + 0.65), (0.5, 0.04, 0.4)), (0.96, 0.93, 0.8)))                   # 창
     parts.append(roof(w, d, zb + 1.1, 1.25, 0.5, (0.78, 0.64, 0.32), hip=1.4, lift=0.0, thick=0.16))               # 짚 지붕
     for i in range(5): parts.append(P(ell((-w / 2 + w * i / 4, 0, zb + 2.42 - 0.12), (0.12, d * 0.62, 0.1), 6, 5), (0.7, 0.55, 0.26)))
+    fence(parts, w, d)
     finish(name, join(*parts), mat('vc', (1, 1, 1)), ROOT)
 def gate(name, w=6.0, d=2.8):
     parts = [P(box((0, 0, 1.1), (w, d, 2.2)), (0.6, 0.58, 0.55))]
