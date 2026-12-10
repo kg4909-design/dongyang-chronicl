@@ -8,7 +8,7 @@ glb = base64.b64encode((root / 'public/models/hero.glb').read_bytes()).decode()
 import json
 models = json.dumps({p.stem: base64.b64encode(p.read_bytes()).decode() for p in sorted((root / 'public/models').glob('*.glb')) if p.stem != 'hero'})
 g2d = '(function(){\n"use strict";\nwindow.__NO2D=1;\n' + '\n'.join(r('src/' + f) for f in ('data.js','geo.js','world.js','engine.js','explore.js','life.js','home.js','combat.js','zelda.js','field.js','ui.js')) + '\n})();'
-game = '(function(){\n"use strict";\n' + r('src/data.js') + '\n' + r('src/geo.js') + '\n' + r('src/world.js') + '\n' + r('src3d/world3d.js') + '\n' + r('src3d/main3d.js') + '\n})();'
+game = '(function(){\n"use strict";\n' + r('src/data.js') + '\n' + r('src/geo.js') + '\n' + r('src/world.js') + '\n' + r('src3d/world3d.js') + '\n' + r('src3d/main3d.js') + '\n' + r('src3d/combat3d.js') + '\n})();'
 html = f'''<!DOCTYPE html>
 <html lang="ko">
 <head>

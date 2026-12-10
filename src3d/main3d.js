@@ -274,18 +274,29 @@ function sayUpdate() {   // 이모티콘·말풍선: 주인공 머리 위에 띄
   if (SAYV.z > 1) { el.style.display = 'none'; return; }
   el.textContent = p.speech; el.style.display = 'block'; el.style.left = ((SAYV.x * 0.5 + 0.5) * innerWidth) + 'px'; el.style.top = ((-SAYV.y * 0.5 + 0.5) * innerHeight) + 'px';
 }
-function syncEngine() {   // 3D 위치를 2D 엔진의 주인공에게 알려 줘요 (마을 들어가기·의뢰·탐험이 그대로 동작)
-  if (!DY) return; const p = DY.human(); if (!p) return; const nx = G3.x * TS, ny = G3.z * TS; p.moved += Math.hypot(nx - p.x, ny - p.y); p.x = nx; p.y = ny; p.dest = null; p.path = null; p.joy = null; if (Math.abs(G3.vx) > 0.2) p.face = G3.vx > 0 ? 1 : -1;
+let lastPX = null, lastPY = null;
+function syncEngine() {   // 3D 위치 ↔ 2D 엔진. 엔진이 주인공을 밀면(구르기·밀려남·기절 후 마을) 3D에 반영
+  if (!DY) return; const p = DY.human(); if (!p) return;
+  if (lastPX !== null) { const ex = p.x - lastPX, ey = p.y - lastPY; if (Math.abs(ex) + Math.abs(ey) > 0.01) { G3.x += ex / TS; G3.z += ey / TS; if (Math.abs(ex) + Math.abs(ey) > 300) { G3.vx = G3.vz = 0; G3.y = hgt(G3.x, G3.z); $('fade').style.transition = 'none'; $('fade').style.opacity = 1; void $('fade').offsetWidth; $('fade').style.transition = 'opacity 1.2s'; $('fade').style.opacity = 0; } } }
+  const nx = G3.x * TS, ny = G3.z * TS; p.moved += Math.hypot(nx - p.x, ny - p.y); p.x = nx; p.y = ny; p.dest = null; p.path = null; p.joy = null; p.moving = G3.spd > 0.4 || (p.cb && p.cb.rollT > 0);
+  if (Math.abs(G3.vx) > 0.2) p.face = G3.vx > 0 ? 1 : -1;
+  const c = p.cb; if (c && window.__DYC.CBT) {   // 조준: 보는 방향, 가까운 적이 앞에 있으면 그쪽(자동 조준)
+    let ax = Math.sin(G3.face), az = Math.cos(G3.face), best = null, bd = 1e9; const fighting = c.atkT > 0 || c.pend || c.guard || c.fight > 5;
+    window.__DYC.CBT.CB.foes.forEach(function (f) { if (f.dead) return; const dx = f.x - nx, dy = f.y - ny, d = Math.hypot(dx, dy); if (d > 150 || d < 1) return; const da = Math.abs(Math.atan2(ax * dy - az * dx, ax * dx + az * dy)); if (da < 1.2 && d < bd) { bd = d; best = [dx / d, dy / d]; } });
+    if (best) { ax = best[0]; az = best[1]; if (fighting && G3.spd < 1) { const tf = Math.atan2(ax, az); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * 0.35; } }
+    c.aim = { x: ax, y: az };
+  }
+  lastPX = p.x; lastPY = p.y;
 }
 function depthAt(x, z) { return Math.max(0, WATER_Y - hgt(x, z)); }
-function setHearts() { $('hearts').textContent = '❤️'.repeat(Math.max(0, G3.hp)) + '🖤'.repeat(Math.max(0, G3.maxHp - G3.hp)); }
-function flash(el, a, ms) { el.style.opacity = a; setTimeout(function () { el.style.opacity = 0; }, ms || 450); }
+function setHearts() { }   // 하트 표시는 combat3d.hudCombat 이 엔진 체력으로 그려요
+function flash(el, a) { G3.dmgA = a; }
 function die() {
   G3.dead = 1; G3.jx = G3.jz = 0; $('knob').style.transform = '';
   const hn = G3.homeNode, sn = NODEMAP[ERAS[0].start]; $('dHome').textContent = '🏠 가문 마을로 (' + (hn || sn).n[0] + ')'; $('dStart').textContent = '🏯 처음 마을로 (' + sn.n[0] + ')'; $('dead').style.display = 'flex'; $('swimtint').style.opacity = 0;
 }
 function respawn(node) {
-  const sp = findSpawn(node); G3.x = sp[0]; G3.z = sp[1]; G3.y = hgt(G3.x, G3.z); G3.vx = G3.vz = 0; G3.hp = G3.maxHp; G3.inv = 4; G3.dead = 0; G3.drownT = 0; G3.swim = G3.wade = 0; setHearts(); $('dead').style.display = 'none'; lastPlace = ''; placeT = 0;
+  const sp = findSpawn(node); G3.x = sp[0]; G3.z = sp[1]; G3.y = hgt(G3.x, G3.z); G3.vx = G3.vz = 0; { const cc = DY && DY.human().cb; if (cc) { cc.hp = DY.CBT.pHpMax(DY.human()); cc.inv = 4; cc.stunT = 0; } } G3.inv = 4; G3.dead = 0; G3.drownT = 0; G3.swim = G3.wade = 0; setHearts(); $('dead').style.display = 'none'; lastPlace = ''; placeT = 0;
   $('fade').style.transition = 'none'; $('fade').style.opacity = 1; void $('fade').offsetWidth; $('fade').style.transition = 'opacity 1.6s'; $('fade').style.opacity = 0; G3.intro = 0.6;
 }
 $('dStart').addEventListener('click', function () { respawn(NODEMAP[ERAS[0].start]); });
@@ -303,19 +314,20 @@ function step(dt) {
   if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; } }
   const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05); G3.y += (gh - G3.y) * Math.min(1, dt * 14); syncEngine();
   // 깊은 물: 하트가 2초마다 하나씩 줄고, 땅에서는 천천히 회복
-  if (!G3.dead) { if (G3.inv > 0) G3.inv -= dt; if (swimNow && G3.inv <= 0) { G3.drownT += dt; if (G3.drownT >= 2) { G3.drownT = 0; G3.hp--; setHearts(); flash($('dmg'), 1, 500); if (G3.hp <= 0) die(); } } else if (!swimNow) { G3.drownT = Math.max(0, G3.drownT - dt); G3.regenT += dt; if (G3.regenT > 25 && G3.hp < G3.maxHp && !wadeNow) { G3.regenT = 0; G3.hp++; setHearts(); } } if (swimNow) G3.regenT = 0; }
+  if (!G3.dead) { if (G3.inv > 0) G3.inv -= dt; const cc = DY && DY.human().cb; if (swimNow && G3.inv <= 0 && cc && cc.stunT <= 0) { G3.drownT += dt; if (G3.drownT >= 2) { G3.drownT = 0; cc.hp = Math.max(0, cc.hp - 1); flash($('dmg'), 1); if (cc.hp <= 0) die(); } } else if (!swimNow) G3.drownT = Math.max(0, G3.drownT - dt); }
+  if (CBT) { G3.dmgA = Math.max(0, (G3.dmgA || 0) - dt * 2); const ha = Math.max(G3.dmgA, CBT.CB.hurt * 2); $('dmg').style.opacity = Math.min(1, ha); }
   $('swimtint').style.opacity = G3.swim > 0.5 && !G3.dead ? 1 : 0;
   // 캐릭터 그리기
   hero.position.set(G3.x, G3.y, G3.z); hero.rotation.y = G3.face; const sw = Math.sin(G3.walk) * 0.8 * G3.moving;
-  if (HM.glb) { poseHero(dt); if (G3.swim > 0.02) swimPose(); }
+  if (HM.glb) { poseHero(dt); if (G3.swim > 0.02) swimPose(); heroCombatPose(dt); }
   else { HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving; }
-  animalUpdate(dt);
+  animalUpdate(dt); combatFrame(dt);
   // 카메라
   const intro = Math.min(1, G3.intro), ease = intro * intro * (3 - 2 * intro), dist = G3.dist * (1.6 - 0.6 * ease) * (1 + 0.14 * Math.min(1, G3.spd / 5.4)), pit = G3.pitch * (0.35 + 0.65 * ease), cp = Math.cos(pit);
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
   for (let f = 1; f > 0.25; f -= 0.1) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; break; } }
   const gc = hgt(cx, cz) + 0.9; if (cy < gc) cy = gc; const fv = 58 + 7 * Math.min(1, G3.spd / 5.4); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
-  camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz);
+  if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz);
   sky.position.copy(camera.position); water.position.x = Math.round(camera.position.x / 8) * 8; water.position.z = Math.round(camera.position.z / 8) * 8; clouds.position.set(camera.position.x + G3.t * 0.8 % 400 - 200 * 0, 0, camera.position.z); clouds.children.forEach(function (c) { });
   clouds.rotation.y = G3.t * 0.004;
   syncChunks(); refreshGrass(G3.x, G3.z, G3.grassR); WIND.value = G3.t; pollenUpdate(); beacons.children.forEach(function (c) { c.material.opacity = 0.28 + 0.06 * Math.sin(G3.t * 1.5); });
@@ -339,7 +351,7 @@ function findSpawn(st) {   // 마을 가까이에서 건물을 피해 마른 땅
 }
 function boot() {
   const st = NODEMAP[ERAS[0].start]; try { const hid = localStorage.getItem('dyc3d_home'); if (hid && NODEMAP[hid]) G3.homeNode = NODEMAP[hid]; } catch (e) { }
-  const sp = findSpawn(st); G3.x = sp[0]; G3.z = sp[1]; G3.y = hgt(G3.x, G3.z); G3.yaw = 2.6; G3.hp = G3.maxHp; setHearts(); applyQ('auto'); setPR(Math.min(1, G3.maxPr));
+  const sp = findSpawn(st); G3.x = sp[0]; G3.z = sp[1]; G3.y = hgt(G3.x, G3.z); G3.yaw = 2.6; setHearts(); applyQ('auto'); setPR(Math.min(1, G3.maxPr));
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }

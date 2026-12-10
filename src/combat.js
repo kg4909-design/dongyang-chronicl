@@ -152,7 +152,7 @@ function combatUpdate(dt0) {
     const dx = px - f.x, dy = py - f.y, dd = Math.hypot(dx, dy) || 1, home = Math.hypot(f.hx - f.x, f.hy - f.y);
     if (d < 520 && f.st !== 'down') near++;
     if (f.stag > 0) { f.st = 'stag'; return; } else if (f.st === 'stag') { f.st = 'chase'; f.t = 0; }
-    function move(vx, vy, sp) { const nx = f.x + vx * sp * dt, ny = f.y + vy * sp * dt; if (walkable(nx, f.y)) f.x = nx; if (walkable(f.x, ny)) f.y = ny; if (Math.abs(vx) > 0.2) f.face = vx > 0 ? 1 : -1; }
+    function move(vx, vy, sp) { const nx = f.x + vx * sp * dt, ny = f.y + vy * sp * dt; if (walkable(nx, f.y) && isLand(nx, f.y)) f.x = nx; if (walkable(f.x, ny) && isLand(f.x, ny)) f.y = ny; if (Math.abs(vx) > 0.2) f.face = vx > 0 ? 1 : -1; }
     if (f.st === 'idle') {
       f.idleT -= dt; if (f.idleT <= 0) { f.idleT = 1.5 + Math.random() * 2; const a = Math.random() * 6.28; f.vx = Math.cos(a) * 0.5; f.vy = Math.sin(a) * 0.5; if (home > 90) { f.vx = (f.hx - f.x) / home; f.vy = (f.hy - f.y) / home; } if (Math.random() < 0.4) { f.vx = 0; f.vy = 0; } }
       if (f.vx || f.vy) move(f.vx, f.vy, 32);
