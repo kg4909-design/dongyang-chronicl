@@ -1,7 +1,7 @@
 # 🏯 동양사 연대기 (4인 협동 오픈월드 장수 육성 RPG)
 
 ## 🎮 게임하러 가기
-**https://dongyang-chronicle.kimsky4409.workers.dev/**  *(Cloudflare Workers 배포 주소 — 배포 후 실제 주소와 다르면 이 줄을 고쳐 주세요)*
+**https://dongyang-chronicl.kimsky4409.workers.dev/**  *(Cloudflare Workers 배포 주소 — 배포 후 실제 주소와 다르면 이 줄을 고쳐 주세요)*
 
 초등학교 5~6학년용 교육 웹게임이에요. 고조선부터 조선까지, 한국·중국·일본의 역사를 오픈월드 지도에서 탐험하며 한 가문의 후손을 키워요. 태블릿 가로 모드에 맞춰져 있어요.
 

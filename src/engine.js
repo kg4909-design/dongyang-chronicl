@@ -83,6 +83,7 @@ const GSM = {
       case 'NPC_ACCEPT': npcAccept(p, a.id); break;
       case 'NPC_GIVE': return npcGive(p, a.id);
       case 'RUIN_OK': return ruinClear(p, a.id);
+      case 'RESCUE': { const n = nearNode(p, 1e5) || NODEMAP[ERAS[S.era - 1].start]; p.x = n.x; p.y = n.y + 70; for (let r = 0; r < 300 && !walkable(p.x, p.y); r++) { p.x = n.x + rnd(-90, 90); p.y = n.y + rnd(20, 130); } p.dest = null; p.arrive = null; p.path = null; p.boat = false; p.jam = 0; UI.emit('hud'); return true; }
       case 'BUY_HORSE': return buyHorse(p);
       case 'FISH': return fishCatch(p, a.water);
       case 'FEED': return feedAnimal(p, a.id);
@@ -210,6 +211,7 @@ function stepPlayer(p, dt) {
     const ox = p.x, oy = p.y, nx = clamp(p.x + vx * stepLen, 10, W - 10), ny = clamp(p.y + vy * stepLen, 10, H - 10);
     if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
     const real = Math.hypot(p.x - ox, p.y - oy); p.moving = real > 0.01; p.moved += real;
+    if (p.id === humanSlot() && S.view !== 'teacher') { if (real < 0.01) { p.jam = (p.jam || 0) + dt; if (p.jam > 3 && S.t - (p.jamMsg || -99) > 20) { p.jamMsg = S.t; UI.toast('🆘 갇혔나요? 🎒 가방 맨 아래 「길 잃음 도움」을 누르면 가까운 마을로 가요.'); } } else p.jam = 0; }
     if (Math.abs(vx) > 0.1) p.face = vx > 0 ? 1 : -1; p.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 2 : 3) : (vy < 0 ? 1 : 0);
     if (p.dest && real < stepLen * 0.25) { p.stuck = (p.stuck || 0) + dt; if (p.stuck > 0.6) { p.stuck = 0; p.path = null; p.retry = (p.retry || 0) + 1; if (p.retry > 3) { p.dest = null; p.arrive = null; p.retry = 0; p.moving = false; } } } else p.stuck = 0;
     if (p.tut === 0 && p.moved > 120) p.tut = 1;

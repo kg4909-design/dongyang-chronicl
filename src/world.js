@@ -207,6 +207,36 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
   for (let tx = 0; tx < GW; tx++) { blk[tx] = blk[tx] || 0; }
 })();
 
+/* ---------- 갇힘 방지: 나무·산으로 막힌 작은 빈터를 찾아 나무를 치워 큰 땅과 이어요 ---------- */
+function openPockets() {
+  const comp = new Int32Array(GW * GH), stack = new Int32Array(GW * GH); let removed = 0, left = 0;
+  for (let round = 0; round < 12; round++) {
+    comp.fill(0); const sizes = [0]; let nc = 0;
+    for (let i = 0; i < GW * GH; i++) {
+      if (blk[i] || comp[i]) continue; nc++; let sp = 0, n = 0; stack[sp++] = i; comp[i] = nc;
+      while (sp) { const c = stack[--sp]; n++; const x = c % GW, y = (c / GW) | 0;
+        if (x > 0 && !blk[c - 1] && !comp[c - 1]) { comp[c - 1] = nc; stack[sp++] = c - 1; }
+        if (x < GW - 1 && !blk[c + 1] && !comp[c + 1]) { comp[c + 1] = nc; stack[sp++] = c + 1; }
+        if (y > 0 && !blk[c - GW] && !comp[c - GW]) { comp[c - GW] = nc; stack[sp++] = c - GW; }
+        if (y < GH - 1 && !blk[c + GW] && !comp[c + GW]) { comp[c + GW] = nc; stack[sp++] = c + GW; } }
+      sizes.push(n);
+    }
+    let big = 1; for (let k = 1; k <= nc; k++) if (sizes[k] > sizes[big]) big = k;
+    const byTile = new Map(); WOBJ.forEach(function (o, idx) { if (o.k === 'tree') byTile.set((Math.floor((o.y - 1) / TS)) * GW + Math.floor(o.x / TS), idx); });
+    const kill = new Set(); left = 0;
+    for (let i = 0; i < GW * GH; i++) {
+      const c = comp[i]; if (!c || c === big || sizes[c] > 60000) continue; left++;
+      const x = i % GW, y = (i / GW) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const ax = x + dx, ay = y + dy; if (!inB(ax, ay)) continue; const id = ay * GW + ax; if (byTile.has(id)) kill.add(id); }
+    }
+    if (!kill.size) break;
+    const dead = new Set(); kill.forEach(function (id) { blk[id] = 0; dead.add(byTile.get(id)); removed++; });
+    for (let i = WOBJ.length - 1; i >= 0; i--) if (dead.has(i)) WOBJ.splice(i, 1);
+  }
+  return { removed: removed, left: left };
+}
+const POCKET = openPockets();
+
 /* ---------- 길찾기(A*) ---------- */
 function costOf(c) { return c === T.ROAD || c === T.BRIDGE ? 0.6 : c === T.GRASS || c === T.SAND || c === T.WALL ? 1 : c === T.RIVY || c === T.RIVB ? 2 : 1.5; }
 function heapPush(h, f, id) { h.push([f, id]); let i = h.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; const t = h[p]; h[p] = h[i]; h[i] = t; i = p; } }
