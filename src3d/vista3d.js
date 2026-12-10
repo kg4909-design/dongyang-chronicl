@@ -45,3 +45,25 @@ function vistaPrompt() {
   VISTA.towers.forEach(function (t) { if (isLit(t)) return; const d = Math.hypot(t.x - G3.x, t.z - G3.z); if (d < nd) { nd = d; near = t; } });
   return near;
 }
+
+/* ---- 낮밤: 게임 시계(DY.clockInfo)에 따라 하늘·안개·빛 색을 바꾼다(밤도 어린이가 길을 볼 만큼만 어둡게) ---- */
+const _tint = document.createElement('div'); _tint.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;mix-blend-mode:multiply;background:#fff'; document.body.appendChild(_tint);
+const SKY = { k: [1, 1, 1], t: 0, sun0: sun.intensity, hemi0: HEMI.intensity };
+function skyTint(hr) {   // 낮=흰색, 새벽·저녁=따뜻한 주황, 밤=푸른 어둠
+  const day = [1, 1, 1], warm = [1, 0.8, 0.68], night = [0.42, 0.5, 0.78];
+  function mix(a, b, f) { return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+  if (hr >= 8 && hr < 16.5) return [day, 1];
+  if (hr >= 16.5 && hr < 18.5) return [mix(day, warm, (hr - 16.5) / 2), 1 - 0.1 * (hr - 16.5) / 2];
+  if (hr >= 18.5 && hr < 20.5) return [mix(warm, night, (hr - 18.5) / 2), 0.9 - 0.4 * (hr - 18.5) / 2];
+  if (hr >= 20.5 || hr < 4.5) return [night, 0.5];
+  if (hr < 6.5) return [mix(night, warm, (hr - 4.5) / 2), 0.5 + 0.4 * (hr - 4.5) / 2];
+  return [mix(warm, day, (hr - 6.5) / 1.5), 0.9 + 0.1 * (hr - 6.5) / 1.5];
+}
+function skyUpdate(dt) {
+  SKY.t -= dt; if (SKY.t > 0) return; SKY.t = 0.5; if (!DY.clockInfo) return;
+  const r = skyTint(DY.clockInfo().hr), c = r[0], L = r[1];
+  sky.material.color.setRGB(c[0], c[1], c[2]);
+  scene.background.setRGB(FOGC.r * c[0], FOGC.g * c[1], FOGC.b * c[2]); scene.fog.color.copy(scene.background);
+  _tint.style.background = 'rgb(' + Math.round(255 * (0.25 + 0.75 * c[0])) + ',' + Math.round(255 * (0.25 + 0.75 * c[1])) + ',' + Math.round(255 * (0.25 + 0.75 * c[2])) + ')';
+  HEMI.intensity = SKY.hemi0 * (0.55 + 0.45 * L); sun.intensity = SKY.sun0 * L; sun.color.setRGB(c[0], Math.min(1, c[1] * 0.95), c[2] * 0.9);
+}

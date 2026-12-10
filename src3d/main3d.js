@@ -5,7 +5,13 @@ const REGCOL = { kr: 0x3d6a8a, cn: 0xb8392e, jp: 0x4a4a56 };
 const canvas = $('gl'); let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { const d = document.createElement('div'); d.id = 'nogl'; d.innerHTML = '<b style="font-size:20px">🏯 3D 화면을 켤 수 없어요</b><span>지금 보는 화면(미리보기 등)에서는 3D가 지원되지 않아요.<br>파일을 내려받아 <b>크롬</b>에서 열어 주세요.</span><a class="tb" href="classic.html" style="display:inline-block">🕹️ 2D 버전으로 하기</a>'; document.body.appendChild(d); throw e; }
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.2, 400);
 const FOGC = new THREE.Color(0xd9ecf7); scene.background = FOGC.clone(); scene.fog = new THREE.Fog(FOGC, 45, 175);
-scene.add(new THREE.HemisphereLight(0xd6ecff, 0x9a9a4c, 1.18)); const sun = new THREE.DirectionalLight(0xffe0a8, 1.4); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
+
+/* ---- 화면 오류 표시: 기기에서 안 보일 때 원인을 알 수 있게(눌러서 닫기) ---- */
+const _dbg = document.createElement('div'); _dbg.id = 'dbg'; _dbg.style.cssText = 'position:fixed;left:6px;right:6px;top:6px;z-index:9999;background:rgba(160,20,20,.92);color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:8px;display:none;word-break:break-all;max-height:40vh;overflow:auto'; _dbg.addEventListener('click', function () { _dbg.style.display = 'none'; }); document.body.appendChild(_dbg);
+let _dbgN = 0; function showErr(m) { if (_dbgN++ > 5) return; window.__ERR = (window.__ERR || []).concat(m); _dbg.style.display = 'block'; _dbg.textContent = (_dbg.textContent ? _dbg.textContent + '\n' : '⚠️ 오류(캡처해서 알려주세요) ') + m; }
+window.addEventListener('error', function (e) { showErr((e.message || '오류') + ' @' + (e.lineno || '') + ':' + (e.colno || '')); }); window.addEventListener('unhandledrejection', function (e) { showErr('약속 오류: ' + (e.reason && e.reason.message || e.reason)); });
+try { renderer.debug.onShaderError = function (gl, prog, vs, fs) { showErr('SHADER: ' + String(gl.getProgramInfoLog(prog)).slice(0, 300)); }; } catch (e) { }
+const HEMI = new THREE.HemisphereLight(0xd6ecff, 0x9a9a4c, 1.18); scene.add(HEMI); const sun = new THREE.DirectionalLight(0xffe0a8, 1.4); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
 const TG = (function () { const d = new Uint8Array([150, 205, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const GLN = 'vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h3(vec3(i,1.)).x,b=h3(vec3(i+vec2(1,0),1.)).x,c=h3(vec3(i+vec2(0,1),1.)).x,d=h3(vec3(i+vec2(1,1),1.)).x;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}';
 const mTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG });
@@ -373,8 +379,9 @@ function step(dt) {
 }
 function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 6 || Math.abs(bz - z) > 6) continue; const big = b.k === 'main', gate = b.k === 'gate', w = (big ? 6 : gate ? 5 : 2.8) * 0.85, d = (big ? 4.4 : gate ? 1.6 : 2.4) * 0.85, top = hgt(bx, bz) + (big ? 5 : gate ? 4.6 : 3.2) + 0.5; if (Math.abs(bx - x) < w && Math.abs(bz - z) < d && y < top) return true; } return false; }
 let last = performance.now(), mmT = 0;
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+function frame(now) { try { frame0(now); } catch (e) { showErr('프레임 오류: ' + (e && e.message) + ' | ' + String(e && e.stack).split('\n').slice(0, 3).join(' / ')); requestAnimationFrame(frame); } }
+function frame0(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
