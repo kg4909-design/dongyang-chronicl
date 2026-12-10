@@ -326,7 +326,7 @@ function puzAct(el) {
   renderPuz();
 }
 /* 시뮬레이터 바 접기: 교사 화면에서는 항상 펼침 */
-let simMin = false;
+let simMin = window.matchMedia && window.matchMedia('(max-height:480px)').matches;   // 폰 가로에서는 처음부터 작게 접어 화면을 넓게
 function applySimMin() { const m = simMin && S.view !== 'teacher'; document.body.classList.toggle('simmin', m); $('simTg').textContent = m ? '🛠 ▶' : '🛠 ◀'; }
 $('simTg').addEventListener('click', function () { simMin = !simMin; applySimMin(); });
 /* ---- 이벤트 위임 ---- */

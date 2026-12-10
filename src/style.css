@@ -48,6 +48,8 @@ button{font-family:inherit;font-size:15px;touch-action:manipulation}
   #knob{width:42px;height:42px}.ib{width:48px;height:50px}.ib span{font-size:18px}
   #interact{bottom:66px}#emotePop{bottom:64px}
   #toast{max-width:calc(100% - 400px)}
+  /* 폰 가로: 팝업을 더 촘촘하게 */
+  #modal{padding:4px}.mh{padding-bottom:3px;margin-bottom:4px}.ms{display:none}h4{margin:6px 0 3px}.note{padding:5px 8px;font-size:13px}.qcard{padding:6px}.chips{gap:4px}
 }
 @media (max-width:860px){.simlabel{display:none}.pl{max-width:80px}}
 /* 모달 */

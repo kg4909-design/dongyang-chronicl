@@ -62,7 +62,10 @@ const GSM = {
   dispatch: function (type, a) {
     const p = a && a.slot != null ? S.players[a.slot] : null;
     switch (type) {
-      case 'SET_VIEW': S.view = a.view; UI.emit('view'); break;
+      case 'SET_VIEW': S.view = a.view;
+        // 아직 직업도 고르지 않은 학생 자리는 AI가 걸어 둔 위치·진행을 버리고 시작 마을에서 새로 시작해요(첫 5분 안내가 맞도록)
+        if (typeof a.view === 'number') { const hp = S.players[a.view]; if (hp && !hp.jobChosen && !hp.quests.length && !hp.done.length) { spawn(hp); hp.tut = 0; hp.moved = 0; hp.ai = { mode: 'wander', t: 2, node: null, work: 0, until: 0 }; } }
+        UI.emit('view'); break;
       case 'TOGGLE_AI': S.aiOn = !S.aiOn; UI.emit('hud'); break;
       case 'TOGGLE_FOCUS': S.focus = !S.focus; Net.send('focus', { on: S.focus }); UI.emit('focus'); break;
       case 'NEXT_ERA': nextEra(); break;
@@ -323,7 +326,7 @@ function guide(p) {
   const av = QUESTS.filter(function (q) { return q.era === S.era && !q.coop && p.quests.indexOf(q.id) < 0 && p.done.indexOf(q.id) < 0; });
   if (p.tut === 0) return { text: '화면을 눌러 걷거나, 왼쪽 아래 조이스틱으로 움직여 보세요!', node: null };
   const act = p.quests.map(questById)[0];
-  if (p.tut === 1) { const q = av[0]; const at = q ? q.at : ERAS[S.era - 1].start; return { text: '👉 ' + nname(at) + ' 🏮 주점을 찾아 의뢰를 받아 보세요!', node: at }; }
+  if (p.tut === 1) { const q = av[0]; const at = q ? q.at : ERAS[S.era - 1].start; return { text: '👉 ' + nname(at) + ' 🏮 주점을 찾아 의뢰를 받아 보세요! (노란 화살표 방향)', node: at }; }
   if (act) return { text: '📜 의뢰: ' + act.title + ' → 목적지 ' + nname(act.to), node: act.to };
   if (p.tut === 2) return { text: '의뢰를 받았어요! 목표 장소로 이동해 보세요.', node: null };
   if (p.tut === 3) { const q = av[0]; if (q) return { text: '👉 새 의뢰: ' + nname(q.at) + ' 주점을 찾아가 보세요', node: q.at }; }
@@ -450,7 +453,7 @@ function render(t) {
     if (X < m || X > vw - m || Y < 110 || Y > vh - 110) {
       const cx = vw / 2, cy = vh / 2, dx = X - cx, dy = Y - cy, kk = Math.min((vw / 2 - 90) / Math.abs(dx || 1), (vh / 2 - 130) / Math.abs(dy || 1));
       const ax = cx + dx * kk, ay = cy + dy * kk, ang = Math.atan2(dy, dx);
-      ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.fillStyle = '#ffc428'; ctx.strokeStyle = '#7a4e00'; ctx.lineWidth = 2;
+      ctx.save(); ctx.globalAlpha = 0.8; ctx.translate(ax, ay); ctx.rotate(ang); ctx.fillStyle = '#ffc428'; ctx.strokeStyle = '#7a4e00'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-10, -16); ctx.lineTo(-4, 0); ctx.lineTo(-10, 16); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
     }
   }
