@@ -131,3 +131,31 @@ body.simmin #hudL{top:60px}
 
 /* 시계 */
 #hudL .clk{font-size:11px;margin-top:3px;color:#5b4020;white-space:nowrap}
+
+/* 우리 집 */
+#hfade{position:fixed;inset:0;z-index:1300;background:#1d130a;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .5s}
+#hfade.on{opacity:1;pointer-events:auto}
+#hfade .hft{color:#f6e7c1;font-size:26px;font-weight:700;letter-spacing:1px;text-shadow:0 2px 8px #000}
+#home{position:fixed;top:var(--sim);left:0;right:0;bottom:0;z-index:1100;background:#3a2812;display:flex;flex-direction:column}
+#home[hidden]{display:none}
+#home .hbar{height:46px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;background:#2b1d0d;color:#f6e7c1;overflow:hidden;white-space:nowrap}
+#home .hbar .ht{margin-right:6px;font-size:15px}
+#home .hbar .hco{margin-left:auto;font-weight:700;font-size:13px}
+#home .hbar .hco+.hco{margin-left:6px}
+#home .hbar .btn{min-height:36px;padding:2px 10px;font-size:13px}
+#home .hmain{flex:1;display:flex;min-height:0}
+#home .hgw{flex:1;display:flex;align-items:center;justify-content:center;min-width:0;padding:8px}
+#home .hgrid{display:grid;border:4px solid #5a3a1a;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#home .hr-y{background:#7fae5c;background-image:radial-gradient(rgba(255,255,255,.12) 1px,transparent 1px);background-size:14px 14px}
+#home .hr-m{background:#d9a65f;background-image:repeating-linear-gradient(90deg,rgba(90,50,10,.12) 0 2px,transparent 2px 28px)}
+#home .hr-s{background:#a8793f;background-image:repeating-linear-gradient(90deg,rgba(40,20,5,.2) 0 2px,transparent 2px 28px)}
+#home .hc{display:flex;align-items:center;justify-content:center;border:1px dashed rgba(255,255,255,.22);cursor:pointer;user-select:none}
+#home .hc.it{border-color:transparent}
+#home .hshop{width:190px;flex:none;display:flex;flex-direction:column;background:#f3e6c4;border-left:3px solid #5a3a1a;min-height:0}
+#home .hinfo{padding:6px 8px;font-size:12px;line-height:1.35;color:#3b2a14;border-bottom:1px solid #c9b27a;flex:none}
+#home .hlist{overflow-y:auto;flex:1;padding:4px}
+#home .hit{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin:0 0 4px;padding:2px 6px;border:2px solid #b89a5e;border-radius:8px;background:#fff7dd;color:#3b2a14;font-size:13px;cursor:pointer;text-align:left}
+#home .hit.on{border-color:#c0392b;background:#ffe9c0}
+#home .hit:disabled{opacity:.5}
+#home .hit .hi{font-size:22px}#home .hit .hn{flex:1}#home .hit .hp{font-size:12px;font-weight:700}
+@media (min-width:700px){#home .hshop{width:250px}}

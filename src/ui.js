@@ -44,7 +44,7 @@ UI.openNode = function (id, tab) {
 function renderNode() {
   const n = NODEMAP[M.node], p = pl(); if (!n) return;
   const tabs = nodeTabs(n, p); if (M.tab !== 'info' && !tabs.some(function (t) { return t[0] === M.tab; })) M.tab = tabs.length ? tabs[0][0] : 'info';
-  let body = '<p class="lore">' + n.d + '</p>';
+  let body = '<p class="lore">' + n.d + '</p>' + (n.t === 'town' ? '<div class="row"><button class="btn pri" data-act="gohome">🏠 우리 집 들어가기</button></div>' : '');
   if (tabs.length) body += '<div class="tabs">' + tabs.map(function (t) { return '<button class="btn tab' + (t[0] === M.tab ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
   if (M.quiz) body += quizHtml();
   else if (M.tab === 'tavern') body += tavernHtml(n, p);
@@ -404,6 +404,7 @@ document.addEventListener('click', function (ev) {
     case 'sell': GSM.dispatch('SELL', { slot: p.id, good: el.dataset.g }); break;
     case 'craft': GSM.dispatch('CRAFT', { slot: p.id }); break;
     case 'horse': if (GSM.dispatch('BUY_HORSE', { slot: p.id })) { UI.toast('🐴 말을 샀어요! 땅에서 빨리 달려요.'); } renderNode(); break;
+    case 'gohome': homeEnter(); break;
     case 'rescue': GSM.dispatch('RESCUE', { slot: p.id }); closeModal(true); UI.toast('가까운 마을로 왔어요!'); break;
     case 'petsel': p.pet = el.dataset.k; p.petPos = null; openBag(); break;
     case 'cast': fishCast(); break;
@@ -500,4 +501,4 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { POCKET: POCKET, LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { POCKET: POCKET, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };

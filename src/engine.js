@@ -20,7 +20,7 @@ function newPlayer(i) {
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
     found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
-    fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [] };
+    home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [] };
 }
 const S = {
   v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
@@ -84,6 +84,8 @@ const GSM = {
       case 'NPC_GIVE': return npcGive(p, a.id);
       case 'RUIN_OK': return ruinClear(p, a.id);
       case 'RESCUE': { const n = nearNode(p, 1e5) || NODEMAP[ERAS[S.era - 1].start]; p.x = n.x; p.y = n.y + 70; for (let r = 0; r < 300 && !walkable(p.x, p.y); r++) { p.x = n.x + rnd(-90, 90); p.y = n.y + rnd(20, 130); } p.dest = null; p.arrive = null; p.path = null; p.boat = false; p.jam = 0; UI.emit('hud'); return true; }
+      case 'HOME_PLACE': return homePlace(p, a.room, a.c, a.r, a.id);
+      case 'HOME_TAKE': return homeTake(p, a.room, a.c, a.r);
       case 'BUY_HORSE': return buyHorse(p);
       case 'FISH': return fishCatch(p, a.water);
       case 'FEED': return feedAnimal(p, a.id);
