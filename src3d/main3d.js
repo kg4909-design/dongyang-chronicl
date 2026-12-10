@@ -20,16 +20,18 @@ const TMAX = 3200, pines = new THREE.InstancedMesh(pineG, new THREE.MeshToonMate
 const TCH = new Map(); TREES.forEach(function (o) { const k = Math.floor(o.x / TS / CS) + ',' + Math.floor(o.y / TS / CS); (TCH.get(k) || TCH.set(k, []).get(k)).push(o); });
 const dm = new THREE.Object3D(), tc = new THREE.Color(); let treeKey = '';
 function refreshTrees(ccx, ccz, rad) {
-  const key = ccx + ',' + ccz + ',' + rad; if (key === treeKey) return; treeKey = key; let np = 0, nr = 0, nt = 0;
+  const key = ccx + ',' + ccz + ',' + rad; if (key === treeKey) return; treeKey = key; let np = 0, nr = 0, nt = 0; const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
   for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) { const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
-    const o = L[q], x = o.x / TS, z = o.y / TS - 0.25, h = hgt(x, z), r = hash2(o.x, o.y, 3), s = 0.4 + r * 0.35;
-    if (np + nr >= TMAX - 1) break; dm.position.set(x, h - 0.05, z); dm.rotation.set(0, r * 6.28, 0); dm.scale.set(s, s * (0.9 + r * 0.4), s); dm.updateMatrix();
+    const o = L[q], x = o.x / TS, z = o.y / TS - 0.25, h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
+    if (np + nr >= MX) break; dm.position.set(x, h - 0.05, z); dm.rotation.set(0, r * 6.28, 0); dm.scale.set(s, s * (0.9 + r * 0.4), s); dm.updateMatrix();
+    if (use) { if (o.v === 1) { ST.pine.setMatrixAt(np, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.2, 0.85 + r * 0.25); ST.pine.setColorAt(np++, tc); } else { ST.oak.setMatrixAt(nr, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.25, 0.8 + r * 0.25); ST.oak.setColorAt(nr++, tc); } continue; }
     trunks.setMatrixAt(nt++, dm.matrix);
     if (o.v === 1) { pines.setMatrixAt(np, dm.matrix); tc.setHSL(0.36 + r * 0.04, 0.45, 0.24 + r * 0.1); pines.setColorAt(np++, tc); } else { rounds.setMatrixAt(nr, dm.matrix); tc.setHSL(0.24 + r * 0.08, 0.5, 0.34 + r * 0.1); rounds.setColorAt(nr++, tc); } } }
+  if (use) { ST.pine.count = np; ST.oak.count = nr; [ST.pine, ST.oak].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); return; }
   pines.count = np; rounds.count = nr; trunks.count = nt; [pines, rounds, trunks].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
 }
 /* ---- 마을 건물 (인스턴싱) ---- */
-(function () {
+const oldBuild = (function () {
   const wallG = new THREE.BoxGeometry(1, 1, 1); wallG.translate(0, 0.5, 0); const roofG = new THREE.ConeGeometry(0.75, 1, 4); roofG.rotateY(Math.PI / 4); roofG.translate(0, 0.5, 0);
   const N = BUILD.length, walls = new THREE.InstancedMesh(wallG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0xffffff }), N), roofs = new THREE.InstancedMesh(roofG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0xffffff }), N), o3 = new THREE.Object3D(), col = new THREE.Color();
   BUILD.forEach(function (b, i) {
@@ -38,6 +40,7 @@ function refreshTrees(ccx, ccz, rad) {
     o3.position.set(x, h + hh, z); o3.scale.set(w * 1.5, big ? 2.2 : gate ? 1.4 : 1.4, d * 1.55); o3.updateMatrix(); roofs.setMatrixAt(i, o3.matrix); col.setHex(gate ? 0x6a6a68 : (REGCOL[b.reg] || 0x6a4a2a)); roofs.setColorAt(i, col);
   });
   [walls, roofs].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; world.add(m); });
+  return [walls, roofs];
 })();
 /* ---- 마을 이름표 ---- */
 const labels = NODES.filter(function (n) { return n.t === 'town'; }).map(function (n) {
@@ -87,19 +90,107 @@ function setOutfit(slot, id) { if (id) OUTFIT[slot] = id; else delete OUTFIT[slo
 function olMat() { const m = new THREE.MeshBasicMaterial({ color: 0x1c1a24, side: THREE.BackSide }); m.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * 0.011;'); }; return m; }
 function loadHero(buf) {
   new THREE.GLTFLoader().parse(buf, '', function (gltf) {
-    const g = gltf.scene, OL = olMat(), outs = [];
+    const g = gltf.scene, OL = olMat(), groups = {};
     g.traverse(function (o) {
-      if (['head', 'armL', 'armR', 'legL', 'legR'].indexOf(o.name) >= 0) HJ[o.name] = o;
+      if (['hips', 'spine', 'head', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].indexOf(o.name) >= 0) HJ[o.name] = o;
       if (!o.isMesh) return; const n = o.name, k = n.split('__')[0], i = k.indexOf('_'); o.userData.slot = i > 0 ? k.slice(0, i) : k; o.userData.id = i > 0 ? k.slice(i + 1) : '';
-      const old = o.material; o.material = new THREE.MeshToonMaterial({ color: old.color.clone(), gradientMap: TG, emissive: old.color.clone().multiplyScalar(0.3) }); o.geometry.computeVertexNormals();
-      const ol = new THREE.Mesh(o.geometry, OL); ol.userData.olFor = o; outs.push(ol); HMESH.push(o);
+      const key = o.parent.uuid + '|' + o.userData.slot + '|' + o.userData.id; (groups[key] || (groups[key] = { parent: o.parent, slot: o.userData.slot, id: o.userData.id, list: [] })).list.push(o);
     });
-    outs.forEach(function (ol) { const o = ol.userData.olFor; o.add(ol); ol.userData.slot = o.userData.slot; ol.userData.id = o.userData.id; });
+    // 같은 관절·같은 옷 부품끼리 한 덩어리로 합쳐 그리기 호출 수를 줄인다(색은 꼭짓점 색으로)
+    Object.keys(groups).forEach(function (key) {
+      const G = groups[key], tv = new THREE.Vector3(), pos = [], nor = [], col = [], idx = []; let off = 0;
+      G.list.forEach(function (m) { m.updateMatrix(); const mx = m.matrix, gm = m.geometry, p = gm.attributes.position, nm = gm.attributes.normal, c = m.material.color, ix = gm.index; for (let v = 0; v < p.count; v++) { tv.set(p.getX(v), p.getY(v), p.getZ(v)).applyMatrix4(mx); pos.push(tv.x, tv.y, tv.z); tv.set(nm.getX(v), nm.getY(v), nm.getZ(v)).transformDirection(mx); nor.push(tv.x, tv.y, tv.z); col.push(c.r * 1.3, c.g * 1.3, c.b * 1.3); } if (ix) for (let q = 0; q < ix.count; q++) idx.push(ix.getX(q) + off); else for (let q = 0; q < p.count; q++) idx.push(q + off); off += p.count; G.parent.remove(m); });
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, emissive: 0x2a2622 })); mesh.userData.slot = G.slot; mesh.userData.id = G.id; G.parent.add(mesh); HMESH.push(mesh);
+      const ol = new THREE.Mesh(geo, OL); ol.userData.slot = G.slot; ol.userData.id = G.id; ol.userData.olFor = mesh; mesh.add(ol);
+    });
     hero.children.slice().forEach(function (c) { if (c !== HM.sh) hero.remove(c); });
-    g.scale.setScalar(0.92); hero.add(g); HM.model = g; HM.glb = 1; Object.keys(OUTFIT).forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
+    g.scale.setScalar(0.92); hero.add(g); HJ.hips.userData.y0 = HJ.hips.position.y; HM.model = g; HM.glb = 1; Object.keys(OUTFIT).forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
   }, function (e) { console.error('hero glb', e); });
 }
 if (window.__HERO_GLB) { const bin = atob(window.__HERO_GLB), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); loadHero(u8.buffer); }
+
+/* ---- 걷기·달리기·가만히 서 있기 동작 (모델 관절을 직접 움직임) ---- */
+const POSE = { w: 0, run: 0, breath: 0 };
+function poseHero(dt) {
+  const J = HJ, p = G3.walk, spd = G3.spd, wt = Math.min(1, spd / 1.2), tw = Math.min(1, Math.max(0, (spd - 3.2) / 2.2));
+  POSE.w += (wt - POSE.w) * Math.min(1, dt * 9); POSE.run += (tw - POSE.run) * Math.min(1, dt * 5);
+  const W = POSE.w, R = POSE.run, A = 0.5 + 0.28 * R, bt = G3.t * 1.9;
+  for (let i = 0; i < 2; i++) {
+    const side = i === 0 ? 'L' : 'R', ph = p + (i ? Math.PI : 0), sn = Math.sin(ph), cs = Math.cos(ph);
+    const thigh = -A * sn * W + 0.04 * (1 - W);
+    const swing = Math.max(0, cs), knee = (0.12 + (0.75 + 0.35 * R) * Math.pow(swing, 1.3)) * W + 0.05 * (1 - W);
+    J['leg' + side].rotation.x = thigh; J['leg' + side].rotation.z = (i ? 1 : -1) * 0.02 * W; J['knee' + side].rotation.x = knee;
+    J['ankle' + side].rotation.x = -(thigh + knee) * 0.55 + 0.1 * Math.max(0, -cs) * W;
+    const arm = A * 0.85 * sn * W, fwd = Math.max(0, -arm);
+    J['arm' + side].rotation.x = arm * (1 + 0.2 * R) + 0.03 * Math.sin(bt + i) * (1 - W); J['arm' + side].rotation.z = (i ? -1 : 1) * (0.06 + 0.02 * Math.sin(bt)) ;
+    J['elbow' + side].rotation.x = -(0.16 + 0.35 * W + (0.5 * R + 0.5 * fwd) * W);
+  }
+  const bounce = Math.cos(2 * p) * (0.028 + 0.02 * R) * W, sway = Math.sin(p) * 0.022 * W, breath = Math.sin(bt) * 0.006 * (1 - W);
+  J.hips.position.y = HJ.hips.userData.y0 + bounce + breath - 0.025 * R * W; J.hips.position.x = sway; J.hips.rotation.y = Math.sin(p) * 0.1 * W; J.hips.rotation.z = -Math.sin(p) * 0.035 * W;
+  J.hips.rotation.x = 0.04 * W + 0.12 * R * W;
+  J.spine.rotation.y = -Math.sin(p) * 0.16 * W; J.spine.rotation.z = Math.sin(p) * 0.03 * W; J.spine.rotation.x = 0.03 * Math.sin(bt) * (1 - W) + 0.03 * R * W;
+  J.head.rotation.y = -J.spine.rotation.y - J.hips.rotation.y + 0.04 * Math.sin(G3.t * 0.7) * (1 - W); J.head.rotation.x = -0.05 * W - 0.1 * R * W + 0.015 * Math.sin(bt + 1) * (1 - W);
+}
+
+/* ---- 동물 (말·호랑이·늑대·멧돼지·곰): .glb 불러와 돌아다니게 ---- */
+const SPEC = { horse: { sc: 1.0, spd: 1.6, run: 4.2, A: 0.5 }, tiger: { sc: 1.0, spd: 1.5, run: 4.6, A: 0.55 }, wolf: { sc: 1.0, spd: 1.7, run: 4.8, A: 0.6 }, boar: { sc: 1.0, spd: 1.3, run: 4.0, A: 0.6 }, bear: { sc: 1.05, spd: 1.2, run: 3.4, A: 0.45 } };
+const ATPL = {}, ANI = [], AVMAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, emissive: 0x1a1a1a });
+function loadAnimal(name, b64) {
+  const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { g.scene.traverse(function (o) { if (o.isMesh) { o.material = AVMAT; const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); } }); ATPL[name] = g.scene; }, function (e) { console.error('animal', name, e); });
+}
+if (window.__MODELS) Object.keys(window.__MODELS).forEach(function (k) { if (SPEC[k]) loadAnimal(k, window.__MODELS[k]); });
+function mkAnimal(sp) { const t = ATPL[sp]; if (!t) return null; const o = t.clone(true), J = {}; o.traverse(function (n) { J[n.name] = n; }); const w = new THREE.Group(); w.add(o); o.scale.setScalar(SPEC[sp].sc); scene.add(w); return { sp: sp, g: w, J: J, ph: Math.random() * 6, v: 0, tx: 0, tz: 0, pause: 1 + Math.random() * 3, face: Math.random() * 6.28, x: 0, z: 0, hx: 0, hz: 0, on: false }; }
+function placeAnimals() {   // 월드 곳곳에 정해진 자리(같은 씨앗이면 늘 같은 자리)
+  const rng = mkRng(4242); let n = 0;
+  for (let t = 0; t < 4000 && n < 70; t++) {
+    const x = 6 + rng() * (GW - 12), z = 6 + rng() * (GH - 12), tx = Math.floor(x), tz = Math.floor(z), tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; if (!walkable(x * TS, z * TS)) continue;
+    let near = 99; for (let i = 0; i < NODES.length; i++) { const d = Math.hypot(NODES[i].x / TS - x, NODES[i].y / TS - z); if (d < near) near = d; } if (near < 12) continue;
+    const h = hgt(x, z), f = TREEN[tz * GW + tx], r = rng(); let sp;
+    if (h > 2.4) sp = r < 0.5 ? 'bear' : 'tiger'; else if (f >= 2) sp = r < 0.55 ? 'wolf' : r < 0.9 ? 'boar' : 'tiger'; else if (near < 40) sp = r < 0.6 ? 'horse' : 'boar'; else sp = r < 0.4 ? 'horse' : r < 0.7 ? 'wolf' : 'boar';
+    ANI.push({ sp: sp, hx: x, z: z, x: x, hz: z, obj: null }); n++;
+  }
+}
+placeAnimals(); let aT = 0;
+function animalUpdate(dt) {
+  aT -= dt; if (aT <= 0) {
+    aT = 0.5; const arr = ANI.map(function (a) { return [Math.hypot(a.x - G3.x, a.z - G3.z), a]; }).filter(function (q) { return q[0] < 42; }).sort(function (a, b) { return a[0] - b[0]; }).slice(0, G3.aniMax || 6).map(function (q) { return q[1]; });
+    ANI.forEach(function (a) { const want = arr.indexOf(a) >= 0; if (want && !a.obj) { a.obj = mkAnimal(a.sp); if (a.obj) { a.obj.x = a.x; a.obj.z = a.z; a.obj.face = Math.random() * 6.28; } } if (a.obj) a.obj.g.visible = want; });
+  }
+  ANI.forEach(function (a) {
+    const o = a.obj; if (!o || !o.g.visible) return; const S = SPEC[a.sp];
+    o.pause -= dt; if (o.pause <= 0 && o.v < 0.05 && !o.go) { o.tx = a.hx + (Math.random() - 0.5) * 16; o.tz = a.hz + (Math.random() - 0.5) * 16; o.go = true; o.sp2 = S.spd; }
+    let tv = 0; if (o.go) { const dx = o.tx - a.x, dz = o.tz - a.z, d = Math.hypot(dx, dz); if (d < 0.6) { o.go = false; o.pause = 2 + Math.random() * 5; } else { const tf = Math.atan2(dx, dz); let df = tf - o.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; o.face += df * Math.min(1, dt * 3); tv = o.sp2 * (Math.abs(df) < 0.7 ? 1 : 0.2); } }
+    o.v += (tv - o.v) * Math.min(1, dt * 4); const nx = a.x + Math.sin(o.face) * o.v * dt, nz = a.z + Math.cos(o.face) * o.v * dt;
+    if (dry(nx, nz) && Math.hypot(nx - a.hx, nz - a.hz) < 30) { a.x = nx; a.z = nz; } else { o.v = 0; o.go = false; o.pause = 1; }
+    const y = hgt(a.x, a.z); o.g.position.set(a.x, y, a.z); o.g.rotation.y = o.face; o.ph += dt * o.v * 3.1;
+    const J = o.J, W = Math.min(1, o.v / 0.8), p = o.ph, A = S.A * (0.6 + 0.4 * Math.min(1, o.v / 3)), t = G3.t;
+    [['FL', 0], ['BR', 0], ['FR', Math.PI], ['BL', Math.PI]].forEach(function (q) { const ph = p + q[1], sn = Math.sin(ph), cs = Math.cos(ph), L = J['leg' + q[0]], K = J['knee' + q[0]]; if (!L) return; L.rotation.x = -A * sn * W; K.rotation.x = (0.1 + 0.9 * Math.pow(Math.max(0, cs), 1.3)) * W * 0.9; });
+    const body = J.body; if (body) { body.position.y = body.userData.y0 === undefined ? (body.userData.y0 = body.position.y) : body.userData.y0; body.position.y += Math.cos(2 * p) * 0.02 * W + Math.sin(t * 1.6 + a.hx) * 0.004 * (1 - W); body.rotation.z = Math.sin(p) * 0.03 * W; body.rotation.x = Math.sin(p) * 0.02 * W; }
+    if (J.head) { J.head.rotation.x = Math.sin(p * 2) * 0.05 * W + (o.go ? 0 : 0.22 * Math.max(0, Math.sin(t * 0.3 + a.hx * 3))); J.head.rotation.y = Math.sin(t * 0.5 + a.hz) * 0.15 * (1 - W); }
+    if (J.tail) { J.tail.rotation.y = Math.sin(t * 2 + a.hx) * (0.15 + 0.2 * W); J.tail.rotation.x = 0.1 * Math.sin(t * 1.3); }
+  });
+}
+
+/* ---- 정적 모델(집·성문·나무): 같은 모델을 인스턴싱으로 한 번에 그린다 ---- */
+const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak'], ST = {};
+function loadStatic(name, b64) {
+  const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
+}
+const SMAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f });
+function mkInst(geo, max) { const m = new THREE.InstancedMesh(geo, SMAT, max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); return m; }
+function staticReady() {
+  if (!STATIC_NAMES.every(function (n) { return STPL[n]; }) || ST.on) return; ST.on = 1;
+  ST.pine = mkInst(STPL.pine, 1800); ST.oak = mkInst(STPL.oak, 1800); [pines, rounds, trunks].forEach(function (m) { m.visible = false; }); treeKey = '';
+  oldBuild.forEach(function (m) { m.visible = false; });
+  const kinds = { giwa: [], choga: [], main: [], gate: [] }; BUILD.forEach(function (b) { const r = hash2(b.x, b.y, 9); const k = b.k === 'main' ? 'main' : b.k === 'gate' ? 'gate' : (b.reg === 'kr' ? (r < 0.5 ? 'giwa' : 'choga') : 'giwa'); kinds[k].push(b); });
+  const SC = { giwa: 0.62, choga: 0.62, main: 0.72, gate: 0.85 }, o3 = new THREE.Object3D(); ST.build = [];
+  Object.keys(kinds).forEach(function (k) { const L = kinds[k]; if (!L.length) return; const im = mkInst(STPL[k], L.length); L.forEach(function (b, i) { const x = b.x / TS, z = b.y / TS, r = hash2(b.x, b.y, 11); o3.position.set(x, hgt(x, z) - 0.05, z); o3.rotation.set(0, (r - 0.5) * 0.35, 0); const sc = SC[k] * (0.92 + hash2(b.x, b.y, 12) * 0.2); o3.scale.set(sc, sc, sc); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); }); im.count = L.length; im.instanceMatrix.needsUpdate = true; ST.build.push(im); });
+  syncChunks(true);
+}
+if (window.__MODELS) STATIC_NAMES.forEach(function (k) { if (window.__MODELS[k]) loadStatic(k, window.__MODELS[k]); });
 /* ---- 땅 조각 관리 ---- */
 let curChunk = '';
 function wantLod(dx, dz) { return Math.max(Math.abs(dx), Math.abs(dz)) <= 1 ? 0 : 1; }
@@ -111,9 +202,9 @@ function syncChunks(force) {
   refreshTrees(ccx, ccz, G3.treeRad);
 }
 /* ---- 화질 ---- */
-const QUAL = { low: { rad: 2, treeRad: 1, far: 110, pr: 0.7, grass: 14 }, mid: { rad: 3, treeRad: 2, far: 145, pr: 1, grass: 20 }, high: { rad: 4, treeRad: 2, far: 175, pr: 1.5, grass: 26 } };
+const QUAL = { low: { rad: 2, treeRad: 1, far: 110, pr: 0.7, grass: 14, trees: 300, ani: 4 }, mid: { rad: 3, treeRad: 1, far: 145, pr: 1, grass: 20, trees: 520, ani: 6 }, high: { rad: 4, treeRad: 2, far: 175, pr: 1.5, grass: 26, trees: 1000, ani: 8 } };
 function applyQ(name) {
-  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; scene.fog.far = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
+  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; G3.treeMax = Q.trees; G3.aniMax = Q.ani; treeKey = ''; scene.fog.far = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
   if (name !== 'auto') G3.pr = G3.maxPr; setPR(G3.pr); $('qBtn').textContent = '⚙️ 화질: ' + ({ auto: '자동', low: '낮음', mid: '보통', high: '높음' }[name]); syncChunks(true);
 }
 function setPR(p) { G3.pr = Math.max(0.5, Math.min(G3.maxPr, p)); renderer.setPixelRatio(G3.pr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -156,13 +247,14 @@ function step(dt) {
   let m = Math.hypot(jx, jz); if (m > 1) { jx /= m; jz /= m; m = 1; }
   const s = Math.sin(G3.yaw), c = Math.cos(G3.yaw); let wx = (-s) * (-jz) + c * jx, wz = (-c) * (-jz) + (-s) * jx;   // 앞=(-sin,-cos), 오른쪽=(cos,-sin)
   const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6), ok = G3.intro >= 1;
-  const tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10)); G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz);
-  if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12); G3.walk += dt * sp * 2.1; G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; } }
+  const tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10)); G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); G3.walk += dt * G3.spd * 2.6;
+  if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; } }
   const gh = hgt(G3.x, G3.z); G3.y += (gh - G3.y) * Math.min(1, dt * 14);
   // 캐릭터 그리기
   hero.position.set(G3.x, G3.y, G3.z); hero.rotation.y = G3.face; const sw = Math.sin(G3.walk) * 0.8 * G3.moving;
-  if (HM.glb) { HJ.legL.rotation.x = -sw; HJ.legR.rotation.x = sw; HJ.armL.rotation.x = sw * 0.9; HJ.armR.rotation.x = -sw * 0.9; HJ.head.rotation.x = Math.sin(G3.t * 1.6) * 0.02; HM.model.position.y = Math.abs(Math.cos(G3.walk)) * 0.05 * G3.moving + Math.sin(G3.t * 1.8) * 0.006; HM.model.rotation.z = Math.sin(G3.walk) * 0.04 * G3.moving; }
+  if (HM.glb) poseHero(dt);
   else { HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving; }
+  animalUpdate(dt);
   // 카메라
   const intro = Math.min(1, G3.intro), ease = intro * intro * (3 - 2 * intro), dist = G3.dist * (1.6 - 0.6 * ease) * (1 + 0.14 * Math.min(1, G3.spd / 5.4)), pit = G3.pitch * (0.35 + 0.65 * ease), cp = Math.cos(pit);
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
@@ -190,5 +282,5 @@ function boot() {
   syncChunks(true); G3.started = 1; $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });

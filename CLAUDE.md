@@ -79,3 +79,7 @@
 - 상자(박스) 조합 캐릭터는 로블록스처럼 보인다 → 젤다풍은 실제 .glb 캐릭터 모델 필요(사용자 제공/생성 후 연결).
 - 주인공 모델: `python3 tools3d/make_hero.py`(Blender bpy, pip로 설치 가능)가 `public/models/hero.glb` 생성 → build3d.py가 base64로 HTML에 내장. 메시 이름 `<슬롯>_<아이디>__<부위>`(top/bottom/shoes/hair), 게임에서 `setOutfit(슬롯,아이디)`로 갈아입기. 관절 노드 head/armL/armR/legL/legR는 코드로 흔든다.
 - Blender: 관절 empty 만든 뒤 `view_layer.update()` 해야 matrix_world가 맞아 메시 부모 연결이 안 틀어진다(안 하면 팔이 머리 위로 뜸). 머리 부품은 월드 좌표로 옮겨 만든다.
+- 모델 만드는 법(Blender bpy): `tools3d/bl_common.py`(공용) + `make_hero.py`(한복 주인공, 관절 hips>spine>head/arm>elbow, leg>knee>ankle) + `make_animals.py`(말·호랑이·늑대·멧돼지·곰) + `make_buildings.py`(기와집·초가·성문·본채·소나무·활엽수). 결과는 public/models/*.glb, build3d.py가 base64로 HTML에 내장.
+- Blender 함정: ① empty는 `location=월드좌표`+`matrix_parent_inverse`(위치에서 부모 빼면 이중으로 어긋남) ② 몸통처럼 가로로 긴 통은 `loft_y`(Y축)로 — `loft`(Z축)에 넣으면 납작해져 안 보인다 ③ glTF 꼭짓점 색이 COLOR_0(흰색)·COLOR_1(진짜 색)로 둘 나옴 → 게임에서 color_1을 color로 옮겨 쓴다.
+- 걷기 동작: 걸음 위상은 속도에 비례(`walk += dt*spd*2.6`), 허벅지·무릎·발목·어깨·팔꿈치·골반 흔들림·상체 반대 회전·머리 보정. 동물은 대각선 보행.
+- 성능: 호출 수는 모델 조각 수에 비례 → 같은 관절·옷 부품은 합쳐서 그리고(주인공), 나무는 화질별 한도(300/520/1000), 동물은 화질별 4/6/8마리만 켠다. 테스트(SwiftShader) FPS는 실제 기기와 무관하니 삼각형·호출 수로 판단.
