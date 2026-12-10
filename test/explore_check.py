@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-URL='file:///home/claude/dongyang-chronicle/public/index.html'
+URL='file:///home/claude/dongyang-chronicle/public/classic.html'
 JS="""()=>{
  const D=window.__DYC,S=D.S,res={}; S.view=0; D.GSM.dispatch('SET_VIEW',{view:0});
  const p=S.players[0]; p.jobChosen=true; const E=D.expEra(S.era);

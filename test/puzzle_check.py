@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-URL='file:///home/claude/dongyang-chronicle/public/index.html'
+URL='file:///home/claude/dongyang-chronicle/public/classic.html'
 async def main():
     async with async_playwright() as pw:
         b=await pw.chromium.launch(); pg=await b.new_page(viewport={'width':412,'height':800})

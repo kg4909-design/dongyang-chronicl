@@ -1,6 +1,6 @@
 import asyncio
 from playwright.async_api import async_playwright
-URL = 'file:///home/claude/dongyang-chronicle/public/index.html'
+URL = 'file:///home/claude/dongyang-chronicle/public/classic.html'
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()

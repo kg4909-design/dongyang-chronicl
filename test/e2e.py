@@ -1,7 +1,7 @@
 """종단 테스트: 실제 브라우저에서 교사→학생→의뢰→단련→교역→협동→시대 전환→엔딩까지 확인"""
 import asyncio, sys
 from playwright.async_api import async_playwright
-URL = 'file:///home/claude/dongyang-chronicle/public/index.html'
+URL = 'file:///home/claude/dongyang-chronicle/public/classic.html'
 SH = '/tmp/shots/'
 fails = []
 def check(cond, msg):

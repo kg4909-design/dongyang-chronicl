@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-URL='file:///home/claude/dongyang-chronicle/public/index.html'
+URL='file:///home/claude/dongyang-chronicle/public/classic.html'
 async def run(P,w,h,name):
     b=await P.chromium.launch(); pg=await b.new_page(viewport={'width':w,'height':h})
     errs=[]; pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None); pg.on('pageerror',lambda e: errs.append('PAGEERR '+str(e)))

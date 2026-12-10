@@ -28,5 +28,5 @@ html = f'''<!DOCTYPE html>
 </html>
 '''
 (root / 'public').mkdir(exist_ok=True)
-(root / 'public' / 'index.html').write_text(html, encoding='utf8')
-print('public/index.html', len(html.encode('utf8')) // 1024, 'KB')
+(root / 'public' / 'classic.html').write_text(html, encoding='utf8')
+print('public/classic.html', len(html.encode('utf8')) // 1024, 'KB')

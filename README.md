@@ -1,5 +1,7 @@
 # 🏯 동양사 연대기 (4인 협동 오픈월드 장수 육성 RPG)
 
+> 3D 판은 `index.html`, 2D 클래식 판은 `classic.html` 입니다.
+
 ## 🎮 게임하러 가기
 **https://dongyang-chronicl.kimsky4409.workers.dev/**  *(Cloudflare Workers 배포 주소 — 배포 후 실제 주소와 다르면 이 줄을 고쳐 주세요)*
 

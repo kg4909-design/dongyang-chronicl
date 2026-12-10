@@ -1,6 +1,6 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-URL = 'file:///home/claude/dongyang-chronicle/public/index.html'
+URL = 'file:///home/claude/dongyang-chronicle/public/classic.html'
 JS = """()=>{
  const D=window.__DYC, N=Object.values(D.NODEMAP); const out={bad:[],ms:0};
  const t0=performance.now();

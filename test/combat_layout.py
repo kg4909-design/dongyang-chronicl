@@ -1,6 +1,6 @@
 import asyncio
 from playwright.async_api import async_playwright
-URL='file:///home/claude/dongyang-chronicle/public/index.html'
+URL='file:///home/claude/dongyang-chronicle/public/classic.html'
 SEL=['#hudL','#hudR','#top','#joy','#cbtns','#interact','#bwj-badge','#bwj-fb','.bwj-more']
 async def run(P,w,h,n):
     b=await P.chromium.launch(); pg=await b.new_page(viewport={'width':w,'height':h})

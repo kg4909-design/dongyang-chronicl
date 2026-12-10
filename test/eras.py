@@ -5,7 +5,7 @@ async def main():
         b=await p.chromium.launch(); pg=await b.new_page(viewport={'width':1280,'height':720})
         errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None)
         pg.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
-        await pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); await pg.wait_for_selector('#bwj-intro',state='detached',timeout=10000)
+        await pg.goto('file:///home/claude/dongyang-chronicle/public/classic.html'); await pg.wait_for_selector('#bwj-intro',state='detached',timeout=10000)
         await pg.click('[data-view="0"]'); await pg.click('#mc [data-j="mu"]')
         for era in range(1,5):
             r=await pg.evaluate("""(era)=>{
