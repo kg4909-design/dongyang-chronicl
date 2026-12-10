@@ -15,7 +15,7 @@ let kiteK = 0; hero.rotation.order = 'YXZ';
 function glideVisual(dt) {
   kiteK += ((G3.glide ? 1 : 0) - kiteK) * Math.min(1, dt * 8); KITE.visible = kiteK > 0.02;
   if (KITE.visible) { KITE.position.set(G3.x, G3.y + 2.5 * kiteK + 0.2, G3.z); KITE.rotation.set(-0.42, G3.face + Math.sin(G3.t * 2.2) * 0.05, Math.sin(G3.t * 1.7) * 0.06); KITE.scale.setScalar(kiteK); }
-  hero.rotation.x = G3.glide ? 0.45 : (G3.air ? 0.12 : 0);
+  hero.rotation.x = G3.glide ? 0.45 : (G3.climb ? -0.22 : (G3.air ? 0.12 : 0));
 }
 (function () {
   const bar = document.getElementById('cbtns'); if (!bar) return;
