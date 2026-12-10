@@ -20,7 +20,7 @@ function newPlayer(i) {
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
     found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
-    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [] };
+    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
 }
 const S = {
   v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
@@ -86,6 +86,7 @@ const GSM = {
       case 'RESCUE': { const n = nearNode(p, 1e5) || NODEMAP[ERAS[S.era - 1].start]; p.x = n.x; p.y = n.y + 70; for (let r = 0; r < 300 && !walkable(p.x, p.y); r++) { p.x = n.x + rnd(-90, 90); p.y = n.y + rnd(20, 130); } p.dest = null; p.arrive = null; p.path = null; p.boat = false; p.jam = 0; UI.emit('hud'); return true; }
       case 'FOE_DOWN': return rewardFoe(p, a.kind);
       case 'CAMP_CLEAR': return rewardCamp(p);
+      case 'BEACON': return lightBeacon(p, a.id);
       case 'HOME_PLACE': return homePlace(p, a.room, a.c, a.r, a.id);
       case 'HOME_TAKE': return homeTake(p, a.room, a.c, a.r);
       case 'BUY_HORSE': return buyHorse(p);
@@ -308,7 +309,7 @@ function update(dt) {
     stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt); zeldaUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -422,7 +423,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
-  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1);
+  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });
@@ -430,7 +431,7 @@ function render(t) {
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawAtmosphere(t); drawCombatScreen();
+  drawAtmosphere(t); drawCombatScreen(); zeldaScreen();
   NODES.forEach(function (n) {
     const X = sx(n.x), Y = sy(topY(n)) - 12;
     if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;
@@ -484,6 +485,11 @@ function fogReveal(p) {   // 걷는 사람 둘레 5칸(≈20타일)을 밝혀요
   const f = fogOf(p), cx = Math.floor(p.x / TS / FC), cy = Math.floor(p.y / TS / FC); if (p.fogAt === cx + ',' + cy) return; p.fogAt = cx + ',' + cy;
   for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { if (dx * dx + dy * dy > 27) continue; const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= FGW || y >= FGH) continue; const i = y * FGW + x; if (!f[i]) { f[i] = 1; if (landCell[i]) p.fogN = (p.fogN || 0) + 1; fogDirty = true; } }
 }
+function fogBurst(p, x, y, rt) {   // 봉수대: 타일 반지름 rt 안을 한꺼번에 밝혀요
+  const f = fogOf(p), cx = Math.floor(x / TS / FC), cy = Math.floor(y / TS / FC), r = Math.ceil(rt / FC); let n = 0;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r) continue; const xx = cx + dx, yy = cy + dy; if (xx < 0 || yy < 0 || xx >= FGW || yy >= FGH) continue; const i = yy * FGW + xx; if (!f[i]) { f[i] = 1; n++; if (landCell[i]) p.fogN = (p.fogN || 0) + 1; } }
+  fogDirty = true; return n;
+}
 function fogCount(p) { if (p.fogN == null) { let n = 0; const f = fogOf(p); for (let i = 0; i < f.length; i++) if (f[i] && landCell[i]) n++; p.fogN = n; } return p.fogN; }
 function fogPct(p) { return Math.min(100, Math.floor(fogCount(p) * 100 / LAND_CELLS)); }
 function fogPack(f) { let s = ''; for (let i = 0; i < f.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (f[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); }
@@ -521,5 +527,6 @@ function drawMini() {
   const m = drawMapTo(mmc, w, hh, sx, sy, sw, sh, true);
   const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); mmc.fillStyle = '#d62828'; mmc.beginPath(); mmc.arc(q[0], q[1], 4, 0, 7); mmc.fill(); }
   NODES.forEach(function (n) { const q = m(n.x, n.y); if (q[0] < 0 || q[1] < 0 || q[0] > w || q[1] > hh) return; mmc.fillStyle = '#fff'; mmc.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); });
+  zeldaMarks(mmc, m, w, hh, 1);
   S.players.forEach(function (p) { const q = m(p.x, p.y); if (q[0] < -4 || q[1] < -4 || q[0] > w + 4 || q[1] > hh + 4) return; mmc.fillStyle = p.color; mmc.beginPath(); mmc.arc(q[0], q[1], p.id === humanSlot() ? 4.5 : 3, 0, 7); mmc.fill(); if (p.id === humanSlot()) { mmc.strokeStyle = '#fff'; mmc.lineWidth = 1.5; mmc.stroke(); } });
 }

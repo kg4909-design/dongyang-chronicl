@@ -178,6 +178,10 @@ body.simmin #hudL{top:60px}
 .hp{margin-top:3px;font-size:13px;line-height:1.1;letter-spacing:-1px;white-space:nowrap}
 @media (max-height:480px){.cbb{width:56px;height:56px}.cbb.big{width:66px;height:66px}.cbb span{font-size:20px}.cbb.big span{font-size:26px}.hp{font-size:12px;margin-top:1px}}
 
+.cbb.sm{width:46px;height:46px;font-size:10px}.cbb.sm span{font-size:18px}.cbb b{font-size:13px}.cbb.dim{opacity:.5}
+@media (max-height:480px){.cbb.sm{width:40px;height:40px}.cbb.sm span{font-size:16px}}
+#cbtns{gap:9px}
+
 </style>
 </head>
 <body>
@@ -201,7 +205,7 @@ body.simmin #hudL{top:60px}
 </div>
 <div id="joy" aria-label="조이스틱"><div id="knob"></div></div>
 <button id="interact" class="btn pri" hidden></button>
-<div id="cbtns" hidden><button class="cbb" id="bGuard" aria-label="막기"><span>🛡️</span>막기</button><button class="cbb" id="bRoll" aria-label="구르기"><span>💨</span>구르기</button><button class="cbb big" id="bAtk" aria-label="공격"><span>⚔️</span>공격</button></div>
+<div id="cbtns" hidden><button class="cbb sm" id="bMenu" aria-label="메뉴"><span>☰</span>메뉴</button><button class="cbb" id="bGuard" aria-label="막기"><span>🛡️</span>막기</button><button class="cbb" id="bRoll" aria-label="구르기"><span>💨</span>구르기</button><button class="cbb" id="bBow" aria-label="활"><span>🏹</span><b id="bowN">20</b></button><button class="cbb big" id="bAtk" aria-label="공격"><span>⚔️</span>공격</button></div>
 <div id="bottom">
   <button class="ib" id="bBag"><span>🎒</span>가방</button>
   <button class="ib" id="bQuest"><span>📜</span>의뢰</button>
@@ -1176,7 +1180,7 @@ function newPlayer(i) {
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
     found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
-    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [] };
+    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
 }
 const S = {
   v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
@@ -1242,6 +1246,7 @@ const GSM = {
       case 'RESCUE': { const n = nearNode(p, 1e5) || NODEMAP[ERAS[S.era - 1].start]; p.x = n.x; p.y = n.y + 70; for (let r = 0; r < 300 && !walkable(p.x, p.y); r++) { p.x = n.x + rnd(-90, 90); p.y = n.y + rnd(20, 130); } p.dest = null; p.arrive = null; p.path = null; p.boat = false; p.jam = 0; UI.emit('hud'); return true; }
       case 'FOE_DOWN': return rewardFoe(p, a.kind);
       case 'CAMP_CLEAR': return rewardCamp(p);
+      case 'BEACON': return lightBeacon(p, a.id);
       case 'HOME_PLACE': return homePlace(p, a.room, a.c, a.r, a.id);
       case 'HOME_TAKE': return homeTake(p, a.room, a.c, a.r);
       case 'BUY_HORSE': return buyHorse(p);
@@ -1464,7 +1469,7 @@ function update(dt) {
     stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt); zeldaUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -1578,7 +1583,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
-  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1);
+  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });
@@ -1586,7 +1591,7 @@ function render(t) {
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawAtmosphere(t); drawCombatScreen();
+  drawAtmosphere(t); drawCombatScreen(); zeldaScreen();
   NODES.forEach(function (n) {
     const X = sx(n.x), Y = sy(topY(n)) - 12;
     if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;
@@ -1640,6 +1645,11 @@ function fogReveal(p) {   // 걷는 사람 둘레 5칸(≈20타일)을 밝혀요
   const f = fogOf(p), cx = Math.floor(p.x / TS / FC), cy = Math.floor(p.y / TS / FC); if (p.fogAt === cx + ',' + cy) return; p.fogAt = cx + ',' + cy;
   for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { if (dx * dx + dy * dy > 27) continue; const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= FGW || y >= FGH) continue; const i = y * FGW + x; if (!f[i]) { f[i] = 1; if (landCell[i]) p.fogN = (p.fogN || 0) + 1; fogDirty = true; } }
 }
+function fogBurst(p, x, y, rt) {   // 봉수대: 타일 반지름 rt 안을 한꺼번에 밝혀요
+  const f = fogOf(p), cx = Math.floor(x / TS / FC), cy = Math.floor(y / TS / FC), r = Math.ceil(rt / FC); let n = 0;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r) continue; const xx = cx + dx, yy = cy + dy; if (xx < 0 || yy < 0 || xx >= FGW || yy >= FGH) continue; const i = yy * FGW + xx; if (!f[i]) { f[i] = 1; n++; if (landCell[i]) p.fogN = (p.fogN || 0) + 1; } }
+  fogDirty = true; return n;
+}
 function fogCount(p) { if (p.fogN == null) { let n = 0; const f = fogOf(p); for (let i = 0; i < f.length; i++) if (f[i] && landCell[i]) n++; p.fogN = n; } return p.fogN; }
 function fogPct(p) { return Math.min(100, Math.floor(fogCount(p) * 100 / LAND_CELLS)); }
 function fogPack(f) { let s = ''; for (let i = 0; i < f.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (f[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); }
@@ -1677,6 +1687,7 @@ function drawMini() {
   const m = drawMapTo(mmc, w, hh, sx, sy, sw, sh, true);
   const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); mmc.fillStyle = '#d62828'; mmc.beginPath(); mmc.arc(q[0], q[1], 4, 0, 7); mmc.fill(); }
   NODES.forEach(function (n) { const q = m(n.x, n.y); if (q[0] < 0 || q[1] < 0 || q[0] > w || q[1] > hh) return; mmc.fillStyle = '#fff'; mmc.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); });
+  zeldaMarks(mmc, m, w, hh, 1);
   S.players.forEach(function (p) { const q = m(p.x, p.y); if (q[0] < -4 || q[1] < -4 || q[0] > w + 4 || q[1] > hh + 4) return; mmc.fillStyle = p.color; mmc.beginPath(); mmc.arc(q[0], q[1], p.id === humanSlot() ? 4.5 : 3, 0, 7); mmc.fill(); if (p.id === humanSlot()) { mmc.strokeStyle = '#fff'; mmc.lineWidth = 1.5; mmc.stroke(); } });
 }
 
@@ -1732,14 +1743,14 @@ function nearPOI(p) {
   E.dig.forEach(function (d) { if (p.found.indexOf(d.id) >= 0) return; const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < 50 && dd < bd) { bd = dd; best = { k: 'dig', o: d }; } });
   E.npc.forEach(function (n) { const dd = Math.hypot(n.x - p.x, n.y - p.y); if (dd < 80 && dd < bd) { bd = dd; best = { k: 'npc', o: n }; } });
   ruinList().forEach(function (r) { const dd = Math.hypot(r.x - p.x, r.y + 22 - p.y); if (dd < 90 && dd < bd) { bd = dd; best = { k: 'ruin', o: r }; } });
-  return best || lifePOI(p);
+  return best || beaconPOI(p) || lifePOI(p);
 }
 function josaEul(w) { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c % 28 !== 0 ? '을' : '를'); }
 function josaWa(w) { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c % 28 !== 0 ? '과' : '와'); }
 function poiLabel(t) {
   if (t.k === 'dig') return '⛏️ 땅 파기';
   if (t.k === 'npc') return '💬 ' + josaWa(t.o.def.who[S.era - 1]) + ' 이야기하기';
-  if (t.k === 'animal' || t.k === 'fish') return t.label;
+  if (t.k === 'animal' || t.k === 'fish' || t.k === 'beacon') return t.label;
   return '🧩 유적 문 살펴보기';
 }
 function digHint(p) {   // 가장 가까운 안 판 유적 자리까지 거리
@@ -2120,9 +2131,9 @@ const FTYPE = {
   brute: { n: '두목', hp: 8, sp: 66, wind: 0.95, rng: 78, dmg: 2, notice: 260, coin: 16, size: 1.35 },
   dummy: { n: '허수아비', hp: 9999, sp: 0, size: 1.1 }
 };
-const CB = { foes: [], camps: [], arrows: [], fx: [], era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
+const CB = { foes: [], camps: [], arrows: [], fx: [], barrels: [], parrows: [], apples: [], slowT: 0, stop: 0, frozen: false, jdFoe: null, era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
 function cbOf(p) {
-  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0 };
+  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 };
   if (p.cb.hp < 0) p.cb.hp = pHpMax(p); return p.cb;
 }
 function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)); }
@@ -2146,15 +2157,15 @@ const DSPR = (function () { const c = mkc(26, 40), g = c.getContext('2d'); g.fil
 
 /* ---------- 야영지 만들기 ---------- */
 function cbBuild() {
-  CB.era = S.era; CB.foes.length = 0; CB.camps.length = 0; CB.arrows.length = 0;
+  CB.era = S.era; CB.foes.length = 0; CB.camps.length = 0; CB.arrows.length = 0; CB.barrels.length = 0; CB.parrows.length = 0; CB.apples.length = 0;
   const rng = mkRng(5000 + S.era), towns = NODES.filter(function (n) { return n.t === 'town'; }), fk = ERA_FACS[S.era - 1] || ERA_FACS[0];
   towns.forEach(function (n) {   // 마을마다 허수아비(연습용)
     for (let a = 0; a < 14; a++) { const x = n.x + 170 + (rng() - 0.5) * 60, y = n.y + 120 + (rng() - 0.5) * 50; if (walkable(x, y) && walkable(x - 14, y) && walkable(x + 14, y)) { CB.foes.push({ id: CB.foes.length, type: 'dummy', fk: 'bandit', x: x, y: y, hx: x, hy: y, hp: 9999, hpMax: 9999, st: 'idle', t: 0, wob: 0, flash: 0, camp: null, face: 1, dead: 0, aim: { x: 0, y: 1 } }); break; } }
   });
-  for (let i = 0, tries = 0; i < 26 && tries < 700; tries++) {
+  for (let i = 0, tries = 0; i < 26 && tries < 2000; tries++) {
     const n = towns[(rng() * towns.length) | 0], ang = rng() * 6.283, d = 800 + rng() * 1400, x = n.x + Math.cos(ang) * d, y = n.y + Math.sin(ang) * d;
     if (!walkable(x, y) || terrAt(x, y) !== T.GRASS) continue;
-    let bad = false; NODES.forEach(function (m) { if (Math.hypot(m.x - x, m.y - y) < 760) bad = true; }); CB.camps.forEach(function (c) { if (Math.hypot(c.x - x, c.y - y) < 1300) bad = true; }); if (bad) continue;
+    let bad = false; NODES.forEach(function (m) { if (Math.hypot(m.x - x, m.y - y) < 760) bad = true; }); CB.camps.forEach(function (c) { if (Math.hypot(c.x - x, c.y - y) < 1300) bad = true; }); if (zeldaBeaconNear(x, y, 520)) bad = true; if (bad) continue;
     const camp = { id: i, x: Math.round(x), y: Math.round(y), foes: [], cleared: false, reAt: 0, fac: fk[i % 2], claimed: false }; CB.camps.push(camp); cbSpawn(camp, rng); i++;
   }
 }
@@ -2168,6 +2179,7 @@ function cbSpawn(camp, rng) {
       CB.foes.push(f); camp.foes.push(f); break;
     }
   });
+  zeldaBarrels(camp);
 }
 
 /* ---------- 효과 ---------- */
@@ -2176,10 +2188,11 @@ function fxSpark(x, y, col) { for (let i = 0; i < 6; i++) { const a = Math.rando
 
 /* ---------- 플레이어 행동 ---------- */
 function cbAttack(p) {
-  const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return;
+  const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return; c.menu = 0;
   c.combo = c.comboT > 0 ? c.combo + 1 : 1; if (c.combo > 3) c.combo = 1; c.comboT = 0.7; c.atkT = c.combo === 3 ? 0.42 : 0.3; c.swing = c.atkT; c.fight = 7;
   const mu = p.stats.mu || 0, dmg = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
   c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3 };
+  zeldaRush(p, c);
 }
 function cbDoSwing(p, c) {
   const pd = c.pend; c.pend = null; if (!pd) return; let any = false;
@@ -2187,22 +2200,24 @@ function cbDoSwing(p, c) {
     if (f.dead || f.type === 'dummy' && false) return; const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy); if (d > pd.range + 14 * FTYPE[f.type].size) return;
     const ang = Math.atan2(dy, dx), aa = Math.atan2(c.aim.y, c.aim.x); let da = Math.abs(ang - aa); if (da > Math.PI) da = 6.283 - da; if (da > pd.half && d > 26) return;
     any = true; f.hp -= pd.dmg; f.flash = 0.18; f.wob = 0.3; fxNum(f.x, f.y - 40, '' + pd.dmg, pd.c3 ? '#ffd24a' : '#fff'); fxSpark(f.x, f.y - 20);
-    if (f.type !== 'dummy') { const k = pd.c3 ? 46 : 26, nx = f.x + dx / (d || 1) * k, ny = f.y + dy / (d || 1) * k; if (walkable(nx, f.y)) f.x = nx; if (walkable(f.x, ny)) f.y = ny; f.stag = Math.max(f.stag, pd.c3 ? 0.7 : 0.25); if (f.st === 'wind') { f.st = 'chase'; f.t = 0; } if (f.st === 'idle' || f.st === 'return') f.st = 'chase'; }
+    if (f.type !== 'dummy') { const k = pd.c3 ? 46 : 26; f.kvx = dx / (d || 1) * k / 0.15; f.kvy = dy / (d || 1) * k / 0.15; f.kt = 0.15; f.stag = Math.max(f.stag, pd.c3 ? 0.7 : 0.25); if (f.st === 'wind') { f.st = 'chase'; f.t = 0; } if (f.st === 'idle' || f.st === 'return') f.st = 'chase'; }
     if (f.hp <= 0 && f.type !== 'dummy') cbFoeDown(p, f);
   });
-  CB.shake = Math.max(CB.shake, any ? 4 : 0);
+  CB.shake = Math.max(CB.shake, any ? 4 : 0); if (any) CB.stop = 0.05;
+  zeldaBarrelsSwing(p, c, pd); zeldaGrass(p, c);
   CB.fx.push({ k: 'slash', x: p.x, y: p.y - 16, a: Math.atan2(c.aim.y, c.aim.x), r: pd.range, half: pd.half, t: 0, big: pd.c3 });
 }
 function cbRoll(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.rollCd > 0 || M.open || HM.open) return;
+  if (c.staLock > 0 || c.sta < 25) { zeldaStaFail(p, c); return; } c.sta -= 25; if (c.sta <= 0.5) { c.sta = 0; c.staLock = 2; } c.menu = 0;
   c.rollT = 0.34; c.rollCd = 0.55; c.inv = Math.max(c.inv, 0.32); c.rx = c.aim.x; c.ry = c.aim.y; c.guard = false; c.fight = 7; c.atkT = 0; c.pend = null;
   CB.fx.push({ k: 'dust', x: p.x, y: p.y, t: 0 });
 }
-function cbGuard(p, on) { const c = cbOf(p); if (on && (p.boat || c.stunT > 0 || c.rollT > 0 || M.open || HM.open)) return; if (on && !c.guard) c.guardT = 0; c.guard = on; if (on) c.fight = 7; }
+function cbGuard(p, on) { const c = cbOf(p); if (on && (p.boat || c.stunT > 0 || c.rollT > 0 || M.open || HM.open)) return; if (on && (c.staLock > 0 || c.sta <= 0)) { zeldaStaFail(p, c); return; } if (on) c.menu = 0; if (on && !c.guard) c.guardT = 0; c.guard = on; if (on) c.fight = 7; }
 
 /* 플레이어가 맞을 때: 반환 'hit' | 'block' | 'parry' | 'miss' */
 function cbHurt(p, f, dmg, fx, fy, canParry) {
-  const c = cbOf(p); if (c.inv > 0 || c.stunT > 0) return 'miss';
+  const c = cbOf(p); if (c.inv > 0 || c.stunT > 0) { if (c.rollT > 0.09 && c.jdCd <= 0 && f && f.type !== 'dummy' && c.stunT <= 0) zeldaJust(p, c, f); return 'miss'; }
   if (c.guard) {
     const dx = fx - p.x, dy = fy - p.y, d = Math.hypot(dx, dy) || 1, dot = (c.aim.x * dx + c.aim.y * dy) / d;
     if (dot > -0.25) {
@@ -2211,7 +2226,7 @@ function cbHurt(p, f, dmg, fx, fy, canParry) {
       fxNum(p.x, p.y - 56, '막았다', '#fff'); CB.shake = 3; c.inv = 0.25; return 'block';
     }
   }
-  c.hp = Math.max(0, c.hp - dmg); c.inv = 1.0; c.lastHit = 0; c.fight = 8; c.atkT = 0; c.pend = null; CB.hurt = 0.5; CB.shake = 7; fxNum(p.x, p.y - 56, '-' + dmg, '#ff6a6a');
+  c.hp = Math.max(0, c.hp - dmg); c.menu = 0; c.inv = 1.0; c.lastHit = 0; c.fight = 8; c.atkT = 0; c.pend = null; CB.hurt = 0.5; CB.shake = 7; fxNum(p.x, p.y - 56, '-' + dmg, '#ff6a6a');
   const dx = p.x - fx, dy = p.y - fy, d = Math.hypot(dx, dy) || 1, nx = p.x + dx / d * 30, ny = p.y + dy / d * 30; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
   UI.emit('hud'); if (c.hp <= 0) cbFaint(p, c); return 'hit';
 }
@@ -2220,14 +2235,15 @@ function cbWake(p, c) { GSM.dispatch('RESCUE', { slot: p.id }); c.hp = pHpMax(p)
 function cbFoeDown(p, f) {
   f.dead = 1.1; f.st = 'down'; fxNum(f.x, f.y - 52, '물러났다!', '#ffe07a');
   GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk });
-  const camp = f.camp; if (camp && !camp.claimed && camp.foes.every(function (q) { return q.dead || q.hp <= 0; })) { camp.cleared = true; camp.claimed = true; camp.reAt = S.t + 240; const r = GSM.dispatch('CAMP_CLEAR', { slot: p.id }); if (r) UI.toast('🏕️ ' + FACS[camp.fac].n + ' 야영지를 정리했어요! 엽전 +' + r.coin + (r.title ? ' · 칭호 「' + r.title + '」' : '')); }
+  const camp = f.camp; if (camp && !camp.claimed && camp.foes.every(function (q) { return q.dead || q.hp <= 0; })) { camp.cleared = true; camp.claimed = true; zeldaAmmo(p, 8); camp.reAt = S.t + 240; const r = GSM.dispatch('CAMP_CLEAR', { slot: p.id }); if (r) UI.toast('🏕️ ' + FACS[camp.fac].n + ' 야영지를 정리했어요! 엽전 +' + r.coin + (r.title ? ' · 칭호 「' + r.title + '」' : '')); }
 }
 
 /* ---------- 매 프레임 ---------- */
 function combatUpdate(dt0) {
   if (CB.era !== S.era) cbBuild();
-  const dt = Math.min(dt0, 0.05); CB.shake = Math.max(0, CB.shake - dt * 30); CB.hurt = Math.max(0, CB.hurt - dt);
-  CB.fx = CB.fx.filter(function (f) { f.t += dt; if (f.k === 'sp') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 260 * dt; } return f.t < (f.k === 'num' ? 0.9 : f.k === 'dust' ? 0.4 : f.k === 'sp' ? 0.45 : 0.26); });
+  const dt = Math.min(dt0, 0.05); CB.frozen = false; if (CB.stop > 0) { CB.stop -= dt; CB.frozen = true; return; }
+  CB.slowT = Math.max(0, CB.slowT - dt); const fdt = CB.slowT > 0 ? dt * 0.25 : dt; CB.shake = Math.max(0, CB.shake - dt * 30); CB.hurt = Math.max(0, CB.hurt - dt);
+  CB.fx = CB.fx.filter(function (f) { f.t += dt; if (f.k === 'sp') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 260 * dt; } return f.t < (f.k === 'num' ? 0.9 : f.k === 'dust' ? 0.4 : f.k === 'sp' ? 0.45 : f.k === 'boom' ? 0.5 : 0.26); });
   if (S.view === 'teacher') return; const p = human(); const c = cbOf(p);
   // 진짜 사람 한 명만 전투해요(AI 학생은 안전하게 지나가요)
   c.atkT = Math.max(0, c.atkT - dt); c.swing = Math.max(0, c.swing - dt); c.comboT = Math.max(0, c.comboT - dt); c.rollCd = Math.max(0, c.rollCd - dt); c.inv = Math.max(0, c.inv - dt); c.lastHit += dt; c.fight = Math.max(0, c.fight - dt); if (c.guard) c.guardT += dt;
@@ -2239,12 +2255,13 @@ function combatUpdate(dt0) {
   // 적
   let near = 0, dummyNear = false; const px = p.x, py = p.y;
   CB.foes.forEach(function (f) {
-    const d = Math.hypot(f.x - px, f.y - py); if (d > 1600) return;
+    const dt = fdt; const d = Math.hypot(f.x - px, f.y - py); if (d > 1600) return;
     f.flash = Math.max(0, f.flash - dt); f.wob = Math.max(0, f.wob - dt);
     if (f.type === 'dummy') { if (d < 130) dummyNear = true; if (!p.tutCombat && d < 300) { p.tutCombat = 1; UI.toast('🎯 마을 옆 허수아비 가까이 가면 ⚔️ 공격·💨 구르기·🛡️ 막기 버튼이 나와요. 연습해 봐요!'); } return; }
     if (f.dead > 0) { f.dead -= dt; if (f.dead <= 0) { f.dead = -1; } return; }
     if (f.dead < 0) return;
     f.cd = Math.max(0, (f.cd || 0) - dt); f.stag = Math.max(0, f.stag - dt); f.t += dt; f.bang = Math.max(0, f.bang - dt);
+    zeldaFoeTick(f, dt, p);
     const T0 = FTYPE[f.type], tgt = !p.boat && c.stunT <= 0 && nearNode(p, 250) === null;   // 마을 안은 안전
     const dx = px - f.x, dy = py - f.y, dd = Math.hypot(dx, dy) || 1, home = Math.hypot(f.hx - f.x, f.hy - f.y);
     if (d < 520 && f.st !== 'down') near++;
@@ -2266,7 +2283,7 @@ function combatUpdate(dt0) {
           const dx2 = p.x - f.x, dy2 = p.y - f.y, d2 = Math.hypot(dx2, dy2) || 1;
           if (f.type === 'brute') { if (d2 < T0.rng + 10) cbHurt(p, f, T0.dmg, f.x, f.y, true); CB.shake = 8; CB.fx.push({ k: 'ring', x: f.x, y: f.y, t: 0 }); }
           else { const ang = Math.atan2(dy2, dx2), aa = Math.atan2(f.aim.y, f.aim.x); let da = Math.abs(ang - aa); if (da > Math.PI) da = 6.283 - da; if (d2 < T0.rng + 12 && da < T0.cone + 0.2) cbHurt(p, f, T0.dmg, f.x, f.y, true); }
-          f.cd = f.type === 'brute' ? 2.2 : 1.3;
+          zeldaFoeBarrel(f, T0); f.cd = f.type === 'brute' ? 2.2 : 1.3;
         }
         f.st = 'rec'; f.t = 0;
       }
@@ -2279,7 +2296,7 @@ function combatUpdate(dt0) {
   });
   // 화살
   CB.arrows = CB.arrows.filter(function (a) {
-    a.t += dt; a.x += a.vx * dt; a.y += a.vy * dt; if (a.t > 1.4 || blockedAt(a.x, a.y)) return false;
+    const dt = fdt; a.t += dt; a.x += a.vx * dt; a.y += a.vy * dt; if (a.t > 1.4 || blockedAt(a.x, a.y)) return false;
     if (Math.hypot(a.x - p.x, (a.y + 18) - p.y) < 20 && !p.boat) { const r = cbHurt(p, a.f, 1, a.x - a.vx * 0.1, a.y - a.vy * 0.1, false); if (r !== 'miss') return false; }
     return true;
   });
@@ -2287,9 +2304,6 @@ function combatUpdate(dt0) {
   CB.camps.forEach(function (cm) { if (cm.cleared && S.t > cm.reAt && Math.hypot(cm.x - px, cm.y - py) > 900) cbSpawn(cm); });
   c.engaged = near > 0 || dummyNear || c.fight > 0;
   if (near > 0 && !p.tutCombat2 && !dummyNear) { p.tutCombat2 = 1; UI.toast('⚠️ 적이 나타났어요! 빨간 표시가 보이면 💨 구르기로 피하고, 🛡️ 막기로 튕겨내 봐요.'); }
-  // 조작 버튼은 싸울 때만
-  const show = c.engaged && !M.open && !HM.open && S.view !== 'teacher' && !p.boat;
-  if (show !== CB.vis) { CB.vis = show; const cb = document.getElementById('cbtns'), bt = document.getElementById('bottom'); if (cb) cb.hidden = !show; if (bt) bt.classList.toggle('cb-hide', show); }
 }
 
 /* ---------- 그리기 ---------- */
@@ -2326,6 +2340,7 @@ function drawFoe(f, t) {
     if (f.type === 'archer') { ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.face * 10, 0, 12, aa - 1.2, aa + 1.2); ctx.stroke(); }
     else { ctx.rotate(aa - raise * 0.8); ctx.fillStyle = f.type === 'brute' ? '#6b4a2a' : '#cfd6dc'; ctx.fillRect(8, -2, f.type === 'brute' ? 34 : 24, f.type === 'brute' ? 7 : 4); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(4, -2, 5, 5); }
     ctx.restore(); }
+  if (f.burn > 0) { ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔥', f.x, f.y - 70 * T0.size + Math.sin(S.t * 14) * 2); }
   if (f.bang > 0) { ctx.fillStyle = '#ffdf4a'; ctx.strokeStyle = '#7a1a10'; ctx.lineWidth = 3; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText('!', f.x, f.y - 66 * T0.size); ctx.fillText('!', f.x, f.y - 66 * T0.size); }
   if (f.st === 'stag' || down) { ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; const sa = S.t * 7; for (let i = 0; i < 3; i++) ctx.fillText('⭐', f.x + Math.cos(sa + i * 2.1) * 14, f.y - 56 * T0.size + Math.sin(sa + i * 2.1) * 4); }
   if (!down && f.hp < f.hpMax && f.hp > 0) { const w = 34 * T0.size; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(f.x - w / 2, f.y - 58 * T0.size, w, 5); ctx.fillStyle = '#e0503a'; ctx.fillRect(f.x - w / 2 + 1, f.y - 58 * T0.size + 1, (w - 2) * f.hp / f.hpMax, 3); }
@@ -2341,6 +2356,7 @@ function drawFx(f) {
   else if (f.k === 'sp') { ctx.globalAlpha = Math.max(0, 1 - f.t / 0.45); ctx.fillStyle = f.col; ctx.fillRect(f.x - 2, f.y - 2, 4, 4); ctx.globalAlpha = 1; }
   else if (f.k === 'slash') { const a = 1 - f.t / 0.26; ctx.globalAlpha = Math.max(0, a); ctx.strokeStyle = f.big ? '#ffe9a0' : '#ffffff'; ctx.lineWidth = f.big ? 12 : 8; ctx.lineCap = 'round'; ctx.beginPath(); const s = f.a - f.half + f.t * 4, e = f.a + f.half; ctx.arc(f.x, f.y, f.r * 0.8, Math.min(s, e - 0.2), e); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineCap = 'butt'; }
   else if (f.k === 'dust') { ctx.globalAlpha = Math.max(0, 0.6 - f.t * 1.5); ctx.fillStyle = '#e8e0c8'; for (let i = 0; i < 4; i++) ctx.fillRect(f.x - 14 + i * 8 - f.t * 20, f.y - 4 - f.t * 12 * (i % 2), 6, 6); ctx.globalAlpha = 1; }
+  else if (f.k === 'boom') zeldaBoom(f);
   else if (f.k === 'ring') { ctx.globalAlpha = Math.max(0, 0.7 - f.t * 2.2); ctx.strokeStyle = '#ffb84a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(f.x, f.y, 30 + f.t * 220, (30 + f.t * 220) * 0.7, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
 }
 /* 플레이어 그리기 보조: 구르기·무적 깜빡임·기절. 반환 true 면 직접 그린 것 */
@@ -2374,8 +2390,228 @@ function rewardCamp(p) {
   bind('bAtk', function () { if (S.view !== 'teacher') cbAttack(human()); });
   bind('bRoll', function () { if (S.view !== 'teacher') cbRoll(human()); });
   bind('bGuard', function () { if (S.view !== 'teacher') cbGuard(human(), true); }, function () { cbGuard(human(), false); });
-  window.addEventListener('keydown', function (e) { if (e.repeat || S.view === 'teacher' || M.open || HM.open) return; const k = e.key.toLowerCase(); if (k === 'j' || k === ' ') { cbAttack(human()); e.preventDefault(); } else if (k === 'k' || k === 'shift') cbRoll(human()); else if (k === 'l') cbGuard(human(), true); });
+  window.addEventListener('keydown', function (e) { if (e.repeat || S.view === 'teacher' || M.open || HM.open) return; const k = e.key.toLowerCase(); if (k === 'j' || k === ' ') { cbAttack(human()); e.preventDefault(); } else if (k === 'k' || k === 'shift') cbRoll(human()); else if (k === 'l') cbGuard(human(), true); else if (k === 'i') zeldaBow(human()); });
   window.addEventListener('keyup', function (e) { if (e.key.toLowerCase() === 'l') cbGuard(human(), false); });
+})();
+
+/* ===================== 젤다 느낌 패치: 전투 손맛 + 열린 세계 안내 =====================
+   전투: 저스트 회피(슬로모션+돌진) · 히트스톱 · 화약통 · 활 · 풀 베기(사과) · 스태미나 바퀴
+   열린 세계: 봉수대(안개 확 밝히기·지도 표시) · 야영지 연기 · 유적/봉수대 빛기둥
+   저장되는 것은 p.beacons(불 붙인 봉수대 id)뿐이고, 나머지는 전부 일시 상태예요. */
+const ZB = { list: null, flash: 0, tipT: 0 };
+const BEACON_R = 45;   // 타일 반지름
+
+/* ---------- 봉수대 놓기(지역마다 2곳, 마을에서 멀리) ---------- */
+function zeldaBeacons() {
+  if (ZB.list) return ZB.list; const rng = mkRng(7777), list = []; ZB.list = list;
+  ['kr', 'cn', 'jp'].forEach(function (reg) {
+    const towns = NODES.filter(function (n) { return n.reg === reg && n.t === 'town'; }); if (!towns.length) return;
+    for (let k = 0, tries = 0; k < 2 && tries < 4000; tries++) {
+      const n = towns[(rng() * towns.length) | 0], ang = rng() * 6.283, d = (tries < 2500 ? 900 : 600) + rng() * 1100, x = Math.round(n.x + Math.cos(ang) * d), y = Math.round(n.y + Math.sin(ang) * d);
+      if (!walkable(x, y) || !walkable(x - 22, y) || !walkable(x + 22, y) || !walkable(x, y - 24) || terrAt(x, y) !== T.GRASS) continue;
+      let bad = false; NODES.forEach(function (m) { if (Math.hypot(m.x - x, m.y - y) < (tries < 2500 ? 900 : 600)) bad = true; }); list.forEach(function (b) { if (Math.hypot(b.x - x, b.y - y) < 1800) bad = true; });
+      WOBJ.forEach(function (o) { if (o.k === 'ruin' && Math.hypot(o.x - x, o.y - y) < 200) bad = true; }); if (bad) continue;
+      list.push({ id: 'bk' + list.length, x: x, y: y, reg: reg }); k++;
+    }
+  });
+  return list;
+}
+function zeldaBeaconNear(x, y, r) { return zeldaBeacons().some(function (b) { return Math.hypot(b.x - x, b.y - y) < r; }); }
+function beaconPOI(p) {
+  let best = null, bd = 1e9; zeldaBeacons().forEach(function (b) { if (p.beacons.indexOf(b.id) >= 0) return; const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < 80 && d < bd) { bd = d; best = { k: 'beacon', o: b, label: '🔥 봉수대에 불 피우기', key: 'beacon' + b.id }; } });
+  return best;
+}
+function beaconLight(b) {
+  const p = human(), r = GSM.dispatch('BEACON', { slot: p.id, id: b.id }); if (!r) { UI.toast('이미 불이 켜져 있어요.'); return; }
+  ZB.flash = 0.5; CB.shake = 6; for (let i = 0; i < 14; i++) fxSpark(b.x, b.y - 50, i % 2 ? '#ffd24a' : '#ff8a3a'); CB.fx.push({ k: 'ring', x: b.x, y: b.y, t: 0 });
+  UI.toast('🔥 봉수대에 불을 피웠어요! 멀리까지 환하게 보여요. 근처에 야영지 ' + r.camps + '곳, 유적 ' + r.ruins + '곳이 지도에 반짝여요. 엽전 +' + r.coin + (r.title ? ' · 칭호 「' + r.title + '」' : ''));
+}
+function lightBeacon(p, id) {
+  const b = zeldaBeacons().filter(function (q) { return q.id === id; })[0]; if (!b || p.beacons.indexOf(id) >= 0) return null;
+  p.beacons.push(id); const coin = GSM.gain(p, { coin: 20 }); fogBurst(p, b.x, b.y, BEACON_R);
+  const near = zeldaNear(p, b); let title = null; const T2 = [[1, '봉수대 지킴이'], [6, '봉화의 영웅']];
+  T2.forEach(function (t) { if (p.beacons.length === t[0]) { title = t[1]; p.titles.push({ era: S.era, name: t[1] }); p.stats.mu += 1; p.deeds.push({ era: S.era, text: '「' + t[1] + '」이(가) 됐어요 (봉수대 ' + t[0] + '곳)' }); GSM.logAdd(p.fam + '가문이 봉수대 ' + p.beacons.length + '곳에 불을 피웠어요'); } });
+  GSM.saveNow(); UI.emit('hud'); return { coin: coin, camps: near.camps.length, ruins: near.ruins.length, title: title };
+}
+function zeldaNear(p, b) {
+  const R = BEACON_R * TS; return { camps: CB.camps.filter(function (c) { return !c.cleared && Math.hypot(c.x - b.x, c.y - b.y) < R; }), ruins: ruinList().filter(function (r) { return p.ruins.indexOf(S.era + r.id) < 0 && Math.hypot(r.x - b.x, r.y - b.y) < R; }) };
+}
+/* 지도 표시: 불 붙인 봉수대 근처의 야영지(빨강)·유적(하늘색)이 반짝여요. mode 1 미니맵 / 2 큰 지도 */
+function zeldaMarks(g, m, w, hh, mode) {
+  if (S.view === 'teacher' || !S.players.length) return; const p = human(), t = S.t, f = fogOf(p), sz = mode === 1 ? 2.2 : 4, pul = 0.6 + 0.4 * Math.sin(t * 5);
+  const inb = function (q) { return q[0] > -6 && q[1] > -6 && q[0] < w + 6 && q[1] < hh + 6; };
+  zeldaBeacons().forEach(function (b) {
+    const lit = p.beacons.indexOf(b.id) >= 0, seen = f[Math.floor(b.y / TS / FC) * FGW + Math.floor(b.x / TS / FC)]; if (!lit && !seen) return;
+    const q = m(b.x, b.y); if (!inb(q)) return; g.fillStyle = lit ? '#ff9a2a' : '#8a8a8a'; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(q[0], q[1] - sz * 1.6); g.lineTo(q[0] + sz * 1.3, q[1] + sz); g.lineTo(q[0] - sz * 1.3, q[1] + sz); g.closePath(); g.fill(); g.stroke();
+    if (!lit) return; const nr = zeldaNear(p, b);
+    nr.camps.forEach(function (c) { const z = m(c.x, c.y); if (!inb(z)) return; g.globalAlpha = pul; g.fillStyle = '#ff4a3a'; g.beginPath(); g.arc(z[0], z[1], sz, 0, 7); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); });
+    nr.ruins.forEach(function (r) { const z = m(r.x, r.y); if (!inb(z)) return; g.globalAlpha = pul; g.fillStyle = '#6fe0ff'; g.beginPath(); g.moveTo(z[0], z[1] - sz * 1.4); g.lineTo(z[0] + sz, z[1]); g.lineTo(z[0], z[1] + sz * 1.4); g.lineTo(z[0] - sz, z[1]); g.closePath(); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke(); });
+  });
+}
+
+/* ---------- 화약통 · 캠프 화덕 ---------- */
+function zeldaBarrels(camp) {
+  CB.barrels = CB.barrels.filter(function (b) { return b.camp !== camp; }); const n = 1 + (camp.id % 2);
+  for (let k = 0; k < n; k++) for (let a = 0; a < 20; a++) {
+    const ang = Math.random() * 6.283, d = 58 + Math.random() * 30, x = camp.x + Math.cos(ang) * d, y = camp.y + Math.sin(ang) * d;
+    if (!walkable(x, y) || CB.barrels.some(function (q) { return Math.hypot(q.x - x, q.y - y) < 34; })) continue; CB.barrels.push({ x: x, y: y, camp: camp, fuse: -1, gone: false }); break;
+  }
+}
+function barrelLight(b) { if (!b.gone && b.fuse < 0) b.fuse = 0.15; }
+function zeldaBarrelsSwing(p, c, pd) {
+  CB.barrels.forEach(function (b) {
+    if (b.gone || b.fuse >= 0) return; const dx = b.x - p.x, dy = b.y - 12 - p.y, d = Math.hypot(dx, dy); if (d > pd.range + 14) return;
+    const da0 = Math.abs(Math.atan2(dy, dx) - Math.atan2(c.aim.y, c.aim.x)), da = da0 > Math.PI ? 6.283 - da0 : da0; if (da > pd.half && d > 26) return; barrelLight(b);
+  });
+}
+function zeldaFoeBarrel(f, T0) {
+  CB.barrels.forEach(function (b) { if (b.gone || b.fuse >= 0) return; const dx = b.x - f.x, dy = b.y - f.y, d = Math.hypot(dx, dy); if (d > T0.rng + 14) return; if (f.type !== 'brute') { const da0 = Math.abs(Math.atan2(dy, dx) - Math.atan2(f.aim.y, f.aim.x)), da = da0 > Math.PI ? 6.283 - da0 : da0; if (da > T0.cone + 0.2) return; } barrelLight(b); });
+}
+function zeldaBoom(f) {
+  const a = Math.min(1, f.t / 0.5), r = 20 + 110 * a; ctx.globalAlpha = Math.max(0, 1 - a); ctx.fillStyle = '#ffb02a'; ctx.beginPath(); ctx.ellipse(f.x, f.y - 10, r, r * 0.75, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(f.x, f.y - 10, r * 0.55, r * 0.4, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+}
+function barrelBoom(p, b) {
+  b.gone = true; CB.fx.push({ k: 'boom', x: b.x, y: b.y, t: 0 }); CB.shake = 12; for (let i = 0; i < 10; i++) fxSpark(b.x, b.y - 10, i % 2 ? '#ffb02a' : '#fff3b0');
+  CB.foes.forEach(function (f) {
+    if (f.dead || f.dead < 0 || Math.hypot(f.x - b.x, f.y - b.y) > 130) return;
+    if (f.type === 'dummy') { f.wob = 0.6; f.flash = 0.2; return; }
+    const dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1; f.hp -= 4; f.flash = 0.25; f.wob = 0.4; f.stag = Math.max(f.stag, 0.9); f.kvx = dx / d * 360; f.kvy = dy / d * 360; f.kt = 0.3; f.zfire = true; fxNum(f.x, f.y - 44, '4', '#ffb02a');
+    if (f.hp <= 0) cbFoeDown(p, f);
+  });
+  CB.barrels.forEach(function (q) { if (!q.gone && q.fuse < 0 && Math.hypot(q.x - b.x, q.y - b.y) < 130) q.fuse = 0.15; });
+  const c = cbOf(p), dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy); if (d < 130) { const n = d || 1; c.kvx = dx / n * 300; c.kvy = dy / n * 300; c.kt = 0.25; }   // 나에게는 밀려나기만(피해 없음)
+}
+/* 적 한 마리의 매 프레임: 미끄러지는 넉백 + 불 붙기 */
+function zeldaFoeTick(f, dt, p) {
+  if (f.kt > 0) {
+    f.kt -= dt; const nx = f.x + f.kvx * dt, ny = f.y + f.kvy * dt; if (walkable(nx, f.y)) f.x = nx; else f.kvx = 0; if (walkable(f.x, ny)) f.y = ny; else f.kvy = 0;
+    if (!(f.burn > 0)) CB.camps.forEach(function (cm) { if (!cm.cleared && Math.hypot(f.x - cm.x, f.y - cm.y) < 28) { f.burn = 3; f.burnT = 0; fxNum(f.x, f.y - 52, '🔥 불붙었다!', '#ff8a3a'); } });
+  }
+  if (f.burn > 0) {
+    f.burn -= dt; f.burnT = (f.burnT || 0) + dt;
+    if (f.burnT >= 1) { f.burnT -= 1; f.hp -= 1; f.flash = 0.15; fxNum(f.x, f.y - 44, '1', '#ff8a3a'); if (f.hp <= 0) { f.burn = 0; cbFoeDown(p, f); } }
+  }
+}
+
+/* ---------- 활 · 사과 · 풀 베기 ---------- */
+function zeldaBow(p) {
+  const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.guard || c.bowCd > 0 || M.open || HM.open || S.view === 'teacher') return;
+  if (c.ammo <= 0) { fxNum(p.x, p.y - 56, '화살이 없어요', '#fff'); c.bowCd = 0.4; return; }
+  let ax = c.aim.x, ay = c.aim.y, best = 0.38, bf = null;   // 처음 해도 쉽게: 보는 방향 가까이의 적으로 살짝 조준을 맞춰 줘요
+  CB.foes.forEach(function (f) { if (f.dead || f.dead < 0 && true) return; const dx = f.x - p.x, dy = f.y - 14 - p.y, d = Math.hypot(dx, dy); if (d > 460 || d < 30) return; const da0 = Math.abs(Math.atan2(dy, dx) - Math.atan2(ay, ax)), da = da0 > Math.PI ? 6.283 - da0 : da0; if (da < best) { best = da; bf = { x: dx / d, y: dy / d }; } });
+  if (bf) { ax = bf.x; ay = bf.y; }
+  c.ammo--; c.bowCd = 0.6; c.fight = 7; c.menu = 0; CB.parrows.push({ x: p.x + ax * 16, y: p.y - 16 + ay * 16, vx: ax * 520, vy: ay * 520, t: 0 });
+}
+function zeldaAmmo(p, n) { const c = cbOf(p); c.ammo = Math.min(20, c.ammo + n); }
+function zeldaGrass(p, c) {
+  if (c.appleCd > 0 || nearNode(p, 250)) return; const x = p.x + c.aim.x * 40, y = p.y + c.aim.y * 40; if (terrAt(x, y) !== T.GRASS) return;
+  for (let i = 0; i < 5; i++) CB.fx.push({ k: 'sp', x: x + (Math.random() - 0.5) * 30, y: y - 6, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 60, col: i % 2 ? '#7bd04a' : '#4a9a2a', t: 0 });
+  if (Math.random() < 0.15 && CB.apples.length < 8) { c.appleCd = 1.5; CB.apples.push({ x: x, y: y, t: 0 }); fxNum(x, y - 20, '🍎', '#fff'); }
+}
+/* ---------- 저스트 회피 · 돌진 ---------- */
+function zeldaJust(p, c, f) {
+  c.jdCd = 2.4; CB.slowT = 1.8; c.rush = 1.8; CB.jdFoe = f; fxNum(p.x, p.y - 62, '저스트 회피!', '#8fe3ff'); for (let i = 0; i < 8; i++) fxSpark(p.x, p.y - 18, '#8fe3ff'); CB.shake = 3;
+}
+function zeldaRush(p, c) {
+  if (!(c.rush > 0)) return; let tf = null, bd = 480;
+  CB.foes.forEach(function (f) { if (f.type === 'dummy' || f.dead || f.dead < 0) return; const d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd) { bd = d; tf = f; } }); if (!tf) return;
+  const d = Math.hypot(tf.x - p.x, tf.y - p.y) || 1; c.aim = { x: (tf.x - p.x) / d, y: (tf.y - p.y) / d }; c.rushT = 0.14; c.rtx = tf.x; c.rty = tf.y; c.inv = Math.max(c.inv, 0.4); c.rush = 0;
+  c.pend = { t: 0.15, dmg: c.pend.dmg + 2, range: 100, half: 1.8, c3: true }; c.atkT = 0.4; c.swing = 0.4; CB.fx.push({ k: 'dust', x: p.x, y: p.y, t: 0 });
+}
+function zeldaStaFail(p, c) { c.staFlash = 0.6; if (!(c.sfT > 0)) { c.sfT = 1.2; fxNum(p.x, p.y - 56, '숨이 차요!', '#ff8a8a'); } }
+
+/* ---------- 매 프레임 ---------- */
+function zeldaUpdate(dt0) {
+  if (S.view === 'teacher') return; const dt = Math.min(dt0, 0.05), p = human(), c = cbOf(p);
+  ZB.flash = Math.max(0, ZB.flash - dt);
+  if (CB.frozen) return;
+  const fdt = CB.slowT > 0 ? dt * 0.25 : dt;
+  c.rush = Math.max(0, c.rush - dt); c.jdCd = Math.max(0, c.jdCd - dt); c.bowCd = Math.max(0, c.bowCd - dt); c.appleCd = Math.max(0, c.appleCd - dt); c.staFlash = Math.max(0, c.staFlash - dt); c.sfT = Math.max(0, (c.sfT || 0) - dt);
+  const safe = nearNode(p, 250) !== null;
+  // 스태미나
+  if (c.guard) { c.sta -= 9 * dt; if (c.sta <= 0) { c.sta = 0; c.staLock = 2; c.guard = false; fxNum(p.x, p.y - 56, '숨이 차요!', '#ff8a8a'); } }
+  else if (c.rollT <= 0) c.sta = Math.min(100, c.sta + (p.moving ? 20 : 32) * dt);
+  if (c.staLock > 0) c.staLock = Math.max(0, c.staLock - dt);
+  // 돌진 · 밀려나기
+  if (c.rushT > 0) { c.rushT -= dt; const d = Math.hypot(c.rtx - p.x, c.rty - p.y); if (d > 44) { const st = Math.min(d - 40, 3300 * dt), n = 4; for (let i = 0; i < n; i++) { const nx = p.x + (c.rtx - p.x) / d * st / n, ny = p.y + (c.rty - p.y) / d * st / n; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny; } } p.moving = true; }
+  if (c.kt > 0) { c.kt -= dt; const nx = p.x + c.kvx * dt, ny = p.y + c.kvy * dt; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny; }
+  // 화살 보충
+  if (safe && c.ammo < 20) { c.ammoT += dt; if (c.ammoT >= 1.2) { c.ammoT = 0; c.ammo++; } }
+  // 화약통
+  CB.barrels.forEach(function (b) { if (b.gone) return; if (b.fuse >= 0) { b.fuse -= fdt; if (b.fuse <= 0) barrelBoom(p, b); } });
+  CB.barrels = CB.barrels.filter(function (b) { return !b.gone; });
+  // 적 화살이 통을 맞히면
+  CB.arrows.forEach(function (a) { CB.barrels.forEach(function (b) { if (b.fuse < 0 && Math.hypot(a.x - b.x, a.y - (b.y - 13)) < 18) { barrelLight(b); a.t = 9; } }); });
+  // 내 화살
+  CB.parrows = CB.parrows.filter(function (a) {
+    a.t += dt; a.x += a.vx * dt; a.y += a.vy * dt; if (a.t > 0.85 || blockedAt(a.x, a.y)) return false;
+    for (let i = 0; i < CB.barrels.length; i++) { const b = CB.barrels[i]; if (!b.gone && Math.hypot(a.x - b.x, a.y - (b.y - 13)) < 18) { barrelLight(b); return false; } }
+    for (let i = 0; i < CB.foes.length; i++) {
+      const f = CB.foes[i]; if (f.dead || f.dead < 0) continue; if (Math.hypot(a.x - f.x, a.y - (f.y - 16)) > 20) continue;
+      f.hp -= 1; f.flash = 0.18; f.wob = 0.3; fxNum(f.x, f.y - 44, '1', '#fff'); fxSpark(f.x, f.y - 20);
+      if (f.type !== 'dummy') { f.kvx = a.vx / 520 * 120; f.kvy = a.vy / 520 * 120; f.kt = 0.12; f.stag = Math.max(f.stag, 0.2); if (f.st === 'idle' || f.st === 'return') { f.st = 'chase'; f.t = 0; f.bang = 0.5; } if (f.hp <= 0) cbFoeDown(p, f); }
+      return false;
+    }
+    return true;
+  });
+  // 사과
+  CB.apples = CB.apples.filter(function (a) { a.t += dt; if (a.t > 25) return false; const mx = pHpMax(p); if (c.hp > 0 && c.hp < mx && Math.hypot(a.x - p.x, a.y - p.y) < 26) { c.hp++; UI.emit('hud'); fxNum(p.x, p.y - 56, '🍎 +1', '#ff8a8a'); return false; } return true; });
+  // 버튼 보이기: 마을 밖에서는 늘, 마을 안에서는 연습·싸움 때만. ☰ 를 누르면 가방·지도 줄이 잠깐(8초) 나와요
+  if (M.open || HM.open) c.menu = 0; else c.menu = Math.max(0, c.menu - dt);
+  const show = !M.open && !HM.open && !p.boat && (!safe || c.engaged) && c.menu <= 0;
+  if (show !== CB.vis) { CB.vis = show; const cb = document.getElementById('cbtns'), bt = document.getElementById('bottom'); if (cb) cb.hidden = !show; if (bt) bt.classList.toggle('cb-hide', show); if (show && !safe && !(p.tz && p.tz.btn)) { p.tz = p.tz || {}; p.tz.btn = 1; UI.toast('🎮 마을 밖에서는 싸움 버튼이 늘 나와요. 🏹 활(I키) · ☰ 를 누르면 가방·지도 메뉴가 잠깐 나와요.'); } }
+  const bow = document.getElementById('bBow'), bn = document.getElementById('bowN'); if (bn && bn.textContent !== '' + c.ammo) bn.textContent = c.ammo; if (bow) bow.classList.toggle('dim', c.ammo <= 0);
+}
+/* ---------- 그리기 ---------- */
+const BKS = {};
+function beaconSpr(lit) {
+  if (BKS[lit]) return BKS[lit]; const c = mkc(44, 78), g = c.getContext('2d'), P = function (col, x, y, w, h) { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  P('#6e6a62', 8, 56, 28, 22); P('#8a857b', 10, 50, 24, 8); P('#7a766c', 12, 30, 20, 22); P('#9a958a', 14, 22, 16, 10); P('#55514a', 8, 56, 28, 3); P('#3a3832', 19, 64, 6, 14);
+  for (let i = 0; i < 4; i++) P('#5a564e', 12 + (i % 2) * 8, 34 + i * 5, 6, 2);
+  P('#4a3a2a', 10, 18, 24, 5); P('#2a2a2a', 12, 12, 20, 7); if (lit) { P('#ffb02a', 15, 6, 14, 8); P('#fff3b0', 19, 8, 6, 5); } else { P('#222', 15, 12, 14, 2); }
+  return BKS[lit] = c;
+}
+function zeldaItems(items, x0, y0, x1, y1) {
+  const t = S.t, p = human(), c = cbOf(p);
+  zeldaBeacons().forEach(function (b) {
+    const lit = p.beacons.indexOf(b.id) >= 0;
+    if (b.x > x0 - 70 && b.x < x1 + 70 && b.y > y0 - 30 && b.y < y1 + 110) items.push({ k: 'x', y: b.y, draw: function () { ctx.fillStyle = 'rgba(30,30,20,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 24, 7, 0, 0, 7); ctx.fill(); const im = beaconSpr(lit); ctx.drawImage(im, b.x - im.width, b.y - im.height * 2 + 4, im.width * 2, im.height * 2);
+      if (lit) { const fl = 10 + Math.sin(t * 11 + b.x) * 3; ctx.fillStyle = 'rgba(255,190,70,.35)'; ctx.beginPath(); ctx.arc(b.x, b.y - 128, 30 + fl, 0, 7); ctx.fill(); ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.moveTo(b.x - 14, b.y - 118); ctx.quadraticCurveTo(b.x, b.y - 118 - fl * 3.4, b.x + 14, b.y - 118); ctx.fill(); ctx.fillStyle = '#ffe07a'; ctx.beginPath(); ctx.moveTo(b.x - 7, b.y - 118); ctx.quadraticCurveTo(b.x, b.y - 118 - fl * 2.2, b.x + 7, b.y - 118); ctx.fill(); } } });
+    if (lit) zeldaSmoke(items, b.x, b.y - 130, b.y, x0, y0, x1, y1, '#c9c2b4', 0.55);
+    else zeldaPillar(items, b.x, b.y, y0, y1, x0, x1, '255,190,80');
+  });
+  CB.camps.forEach(function (cm) { if (!cm.cleared) zeldaSmoke(items, cm.x, cm.y - 24, cm.y, x0, y0, x1, y1, '#6e6e6e', 0.4); });
+  ruinList().forEach(function (r) { if (p.ruins.indexOf(S.era + r.id) < 0) zeldaPillar(items, r.x, r.y, y0, y1, x0, x1, '120,220,255'); });
+  CB.barrels.forEach(function (b) { if (b.x < x0 - 30 || b.x > x1 + 30 || b.y < y0 - 40 || b.y > y1 + 40) return; items.push({ k: 'x', y: b.y, draw: function () { drawBarrel(b, t); } }); });
+  CB.apples.forEach(function (a) { items.push({ k: 'x', y: a.y, draw: function () { const bob = Math.sin(t * 6 + a.x) * 2; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(a.x, a.y, 7, 3, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#d6322a'; ctx.beginPath(); ctx.arc(a.x, a.y - 8 + bob, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#7bd04a'; ctx.fillRect(a.x, a.y - 17 + bob, 5, 3); } }); });
+  CB.parrows.forEach(function (a) { items.push({ k: 'x', y: a.y + 16, draw: function () { ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(Math.atan2(a.vy, a.vx)); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-12, -1, 22, 3); ctx.fillStyle = '#eee'; ctx.fillRect(9, -3, 6, 7); ctx.fillStyle = '#e8e0c8'; ctx.fillRect(-14, -3, 5, 7); ctx.restore(); } }); });
+  if (c.sta < 99.5 || c.staLock > 0) items.push({ k: 'x', y: p.y + 60, draw: function () {   // 초록 스태미나 바퀴
+    const cx = p.x, cy = p.y - 18, r = 30, red = c.staLock > 0 || c.staFlash > 0, blink = red && ((t * 10) | 0) % 2; ctx.lineWidth = 6; ctx.lineCap = 'butt'; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.stroke();
+    ctx.strokeStyle = red ? (blink ? '#ff3a3a' : '#c02a2a') : '#5fe05a'; ctx.beginPath(); ctx.arc(cx, cy, r, -1.5708, -1.5708 + 6.283 * Math.max(0.02, c.sta / 100)); ctx.stroke(); } });
+}
+function drawBarrel(b, t) {
+  const blink = b.fuse >= 0 && ((t * 24) | 0) % 2; ctx.fillStyle = 'rgba(30,20,10,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 13, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = blink ? '#ffe9a0' : '#b8321e'; ctx.fillRect(b.x - 11, b.y - 26, 22, 26); ctx.fillStyle = blink ? '#fff' : '#8a2414'; ctx.fillRect(b.x - 11, b.y - 20, 22, 3); ctx.fillRect(b.x - 11, b.y - 8, 22, 3); ctx.fillStyle = '#2a1a10'; ctx.fillRect(b.x - 3, b.y - 32, 6, 6);
+  ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('火', b.x, b.y - 9);
+}
+function zeldaSmoke(items, x, y, base, x0, y0, x1, y1, col, a0) {
+  if (x < x0 - 80 || x > x1 + 80 || y > y1 + 340 || y < y0 - 20) return; const t = S.t, rgb = col === '#6e6e6e' ? '110,110,110' : '215,208,195';
+  items.push({ k: 'x', y: base + 700, draw: function () { for (let i = 0; i < 9; i++) { const ph = (t * 0.32 + i / 9) % 1, yy = y - ph * 320, xx = x + Math.sin(t * 0.8 + i * 1.7) * 12 * ph + ph * 34, r = 5 + ph * 17; ctx.fillStyle = 'rgba(' + rgb + ',' + (a0 * (1 - ph) * Math.min(1, ph * 6)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(xx, yy, r, 0, 7); ctx.fill(); } } });
+}
+function zeldaPillar(items, x, y, y0, y1, x0, x1, rgb) {
+  if (x < x0 - 40 || x > x1 + 40 || y < y0 - 20 || y > y1 + 420) return; const t = S.t;
+  items.push({ k: 'x', y: y + 700, draw: function () { const h = 420, g = ctx.createLinearGradient(0, y - h, 0, y), a = 0.3 + 0.12 * Math.sin(t * 3 + x); g.addColorStop(0, 'rgba(' + rgb + ',0)'); g.addColorStop(1, 'rgba(' + rgb + ',' + a.toFixed(2) + ')'); ctx.fillStyle = g; ctx.fillRect(x - 9, y - h, 18, h); ctx.fillStyle = 'rgba(' + rgb + ',' + (a * 0.6).toFixed(2) + ')'; ctx.fillRect(x - 3, y - h, 6, h); } });
+}
+function zeldaScreen() {
+  if (S.view === 'teacher') return; const c = human().cb;
+  if (CB.slowT > 0) { const a = 0.55 * Math.min(1, CB.slowT / 0.3), g = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.28, vw / 2, vh / 2, Math.max(vw, vh) * 0.65); g.addColorStop(0, 'rgba(60,140,255,0)'); g.addColorStop(1, 'rgba(60,140,255,' + a.toFixed(2) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh); if (c && c.rush > 0) { ctx.fillStyle = '#bfe8ff'; ctx.strokeStyle = 'rgba(0,40,90,.8)'; ctx.lineWidth = 4; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText('지금 ⚔️ 공격하면 돌진!', vw / 2, vh * 0.2); ctx.fillText('지금 ⚔️ 공격하면 돌진!', vw / 2, vh * 0.2); } }
+  if (ZB.flash > 0) { ctx.fillStyle = 'rgba(255,240,200,' + (ZB.flash * 0.7).toFixed(2) + ')'; ctx.fillRect(0, 0, vw, vh); }
+}
+/* 입력 연결 */
+(function () {
+  function bind(id, fn) { const b = document.getElementById(id); if (!b) return; b.addEventListener('pointerdown', function (e) { e.preventDefault(); fn(); }); b.addEventListener('contextmenu', function (e) { e.preventDefault(); }); }
+  bind('bBow', function () { if (S.view !== 'teacher') zeldaBow(human()); });
+  bind('bMenu', function () { if (S.view !== 'teacher') { cbOf(human()).menu = 8; CB.vis = null; } });
 })();
 
 /* ===================== UI ===================== */
@@ -2555,6 +2791,7 @@ function drawMiniTo(c) {
   const m = drawMapTo(g, w, hh, 0, Math.max(0, Math.round((GH - sh) / 2)), sw, Math.min(sh, GH), true);
   g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   NODES.forEach(function (n) { const q = m(n.x, n.y); const hs = humanSlot(), seen = hs < 0 ? S.players.some(function (pp) { return fogOf(pp)[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; }) : fogOf(S.players[hs])[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; if (!seen) return; g.fillStyle = '#fff'; g.strokeStyle = '#3b2a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 7); g.fill(); g.stroke(); if (n.t === 'town') { g.fillStyle = '#fff6dc'; g.strokeStyle = 'rgba(40,24,6,.85)'; g.lineWidth = 3; g.strokeText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); g.fillText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); } });
+  zeldaMarks(g, m, w, hh, 2);
   const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); g.fillStyle = '#d62828'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); }
   S.players.forEach(function (p) { const q = m(p.x, p.y); g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
 }
@@ -2627,7 +2864,7 @@ function renderTeacher() {
 /* ---- 탐험: 상호작용 · 유물 · 마을 사람 · 유적 퍼즐 ---- */
 function doInteract() {
   if (M.open || S.view === 'teacher') return; const p = human(), poi = nearPOI(p);
-  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else if (poi.k === 'animal') openAnimal(poi.o); else if (poi.k === 'fish') openFish(poi.o.water); else openRuin(poi.o); return; }
+  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else if (poi.k === 'animal') openAnimal(poi.o); else if (poi.k === 'fish') openFish(poi.o.water); else if (poi.k === 'beacon') beaconLight(poi.o); else openRuin(poi.o); return; }
   const n = nearNode(p, 130); if (n) UI.openNode(n.id);
 }
 function openDig(o) {
@@ -2881,7 +3118,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { POCKET: POCKET, CBT: { CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
 
 })();
 </script>

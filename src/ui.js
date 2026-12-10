@@ -175,6 +175,7 @@ function drawMiniTo(c) {
   const m = drawMapTo(g, w, hh, 0, Math.max(0, Math.round((GH - sh) / 2)), sw, Math.min(sh, GH), true);
   g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   NODES.forEach(function (n) { const q = m(n.x, n.y); const hs = humanSlot(), seen = hs < 0 ? S.players.some(function (pp) { return fogOf(pp)[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; }) : fogOf(S.players[hs])[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; if (!seen) return; g.fillStyle = '#fff'; g.strokeStyle = '#3b2a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 7); g.fill(); g.stroke(); if (n.t === 'town') { g.fillStyle = '#fff6dc'; g.strokeStyle = 'rgba(40,24,6,.85)'; g.lineWidth = 3; g.strokeText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); g.fillText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); } });
+  zeldaMarks(g, m, w, hh, 2);
   const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); g.fillStyle = '#d62828'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); }
   S.players.forEach(function (p) { const q = m(p.x, p.y); g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
 }
@@ -247,7 +248,7 @@ function renderTeacher() {
 /* ---- 탐험: 상호작용 · 유물 · 마을 사람 · 유적 퍼즐 ---- */
 function doInteract() {
   if (M.open || S.view === 'teacher') return; const p = human(), poi = nearPOI(p);
-  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else if (poi.k === 'animal') openAnimal(poi.o); else if (poi.k === 'fish') openFish(poi.o.water); else openRuin(poi.o); return; }
+  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else if (poi.k === 'animal') openAnimal(poi.o); else if (poi.k === 'fish') openFish(poi.o.water); else if (poi.k === 'beacon') beaconLight(poi.o); else openRuin(poi.o); return; }
   const n = nearNode(p, 130); if (n) UI.openNode(n.id);
 }
 function openDig(o) {
@@ -501,4 +502,4 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { POCKET: POCKET, CBT: { CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };

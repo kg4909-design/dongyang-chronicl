@@ -169,3 +169,7 @@ body.simmin #hudL{top:60px}
 #bottom.cb-hide{display:none}
 .hp{margin-top:3px;font-size:13px;line-height:1.1;letter-spacing:-1px;white-space:nowrap}
 @media (max-height:480px){.cbb{width:56px;height:56px}.cbb.big{width:66px;height:66px}.cbb span{font-size:20px}.cbb.big span{font-size:26px}.hp{font-size:12px;margin-top:1px}}
+
+.cbb.sm{width:46px;height:46px;font-size:10px}.cbb.sm span{font-size:18px}.cbb b{font-size:13px}.cbb.dim{opacity:.5}
+@media (max-height:480px){.cbb.sm{width:40px;height:40px}.cbb.sm span{font-size:16px}}
+#cbtns{gap:9px}
