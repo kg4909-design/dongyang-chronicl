@@ -120,7 +120,7 @@ function cbFaint(p, c) { c.stunT = 2.4; c.guard = false; c.rollT = 0; UI.toast('
 function cbWake(p, c) { GSM.dispatch('RESCUE', { slot: p.id }); c.hp = pHpMax(p); c.stunT = 0; c.inv = 1.5; UI.emit('hud'); }
 function cbFoeDown(p, f) {
   f.dead = 1.1; f.st = 'down'; fxNum(f.x, f.y - 52, '물러났다!', '#ffe07a');
-  GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk });
+  const rw = GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk }); if (rw && rw.loot) fxNum(f.x, f.y - 70, '🟫+' + rw.loot.hide + (rw.loot.meat ? ' 🥩+' + rw.loot.meat : ''), '#ffe9a0');
   const camp = f.camp; if (camp && !camp.claimed && camp.foes.every(function (q) { return q.dead || q.hp <= 0; })) { camp.cleared = true; camp.claimed = true; zeldaAmmo(p, 8); camp.reAt = S.t + 240; const r = GSM.dispatch('CAMP_CLEAR', { slot: p.id }); if (r) UI.toast('🏕️ ' + FACS[camp.fac].n + ' 야영지를 정리했어요! 엽전 +' + r.coin + (r.title ? ' · 칭호 「' + r.title + '」' : '')); }
 }
 
@@ -156,7 +156,7 @@ function combatUpdate(dt0) {
     if (f.st === 'idle') {
       f.idleT -= dt; if (f.idleT <= 0) { f.idleT = 1.5 + Math.random() * 2; const a = Math.random() * 6.28; f.vx = Math.cos(a) * 0.5; f.vy = Math.sin(a) * 0.5; if (home > 90) { f.vx = (f.hx - f.x) / home; f.vy = (f.hy - f.y) / home; } if (Math.random() < 0.4) { f.vx = 0; f.vy = 0; } }
       if (f.vx || f.vy) move(f.vx, f.vy, 32);
-      if (tgt && dd < T0.notice) { f.st = 'chase'; f.t = 0; f.bang = 0.7; }
+      if (tgt && dd < fieldNotice(f, T0)) { f.st = 'chase'; f.t = 0; f.bang = 0.7; }
     } else if (f.st === 'chase') {
       if (!tgt || home > 620 || dd > 760) { f.st = 'return'; f.t = 0; return; }
       const sx0 = dx / dd, sy0 = dy / dd;
@@ -177,7 +177,7 @@ function combatUpdate(dt0) {
     else if (f.st === 'return') {
       if (f.hp < f.hpMax) f.hp = Math.min(f.hpMax, f.hp + dt * 2);
       if (home < 14) { f.st = 'idle'; f.hp = f.hpMax; } else move((f.hx - f.x) / home, (f.hy - f.y) / home, T0.sp * 1.3);
-      if (tgt && dd < T0.notice * 0.7 && home < 400) { f.st = 'chase'; f.t = 0; f.bang = 0.5; }
+      if (tgt && dd < fieldNotice(f, T0) * 0.7 && home < 400) { f.st = 'chase'; f.t = 0; f.bang = 0.5; }
     }
   });
   // 화살
@@ -216,13 +216,13 @@ function drawFoe(f, t) {
   if (f.type === 'dummy') {
     const w = f.wob > 0 ? Math.sin(f.wob * 40) * f.wob * 0.5 : 0; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(w); if (f.flash > 0) ctx.globalAlpha = 0.6; ctx.drawImage(DSPR, -13, -42, 26, 40); ctx.restore(); return;
   }
-  const down = f.dead > 0, fr = (f.st === 'chase' || f.st === 'return') ? (((t * 7 + f.id) | 0) & 1) : (f.st === 'wind' ? 1 : 0), im = foeSpr(f.fk, f.type, fr), sc = 1.5 * T0.size;
+  const down = f.dead > 0, fr = (f.st === 'chase' || f.st === 'return') ? (((t * 7 + f.id) | 0) & 1) : (f.st === 'wind' ? 1 : 0), im = (T0.beast ? beastSpr(f.type, fr) : foeSpr(f.fk, f.type, fr)), sc = (T0.beast ? 1.3 : 1.5) * T0.size;
   ctx.save(); ctx.translate(f.x, f.y); if (f.face < 0) ctx.scale(-1, 1); if (down) { ctx.globalAlpha = Math.max(0, f.dead / 1.1); ctx.rotate(0.0); }
   const lift = f.st === 'wind' ? -3 : 0; ctx.drawImage(im, -im.width * sc / 2, -im.height * sc + lift, im.width * sc, im.height * sc);
   if (f.flash > 0) { ctx.globalAlpha = 0.55; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, -im.width * sc / 2, -im.height * sc + lift, im.width * sc, im.height * sc); }
   ctx.restore();
   // 무기 (몸 위에 그려요)
-  if (!down) { ctx.save(); ctx.translate(f.x, f.y - 22 * T0.size); const raise = f.st === 'wind' ? Math.min(1, f.t / T0.wind) : 0; const aa = f.st === 'wind' ? Math.atan2(f.aim.y, f.aim.x) : (f.face > 0 ? 0.5 : 2.6);
+  if (!down && !T0.beast) { ctx.save(); ctx.translate(f.x, f.y - 22 * T0.size); const raise = f.st === 'wind' ? Math.min(1, f.t / T0.wind) : 0; const aa = f.st === 'wind' ? Math.atan2(f.aim.y, f.aim.x) : (f.face > 0 ? 0.5 : 2.6);
     if (f.type === 'archer') { ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.face * 10, 0, 12, aa - 1.2, aa + 1.2); ctx.stroke(); }
     else { ctx.rotate(aa - raise * 0.8); ctx.fillStyle = f.type === 'brute' ? '#6b4a2a' : '#cfd6dc'; ctx.fillRect(8, -2, f.type === 'brute' ? 34 : 24, f.type === 'brute' ? 7 : 4); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(4, -2, 5, 5); }
     ctx.restore(); }
@@ -230,7 +230,7 @@ function drawFoe(f, t) {
   if (f.bang > 0) { ctx.fillStyle = '#ffdf4a'; ctx.strokeStyle = '#7a1a10'; ctx.lineWidth = 3; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText('!', f.x, f.y - 66 * T0.size); ctx.fillText('!', f.x, f.y - 66 * T0.size); }
   if (f.st === 'stag' || down) { ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; const sa = S.t * 7; for (let i = 0; i < 3; i++) ctx.fillText('⭐', f.x + Math.cos(sa + i * 2.1) * 14, f.y - 56 * T0.size + Math.sin(sa + i * 2.1) * 4); }
   if (!down && f.hp < f.hpMax && f.hp > 0) { const w = 34 * T0.size; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(f.x - w / 2, f.y - 58 * T0.size, w, 5); ctx.fillStyle = '#e0503a'; ctx.fillRect(f.x - w / 2 + 1, f.y - 58 * T0.size + 1, (w - 2) * f.hp / f.hpMax, 3); }
-  if (f.st !== 'idle' || f.hp < f.hpMax) { ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3; const nm = FACS[f.fk].n + (T0.n ? ' ' + T0.n : ''); ctx.strokeText(nm, f.x, f.y - 62 * T0.size - 6); ctx.fillText(nm, f.x, f.y - 62 * T0.size - 6); }
+  if (f.st !== 'idle' || f.hp < f.hpMax) { ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3; const nm = ((T0.beast ? '' : FACS[f.fk].n) + (T0.n ? ' ' + T0.n : '')).trim(); ctx.strokeText(nm, f.x, f.y - 62 * T0.size - 6); ctx.fillText(nm, f.x, f.y - 62 * T0.size - 6); }
 }
 function drawCampfire(cm, t) {
   ctx.fillStyle = 'rgba(30,20,10,.35)'; ctx.beginPath(); ctx.ellipse(cm.x, cm.y + 2, 18, 7, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(cm.x - 14, cm.y - 3, 28, 5);
@@ -264,7 +264,7 @@ function drawCombatScreen() {
   const p = human(), c = p.cb; if (c && c.stunT > 0) { ctx.fillStyle = 'rgba(10,10,30,.45)'; ctx.fillRect(0, 0, vw, vh); ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('😵 기절했어요… 마을에서 깨어나요', vw / 2, vh / 2); }
 }
 function heartsHtml(p) { const c = cbOf(p), mx = pHpMax(p); let s = ''; for (let i = 0; i < mx; i++) s += i < c.hp ? '❤️' : '🖤'; return '<div class="hp" id="hpRow">' + s + '</div>'; }
-function rewardFoe(p, kind) { const T0 = FTYPE[kind]; if (!T0) return null; const c = GSM.gain(p, { coin: T0.coin }); p.foeN = (p.foeN || 0) + 1; return { coin: c }; }
+function rewardFoe(p, kind) { const T0 = FTYPE[kind]; if (!T0) return null; const c = GSM.gain(p, { coin: T0.coin }); p.foeN = (p.foeN || 0) + 1; return { coin: c, loot: T0.beast ? lootAdd(p, kind) : null }; }
 function rewardCamp(p) {
   const r = { coin: GSM.gain(p, { coin: 35 }), title: null }; p.camps = (p.camps || 0) + 1; const T3 = [[1, '야영지 정리꾼'], [5, '변경의 파수꾼'], [12, '이름난 용사']];
   T3.forEach(function (t) { if (p.camps === t[0]) { r.title = t[1]; p.titles.push({ era: S.era, name: t[1] }); p.stats.mu += 1; p.deeds.push({ era: S.era, text: '「' + t[1] + '」이(가) 됐어요 (야영지 ' + p.camps + '곳 정리)' }); GSM.logAdd(p.fam + '가문이 야영지 ' + p.camps + '곳을 정리했어요'); } });

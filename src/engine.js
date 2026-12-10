@@ -87,6 +87,9 @@ const GSM = {
       case 'FOE_DOWN': return rewardFoe(p, a.kind);
       case 'CAMP_CLEAR': return rewardCamp(p);
       case 'BEACON': return lightBeacon(p, a.id);
+      case 'FSELL': return sellLoot(p);
+      case 'FBUY': return buySupply(p, a.what);
+      case 'RELIC': return relicTake(p, a.id);
       case 'HOME_PLACE': return homePlace(p, a.room, a.c, a.r, a.id);
       case 'HOME_TAKE': return homeTake(p, a.room, a.c, a.r);
       case 'BUY_HORSE': return buyHorse(p);
@@ -309,7 +312,7 @@ function update(dt) {
     stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt); zeldaUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt); zeldaUpdate(dt); fieldUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -423,7 +426,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
-  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1);
+  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1); fieldItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });

@@ -139,6 +139,7 @@ function openBag() {
   let b = '<div class="chips">' + statsLine(p) + '</div><div class="rw">엽전 <b>' + p.coin + '</b> · 직업 ' + JOBS[p.job].ic + JOBS[p.job].n + ' · ' + p.gen + '대손</div>';
   b += '<h4>🎒 짐 (' + invCount(p) + '/' + CARRY + ')</h4>' + (gs.length ? '<div class="chips">' + gs.map(function (g) { return '<span class="chip">' + GOODS[g].ic + GOODS[g].n + ' ×' + p.inv[g] + '</span>'; }).join('') + '</div>' : '<div class="note">비어 있어요.</div>');
   b += '<h4>🧺 채집품</h4><div class="chips">' + Object.keys(GKIND).map(function (k) { return '<span class="chip">' + GKIND[k].ic + GKIND[k].n + ' ×' + (p.gather[k] || 0) + '</span>'; }).join('') + '</div>';
+  b += '<h4>🐾 사냥 전리품</h4><div class="chips"><span class="chip">🟫 가죽 ×' + ((p.loot || {}).hide || 0) + '</span><span class="chip">🥩 고기 ×' + ((p.loot || {}).meat || 0) + '</span></div><div class="note">떠돌이 상인(💰 수레)에게 팔 수 있어요.</div>';
   const rl = [1, 2, 3, 4].map(function (e) { return RELICS[e].map(function (r, i) { return p.relics.indexOf(e + ':' + i) >= 0 ? '<span class="chip gold">' + r.ic + ' ' + esc(r.n) + '</span>' : '<span class="chip">❔</span>'; }).join(''); });
   b += '<h4>📜 유물 도감 (' + p.relics.length + '/24)</h4>' + [1, 2, 3, 4].map(function (e, i) { return '<div class="rw">' + e + '시대</div><div class="chips">' + rl[i] + '</div>'; }).join('');
   b += '<h4>🎣 물고기 도감 (' + Object.keys(p.fish).length + '/12)</h4><div class="chips">' + ['sea', 'river'].map(function (w) { return FISH[w].map(function (f) { return p.fish[w + f.n] ? '<span class="chip gold">' + f.ic + f.n + ' ×' + p.fish[w + f.n] + '</span>' : '<span class="chip">❔</span>'; }).join(''); }).join('') + '</div>';
@@ -248,7 +249,7 @@ function renderTeacher() {
 /* ---- 탐험: 상호작용 · 유물 · 마을 사람 · 유적 퍼즐 ---- */
 function doInteract() {
   if (M.open || S.view === 'teacher') return; const p = human(), poi = nearPOI(p);
-  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else if (poi.k === 'animal') openAnimal(poi.o); else if (poi.k === 'fish') openFish(poi.o.water); else if (poi.k === 'beacon') beaconLight(poi.o); else openRuin(poi.o); return; }
+  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else if (poi.k === 'animal') openAnimal(poi.o); else if (poi.k === 'fish') openFish(poi.o.water); else if (poi.k === 'beacon') beaconLight(poi.o); else if (poi.k === 'merchant') openMerchant(poi.o); else if (poi.k === 'relic') openRelic(poi.o); else openRuin(poi.o); return; }
   const n = nearNode(p, 130); if (n) UI.openNode(n.id);
 }
 function openDig(o) {
@@ -406,6 +407,8 @@ document.addEventListener('click', function (ev) {
     case 'craft': GSM.dispatch('CRAFT', { slot: p.id }); break;
     case 'horse': if (GSM.dispatch('BUY_HORSE', { slot: p.id })) { UI.toast('🐴 말을 샀어요! 땅에서 빨리 달려요.'); } renderNode(); break;
     case 'gohome': homeEnter(); break;
+    case 'msell': { const r = GSM.dispatch('FSELL', { slot: p.id }); UI.toast(r && r.coin ? '💰 엽전 +' + r.coin : '팔 물건이 없어요.'); openMerchant(); break; }
+    case 'mbuy': { const r = GSM.dispatch('FBUY', { slot: p.id, what: el.dataset.w }); UI.toast(r && r.ok ? '샀어요!' : r && r.need ? '엽전이 모자라요 (' + r.need + ' 필요)' : '이미 가득해요.'); openMerchant(); break; }
     case 'rescue': GSM.dispatch('RESCUE', { slot: p.id }); closeModal(true); UI.toast('가까운 마을로 왔어요!'); break;
     case 'petsel': p.pet = el.dataset.k; p.petPos = null; openBag(); break;
     case 'cast': fishCast(); break;
@@ -502,4 +505,4 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };

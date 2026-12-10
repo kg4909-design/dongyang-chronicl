@@ -50,14 +50,14 @@ function nearPOI(p) {
   E.dig.forEach(function (d) { if (p.found.indexOf(d.id) >= 0) return; const dd = Math.hypot(d.x - p.x, d.y - p.y); if (dd < 50 && dd < bd) { bd = dd; best = { k: 'dig', o: d }; } });
   E.npc.forEach(function (n) { const dd = Math.hypot(n.x - p.x, n.y - p.y); if (dd < 80 && dd < bd) { bd = dd; best = { k: 'npc', o: n }; } });
   ruinList().forEach(function (r) { const dd = Math.hypot(r.x - p.x, r.y + 22 - p.y); if (dd < 90 && dd < bd) { bd = dd; best = { k: 'ruin', o: r }; } });
-  return best || beaconPOI(p) || lifePOI(p);
+  return best || beaconPOI(p) || fieldPOI(p) || lifePOI(p);
 }
 function josaEul(w) { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c % 28 !== 0 ? '을' : '를'); }
 function josaWa(w) { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c % 28 !== 0 ? '과' : '와'); }
 function poiLabel(t) {
   if (t.k === 'dig') return '⛏️ 땅 파기';
   if (t.k === 'npc') return '💬 ' + josaWa(t.o.def.who[S.era - 1]) + ' 이야기하기';
-  if (t.k === 'animal' || t.k === 'fish' || t.k === 'beacon') return t.label;
+  if (t.k === 'animal' || t.k === 'fish' || t.k === 'beacon' || t.k === 'merchant' || t.k === 'relic') return t.label;
   return '🧩 유적 문 살펴보기';
 }
 function digHint(p) {   // 가장 가까운 안 판 유적 자리까지 거리
