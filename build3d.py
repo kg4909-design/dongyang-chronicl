@@ -22,6 +22,9 @@ html = f'''<!DOCTYPE html>
 </style>
 </head>
 <body>
+<script>
+{r('src3d/early.js')}
+</script>
 {r('src3d/body3d.html')}
 {r('src/body.html')}
 <script>

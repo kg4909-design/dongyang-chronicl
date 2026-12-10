@@ -2,6 +2,7 @@
    원경에서도 보이도록 fog:false. 드로우콜: 연기 1 + 빛기둥 3 + 봉수대(건물 몇 개) 정도로 제한 */
 const VISTA = { smoke: null, ruinBeams: [], towers: [], lit: {}, fogT: 0 };
 (function () {
+  if (!DY || !CBT) return;
   // --- 연기 기둥(야영지): InstancedMesh 하나로 모든 야영지 ---
   const PUFF = 5, MAXC = 40;
   const sg = new THREE.IcosahedronGeometry(1, 0), sm = new THREE.MeshBasicMaterial({ color: 0x4a4540, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
@@ -27,6 +28,7 @@ const VISTA = { smoke: null, ruinBeams: [], towers: [], lit: {}, fogT: 0 };
 const _vm = new THREE.Matrix4(), _vq = new THREE.Quaternion(), _vp = new THREE.Vector3(), _vs = new THREE.Vector3();
 function isLit(t) { return DY.human().beacons.indexOf(t.b.id) >= 0; }
 function vistaUpdate(dt) {
+  if (!DY || !CBT || !VISTA.smoke) return;
   const T = G3.t; let n = 0, wx = 0.9 + Math.sin(T * 0.07) * 0.3, CAP = VISTA.smoke.instanceMatrix.count;
   function puffs(x, y, z, h, speed, grow) { for (let k = 0; k < 5 && n < CAP; k++) { const u = (T * speed + k / 5) % 1; _vp.set(x + wx * u * h * 0.35, y + u * h, z + 0.2 * u * h); const sc = grow * (0.5 + u * 1.9); _vs.set(sc, sc, sc); _vm.compose(_vp, _vq, _vs); VISTA.smoke.setMatrixAt(n++, _vm); } }
   CBT.CB.camps.forEach(function (cm) { if (cm.cleared) return; const x = cm.x / TS, z = cm.y / TS; if (Math.abs(x - G3.x) > 260 || Math.abs(z - G3.z) > 260) return; puffs(x, hgt(x, z) + 1.2, z, 22, 0.07, 0.9); });
@@ -41,6 +43,7 @@ function vistaUpdate(dt) {
   VISTA.fogT += (fogF - VISTA.fogT) * Math.min(1, dt * 1.5); const fb = G3.fogBase || 175; scene.fog.far = fb + 130 * VISTA.fogT; scene.fog.near = fb * 0.26 + 40 * VISTA.fogT;
 }
 function vistaPrompt() {
+  if (!DY || !VISTA.smoke) return null;
   if (INS.on || DLG.on || INS.busy || G3.dead) return null; let nd = 3.4, near = null;
   VISTA.towers.forEach(function (t) { if (isLit(t)) return; const d = Math.hypot(t.x - G3.x, t.z - G3.z); if (d < nd) { nd = d; near = t; } });
   return near;
@@ -60,7 +63,7 @@ function skyTint(hr) {   // 낮=흰색, 새벽·저녁=따뜻한 주황, 밤=푸
   return [mix(warm, day, (hr - 6.5) / 1.5), 0.9 + 0.1 * (hr - 6.5) / 1.5];
 }
 function skyUpdate(dt) {
-  SKY.t -= dt; if (SKY.t > 0) return; SKY.t = 0.5; if (!DY.clockInfo) return;
+  SKY.t -= dt; if (SKY.t > 0) return; SKY.t = 0.5; if (!DY || !DY.clockInfo) return;
   const r = skyTint(DY.clockInfo().hr), c = r[0], L = r[1];
   sky.material.color.setRGB(c[0], c[1], c[2]);
   scene.background.setRGB(FOGC.r * c[0], FOGC.g * c[1], FOGC.b * c[2]); scene.fog.color.copy(scene.background);
