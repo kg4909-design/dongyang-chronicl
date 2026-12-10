@@ -59,3 +59,19 @@ body.p3 #interact{display:none!important}
 body.talk #cbtns,body.talk #prompt3,body.talk #ntag,body.talk #hint,body.talk #bottom{display:none!important}
 body.ins #cbtns .cbb:not(#bMenu){display:none}
 body.ins #hint{display:none!important}
+
+/* 숨김 속성이 display 지정에 밀리지 않게 */
+#prompt3[hidden],#dlg[hidden],#ntag[hidden],#rot3[hidden],#nogl[hidden]{display:none!important}
+/* 폰 세로(비권장): 하단 줄을 조이스틱 위로 올리고 장소 이름은 숨김 */
+@media (orientation:portrait) and (max-width:620px){
+ #place,#hint{display:none!important}
+ #bottom{left:8px!important;right:8px!important;bottom:152px!important}
+ #cbtns{left:8px!important;right:8px!important;bottom:152px!important;justify-content:center!important;gap:8px!important}
+ #cbtns .cbb{transform:scale(.88)}
+ #prompt3{bottom:236px}
+ #dlg{width:calc(100vw - 20px);min-width:0;bottom:90px}
+}
+#rot3{position:fixed;inset:0;z-index:2000;background:rgba(18,16,12,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff6dc;text-align:center;padding:24px;font-weight:800;font-size:19px}
+#rot3 .ic{font-size:56px;animation:rot3 2s ease-in-out infinite}@keyframes rot3{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
+#rot3 button{min-height:48px;padding:8px 20px;border-radius:24px;border:2px solid #d4af37;background:rgba(40,32,20,.9);color:#fff6dc;font-size:16px;font-weight:800}
+#nogl{position:fixed;inset:0;z-index:3000;background:#1b1a17;color:#fff6dc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;font-weight:700;line-height:1.6}

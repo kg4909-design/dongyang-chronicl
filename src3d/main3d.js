@@ -2,7 +2,7 @@
 const $ = function (id) { return document.getElementById(id); };
 const G3 = { hp: 5, maxHp: 5, drownT: 0, regenT: 0, inv: 0, dead: 0, wade: 0, swim: 0, homeNode: null, yaw: 0.6, pitch: 0.42, dist: 7.5, x: 0, z: 0, y: 0, vx: 0, vz: 0, spd: 0, face: 0, walk: 0, t: 0, ix: 0, iz: 0, pr: 1, q: 'auto', maxPr: 1, ms: 16, fpsN: 0, fpsT: 0, started: 0, kd: {}, intro: 0, tri: 0, calls: 0 };
 const REGCOL = { kr: 0x3d6a8a, cn: 0xb8392e, jp: 0x4a4a56 };
-const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' });
+const canvas = $('gl'); let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { const d = document.createElement('div'); d.id = 'nogl'; d.innerHTML = '<b style="font-size:20px">🏯 3D 화면을 켤 수 없어요</b><span>지금 보는 화면(미리보기 등)에서는 3D가 지원되지 않아요.<br>파일을 내려받아 <b>크롬</b>에서 열어 주세요.</span><a class="tb" href="classic.html" style="display:inline-block">🕹️ 2D 버전으로 하기</a>'; document.body.appendChild(d); throw e; }
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.2, 400);
 const FOGC = new THREE.Color(0xd9ecf7); scene.background = FOGC.clone(); scene.fog = new THREE.Fog(FOGC, 45, 175);
 scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x8a8a40, 1.0)); const sun = new THREE.DirectionalLight(0xffdfa0, 1.25); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
@@ -389,3 +389,7 @@ function boot() {
 }
 window.__G3 = { depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
+
+/* 폰 세로 안내(폰은 가로 전용) */
+(function () { const el = $('rot3'); function chk() { let ok = 0; try { ok = sessionStorage.getItem('dyc_rot3') === '1'; } catch (e) { } el.hidden = !(window.innerWidth < 620 && window.innerHeight > window.innerWidth) || ok; }
+  $('rot3ok').addEventListener('click', function () { try { sessionStorage.setItem('dyc_rot3', '1'); } catch (e) { } el.hidden = true; }); window.addEventListener('resize', chk); chk(); })();
