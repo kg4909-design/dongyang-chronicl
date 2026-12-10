@@ -485,7 +485,7 @@ let last = performance.now(), hudT = 0, nearId = null;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!S.focus && !document.hidden) update(dt);
-  render(now / 1000); drawMini();
+  if (!window.__NO2D) { render(now / 1000); drawMini(); }
   hudT += dt;
   if (hudT > 0.4) {
     hudT = 0; { const ck = $('clk'); if (ck) ck.textContent = clockText(); }
@@ -503,6 +503,6 @@ if (GSM.load()) setTimeout(function () { UI.toast('이전 진행을 불러왔어
 document.querySelectorAll('#simbar [data-view]').forEach(function (b) { b.setAttribute('aria-label', b.textContent); });
 UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
-if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
+if (window.BWJ && !window.__NO2D) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
 window.__DYC = { FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };

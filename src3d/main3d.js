@@ -105,7 +105,7 @@ function loadHero(buf) {
       const ol = new THREE.Mesh(geo, OL); ol.userData.slot = G.slot; ol.userData.id = G.id; ol.userData.olFor = mesh; mesh.add(ol);
     });
     hero.children.slice().forEach(function (c) { if (c !== HM.sh) hero.remove(c); });
-    g.scale.setScalar(0.92); hero.add(g); HJ.hips.userData.y0 = HJ.hips.position.y; HM.model = g; HM.glb = 1; Object.keys(OUTFIT).forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
+    g.scale.setScalar(1.18); hero.add(g); HJ.hips.userData.y0 = HJ.hips.position.y; HM.model = g; HM.glb = 1; Object.keys(OUTFIT).forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
   }, function (e) { console.error('hero glb', e); });
 }
 if (window.__HERO_GLB) { const bin = atob(window.__HERO_GLB), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); loadHero(u8.buffer); }
@@ -238,7 +238,7 @@ $('qBtn').addEventListener('click', function () { const o = ['auto', 'low', 'mid
 })();
 /* ---- 미니맵 ---- */
 const mmBase = (function () { const c = document.createElement('canvas'); c.width = GW; c.height = GH; const g = c.getContext('2d'), im = g.createImageData(GW, GH); for (let i = 0; i < GW * GH; i++) { const t = terr[i], k = TCOL[t] || TCOL[T.GRASS], w = isWater(t), o = i * 4, dk = TREEN[i] ? 0.8 : 1; im.data[o] = (w ? 0.29 : k[0] * dk) * 255; im.data[o + 1] = (w ? (t === T.DEEP ? 0.5 : 0.62) : k[1] * dk) * 255; im.data[o + 2] = (w ? 0.82 : k[2] * dk) * 255; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); return c; })();
-const mmc = $('mm').getContext('2d');
+const mmc = $('mm3').getContext('2d');
 function drawMini() {
   const W = 264, s = 3, g = mmc; g.fillStyle = '#4aa8d8'; g.fillRect(0, 0, W, W); g.save(); g.translate(W / 2, W / 2); g.rotate(G3.yaw); g.imageSmoothingEnabled = false; g.drawImage(mmBase, -G3.x * s, -G3.z * s, GW * s, GH * s);
   g.fillStyle = '#fff'; g.strokeStyle = '#7a3a10'; g.lineWidth = 1.5; NODES.forEach(function (n) { const x = (n.x / TS - G3.x) * s, z = (n.y / TS - G3.z) * s; if (x * x + z * z > 140 * 140) return; g.beginPath(); g.arc(x, z, 4, 0, 7); g.fill(); g.stroke(); }); g.restore();
@@ -246,7 +246,19 @@ function drawMini() {
 /* ---- 매 프레임 ---- */
 function dry(x, z) { return walkable(x * TS, z * TS) && (terrAt(x * TS, z * TS) === T.BRIDGE || hgt(x, z) > -0.05); }
 
+const DY = window.__DYC || null;   // 2D 엔진(퀘스트·가방·마을 창)
 const WATER_Y = -0.18;
+const SAYV = new THREE.Vector3();
+function sayUpdate() {   // 이모티콘·말풍선: 주인공 머리 위에 띄워요
+  const el = $('say'); if (!DY) return; const p = DY.human(), on = p && p.speech && DY.S.t < p.spUntil;
+  if (!on) { if (el.style.display !== 'none') el.style.display = 'none'; return; }
+  SAYV.set(G3.x, G3.y + 1.9, G3.z).project(camera);
+  if (SAYV.z > 1) { el.style.display = 'none'; return; }
+  el.textContent = p.speech; el.style.display = 'block'; el.style.left = ((SAYV.x * 0.5 + 0.5) * innerWidth) + 'px'; el.style.top = ((-SAYV.y * 0.5 + 0.5) * innerHeight) + 'px';
+}
+function syncEngine() {   // 3D 위치를 2D 엔진의 주인공에게 알려 줘요 (마을 들어가기·의뢰·탐험이 그대로 동작)
+  if (!DY) return; const p = DY.human(); if (!p) return; const nx = G3.x * TS, ny = G3.z * TS; p.moved += Math.hypot(nx - p.x, ny - p.y); p.x = nx; p.y = ny; p.dest = null; p.path = null; p.joy = null; if (Math.abs(G3.vx) > 0.2) p.face = G3.vx > 0 ? 1 : -1;
+}
 function depthAt(x, z) { return Math.max(0, WATER_Y - hgt(x, z)); }
 function setHearts() { $('hearts').textContent = '❤️'.repeat(Math.max(0, G3.hp)) + '🖤'.repeat(Math.max(0, G3.maxHp - G3.hp)); }
 function flash(el, a, ms) { el.style.opacity = a; setTimeout(function () { el.style.opacity = 0; }, ms || 450); }
@@ -263,15 +275,15 @@ $('dHome').addEventListener('click', function () { respawn(G3.homeNode || NODEMA
 function nearTown() { let b = null, bd = 1e9; NODES.forEach(function (n) { if (n.t !== 'town') return; const d = Math.hypot(n.x / TS - G3.x, n.y / TS - G3.z); if (d < bd) { bd = d; b = n; } }); return { n: b, d: bd }; }
 let lastPlace = '', placeT = 0;
 function step(dt) {
-  G3.t += dt; const k = G3.kd; let jx = G3.dead ? 0 : (G3.jx || 0), jz = G3.dead ? 0 : (G3.jz || 0);
+  G3.t += dt; const k = G3.kd; let jx = (G3.dead || (DY && DY.M.open)) ? 0 : (G3.jx || 0), jz = G3.dead ? 0 : (G3.jz || 0);
   if (k.w || k.arrowup) jz -= 1; if (k.s || k.arrowdown) jz += 1; if (k.a || k.arrowleft) jx -= 1; if (k.d || k.arrowright) jx += 1; if (k.q) G3.yaw += dt * 1.6; if (k.e) G3.yaw -= dt * 1.6;
   let m = Math.hypot(jx, jz); if (m > 1) { jx /= m; jz /= m; m = 1; }
   const s = Math.sin(G3.yaw), c = Math.cos(G3.yaw); let wx = (-s) * (-jz) + c * jx, wz = (-c) * (-jz) + (-s) * jx;   // 앞=(-sin,-cos), 오른쪽=(cos,-sin)
   const dep = depthAt(G3.x, G3.z), wadeNow = dep > 0.12, swimNow = dep > 1.0; G3.wade += ((wadeNow ? 1 : 0) - G3.wade) * Math.min(1, dt * 6); G3.swim += ((swimNow ? 1 : 0) - G3.swim) * Math.min(1, dt * 6);
-  const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead;
+  const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
   const tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10)); G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); G3.walk += dt * G3.spd * 2.6;
   if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; } }
-  const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05); G3.y += (gh - G3.y) * Math.min(1, dt * 14);
+  const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05); G3.y += (gh - G3.y) * Math.min(1, dt * 14); syncEngine();
   // 깊은 물: 하트가 2초마다 하나씩 줄고, 땅에서는 천천히 회복
   if (!G3.dead) { if (G3.inv > 0) G3.inv -= dt; if (swimNow && G3.inv <= 0) { G3.drownT += dt; if (G3.drownT >= 2) { G3.drownT = 0; G3.hp--; setHearts(); flash($('dmg'), 1, 500); if (G3.hp <= 0) die(); } } else if (!swimNow) { G3.drownT = Math.max(0, G3.drownT - dt); G3.regenT += dt; if (G3.regenT > 25 && G3.hp < G3.maxHp && !wadeNow) { G3.regenT = 0; G3.hp++; setHearts(); } } if (swimNow) G3.regenT = 0; }
   $('swimtint').style.opacity = G3.swim > 0.5 && !G3.dead ? 1 : 0;
@@ -298,6 +310,7 @@ function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = 
 let last = performance.now(), mmT = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); step(dt); autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  sayUpdate();
   renderer.render(scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
 addEventListener('resize', function () { setPR(G3.pr); });
@@ -309,7 +322,7 @@ function findSpawn(st) {   // 마을 가까이에서 건물을 피해 마른 땅
 function boot() {
   const st = NODEMAP[ERAS[0].start]; try { const hid = localStorage.getItem('dyc3d_home'); if (hid && NODEMAP[hid]) G3.homeNode = NODEMAP[hid]; } catch (e) { }
   const sp = findSpawn(st); G3.x = sp[0]; G3.z = sp[1]; G3.y = hgt(G3.x, G3.z); G3.yaw = 2.6; G3.hp = G3.maxHp; setHearts(); applyQ('auto'); setPR(Math.min(1, G3.maxPr));
-  syncChunks(true); G3.started = 1; $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
+  syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
 window.__G3 = { depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
