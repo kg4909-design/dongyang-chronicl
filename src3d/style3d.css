@@ -17,3 +17,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#cfe6f5;font-family:JD
 #load{position:fixed;inset:0;background:#1a2b3c;color:#fff;z-index:850;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;gap:10px;transition:opacity .6s}
 #load small{font-size:13px;color:#9bb}
 @media (max-height:480px){#mmw{width:104px;height:104px}#joy{width:108px;height:108px;bottom:10px}#hearts{font-size:15px}#tools{top:44px}.tb{min-height:34px;padding:4px 8px;font-size:12px;line-height:24px}}
+
+#dmg{position:fixed;inset:0;z-index:700;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(220,30,30,0) 40%,rgba(220,30,30,.55) 100%);transition:opacity .5s}
+#swimtint{position:fixed;inset:0;z-index:690;pointer-events:none;opacity:0;background:linear-gradient(rgba(40,120,200,.28),rgba(20,70,140,.45));transition:opacity .4s}
+#dead{position:fixed;inset:0;z-index:850;display:none;align-items:center;justify-content:center;background:rgba(10,20,40,.72)}
+#dead .dbox{background:rgba(255,248,230,.97);border:3px solid #7a5a2a;border-radius:16px;padding:16px 20px;max-width:min(86vw,360px);text-align:center;color:#3b2a14;display:flex;flex-direction:column;gap:8px}
+#dead b{font-size:19px}#dead p{margin:0 0 4px;font-size:14px;line-height:1.4}#dead .tb{text-align:center;font-size:15px}
+@media (max-height:480px){#dead .dbox{padding:10px 14px;gap:5px}#dead b{font-size:16px}#dead p{font-size:12px}}

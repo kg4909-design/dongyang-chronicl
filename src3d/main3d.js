@@ -1,6 +1,6 @@
 /* ===================== 3D 본체: 장면·카메라·조작·성능 자동 조절 ===================== */
 const $ = function (id) { return document.getElementById(id); };
-const G3 = { yaw: 0.6, pitch: 0.42, dist: 7.5, x: 0, z: 0, y: 0, vx: 0, vz: 0, spd: 0, face: 0, walk: 0, t: 0, ix: 0, iz: 0, pr: 1, q: 'auto', maxPr: 1, ms: 16, fpsN: 0, fpsT: 0, started: 0, kd: {}, intro: 0, tri: 0, calls: 0 };
+const G3 = { hp: 5, maxHp: 5, drownT: 0, regenT: 0, inv: 0, dead: 0, wade: 0, swim: 0, homeNode: null, yaw: 0.6, pitch: 0.42, dist: 7.5, x: 0, z: 0, y: 0, vx: 0, vz: 0, spd: 0, face: 0, walk: 0, t: 0, ix: 0, iz: 0, pr: 1, q: 'auto', maxPr: 1, ms: 16, fpsN: 0, fpsT: 0, started: 0, kd: {}, intro: 0, tri: 0, calls: 0 };
 const REGCOL = { kr: 0x3d6a8a, cn: 0xb8392e, jp: 0x4a4a56 };
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' });
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.2, 400);
@@ -191,6 +191,12 @@ function staticReady() {
   syncChunks(true);
 }
 if (window.__MODELS) STATIC_NAMES.forEach(function (k) { if (window.__MODELS[k]) loadStatic(k, window.__MODELS[k]); });
+
+function swimPose() {   // 헤엄: 몸을 앞으로 눕히고 팔로 젓고 다리를 차요
+  const w = G3.swim, t = G3.t * 5, J = HJ; J.hips.rotation.x = 1.0 * w; J.hips.position.y = J.hips.userData.y0 - 0.25 * w; J.spine.rotation.x = -0.45 * w;
+  J.armL.rotation.x = (-2.2 + Math.sin(t) * 0.7) * w; J.armR.rotation.x = (-2.2 + Math.sin(t + Math.PI) * 0.7) * w; J.elbowL.rotation.x = -0.4 * w; J.elbowR.rotation.x = -0.4 * w;
+  J.legL.rotation.x = Math.sin(t * 1.5) * 0.35 * w; J.legR.rotation.x = -Math.sin(t * 1.5) * 0.35 * w; J.head.rotation.x = -0.55 * w;
+}
 /* ---- 땅 조각 관리 ---- */
 let curChunk = '';
 function wantLod(dx, dz) { return Math.max(Math.abs(dx), Math.abs(dz)) <= 1 ? 0 : 1; }
@@ -239,20 +245,39 @@ function drawMini() {
 }
 /* ---- 매 프레임 ---- */
 function dry(x, z) { return walkable(x * TS, z * TS) && (terrAt(x * TS, z * TS) === T.BRIDGE || hgt(x, z) > -0.05); }
+
+const WATER_Y = -0.18;
+function depthAt(x, z) { return Math.max(0, WATER_Y - hgt(x, z)); }
+function setHearts() { $('hearts').textContent = '❤️'.repeat(Math.max(0, G3.hp)) + '🖤'.repeat(Math.max(0, G3.maxHp - G3.hp)); }
+function flash(el, a, ms) { el.style.opacity = a; setTimeout(function () { el.style.opacity = 0; }, ms || 450); }
+function die() {
+  G3.dead = 1; G3.jx = G3.jz = 0; $('knob').style.transform = '';
+  const hn = G3.homeNode, sn = NODEMAP[ERAS[0].start]; $('dHome').textContent = '🏠 가문 마을로 (' + (hn || sn).n[0] + ')'; $('dStart').textContent = '🏯 처음 마을로 (' + sn.n[0] + ')'; $('dead').style.display = 'flex'; $('swimtint').style.opacity = 0;
+}
+function respawn(node) {
+  const sp = findSpawn(node); G3.x = sp[0]; G3.z = sp[1]; G3.y = hgt(G3.x, G3.z); G3.vx = G3.vz = 0; G3.hp = G3.maxHp; G3.inv = 4; G3.dead = 0; G3.drownT = 0; G3.swim = G3.wade = 0; setHearts(); $('dead').style.display = 'none'; lastPlace = ''; placeT = 0;
+  $('fade').style.transition = 'none'; $('fade').style.opacity = 1; void $('fade').offsetWidth; $('fade').style.transition = 'opacity 1.6s'; $('fade').style.opacity = 0; G3.intro = 0.6;
+}
+$('dStart').addEventListener('click', function () { respawn(NODEMAP[ERAS[0].start]); });
+$('dHome').addEventListener('click', function () { respawn(G3.homeNode || NODEMAP[ERAS[0].start]); });
 function nearTown() { let b = null, bd = 1e9; NODES.forEach(function (n) { if (n.t !== 'town') return; const d = Math.hypot(n.x / TS - G3.x, n.y / TS - G3.z); if (d < bd) { bd = d; b = n; } }); return { n: b, d: bd }; }
 let lastPlace = '', placeT = 0;
 function step(dt) {
-  G3.t += dt; const k = G3.kd; let jx = G3.jx || 0, jz = G3.jz || 0;
+  G3.t += dt; const k = G3.kd; let jx = G3.dead ? 0 : (G3.jx || 0), jz = G3.dead ? 0 : (G3.jz || 0);
   if (k.w || k.arrowup) jz -= 1; if (k.s || k.arrowdown) jz += 1; if (k.a || k.arrowleft) jx -= 1; if (k.d || k.arrowright) jx += 1; if (k.q) G3.yaw += dt * 1.6; if (k.e) G3.yaw -= dt * 1.6;
   let m = Math.hypot(jx, jz); if (m > 1) { jx /= m; jz /= m; m = 1; }
   const s = Math.sin(G3.yaw), c = Math.cos(G3.yaw); let wx = (-s) * (-jz) + c * jx, wz = (-c) * (-jz) + (-s) * jx;   // 앞=(-sin,-cos), 오른쪽=(cos,-sin)
-  const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6), ok = G3.intro >= 1;
+  const dep = depthAt(G3.x, G3.z), wadeNow = dep > 0.12, swimNow = dep > 1.0; G3.wade += ((wadeNow ? 1 : 0) - G3.wade) * Math.min(1, dt * 6); G3.swim += ((swimNow ? 1 : 0) - G3.swim) * Math.min(1, dt * 6);
+  const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead;
   const tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10)); G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); G3.walk += dt * G3.spd * 2.6;
-  if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (dry(nx, G3.z)) G3.x = nx; else G3.vx = 0; if (dry(G3.x, nz)) G3.z = nz; else G3.vz = 0; } }
-  const gh = hgt(G3.x, G3.z); G3.y += (gh - G3.y) * Math.min(1, dt * 14);
+  if (m > 0.05 && ok) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); if (G3.spd > 0.2) { let nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (walkable(nx * TS, G3.z * TS)) G3.x = nx; else G3.vx = 0; if (walkable(G3.x * TS, nz * TS)) G3.z = nz; else G3.vz = 0; } }
+  const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05); G3.y += (gh - G3.y) * Math.min(1, dt * 14);
+  // 깊은 물: 하트가 2초마다 하나씩 줄고, 땅에서는 천천히 회복
+  if (!G3.dead) { if (G3.inv > 0) G3.inv -= dt; if (swimNow && G3.inv <= 0) { G3.drownT += dt; if (G3.drownT >= 2) { G3.drownT = 0; G3.hp--; setHearts(); flash($('dmg'), 1, 500); if (G3.hp <= 0) die(); } } else if (!swimNow) { G3.drownT = Math.max(0, G3.drownT - dt); G3.regenT += dt; if (G3.regenT > 25 && G3.hp < G3.maxHp && !wadeNow) { G3.regenT = 0; G3.hp++; setHearts(); } } if (swimNow) G3.regenT = 0; }
+  $('swimtint').style.opacity = G3.swim > 0.5 && !G3.dead ? 1 : 0;
   // 캐릭터 그리기
   hero.position.set(G3.x, G3.y, G3.z); hero.rotation.y = G3.face; const sw = Math.sin(G3.walk) * 0.8 * G3.moving;
-  if (HM.glb) poseHero(dt);
+  if (HM.glb) { poseHero(dt); if (G3.swim > 0.02) swimPose(); }
   else { HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving; }
   animalUpdate(dt);
   // 카메라
@@ -266,6 +291,7 @@ function step(dt) {
   syncChunks(); refreshGrass(G3.x, G3.z, G3.grassR); WIND.value = G3.t; pollenUpdate(); beacons.children.forEach(function (c) { c.material.opacity = 0.28 + 0.06 * Math.sin(G3.t * 1.5); });
   // 마을 이름표·장소 표시
   const nt = nearTown(); labels.forEach(function (L) { L.s.visible = Math.hypot(L.n.x / TS - G3.x, L.n.y / TS - G3.z) < 60; });
+  if (nt.d < 14 && nt.n && G3.homeNode !== nt.n) { G3.homeNode = nt.n; try { localStorage.setItem('dyc3d_home', nt.n.id); } catch (e) { } }
   const pn = nt.d < 30 ? nt.n.n[0] : ''; if (pn !== lastPlace) { lastPlace = pn; if (pn) { $('place').textContent = '📍 ' + pn; $('place').style.opacity = 1; placeT = 4; } else $('place').style.opacity = 0; } if (placeT > 0) { placeT -= dt; if (placeT <= 0) $('place').style.opacity = 0; }
 }
 function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 6 || Math.abs(bz - z) > 6) continue; const big = b.k === 'main', gate = b.k === 'gate', w = (big ? 6 : gate ? 5 : 2.8) * 0.85, d = (big ? 4.4 : gate ? 1.6 : 2.4) * 0.85, top = hgt(bx, bz) + (big ? 5 : gate ? 4.6 : 3.2) + 0.5; if (Math.abs(bx - x) < w && Math.abs(bz - z) < d && y < top) return true; } return false; }
@@ -275,12 +301,16 @@ function frame(now) {
   renderer.render(scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
 addEventListener('resize', function () { setPR(G3.pr); });
+function findSpawn(st) {   // 마을 가까이에서 건물을 피해 마른 땅 찾기
+  const sx = st.x / TS, sz = st.y / TS; let best = null, bd = -1;
+  for (let a = 0; a < 6.28; a += 0.2) for (let r = 5; r <= 16; r += 1.5) { const x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r; if (!walkable(x * TS, z * TS) || terrAt(x * TS, z * TS) === T.BRIDGE || hgt(x, z) < 0.08) continue; let dmin = 99; for (let i = 0; i < BUILD.length; i++) { const d = Math.hypot(BUILD[i].x / TS - x, BUILD[i].y / TS - z); if (d < dmin) dmin = d; } if (dmin > bd) { bd = dmin; best = [x, z]; } }
+  return best || [sx + 6, sz + 6];
+}
 function boot() {
-  const st = NODEMAP[ERAS[0].start], sx = st.x / TS, sz = st.y / TS; let best = null, bd = -1;
-  for (let a = 0; a < 6.28; a += 0.2) for (let r = 5; r <= 16; r += 1.5) { const x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r; if (!walkable(x * TS, z * TS) || terrAt(x * TS, z * TS) === T.BRIDGE) continue; let dmin = 99; for (let i = 0; i < BUILD.length; i++) { const d = Math.hypot(BUILD[i].x / TS - x, BUILD[i].y / TS - z); if (d < dmin) dmin = d; } if (dmin > bd + 0.01 && dmin < 99 || (bd < 0)) { if (dmin > bd) { bd = dmin; best = [x, z]; } } }
-  G3.x = best ? best[0] : sx + 6; G3.z = best ? best[1] : sz + 6; G3.y = hgt(G3.x, G3.z); G3.yaw = 2.6; applyQ('auto'); setPR(Math.min(1, G3.maxPr));
+  const st = NODEMAP[ERAS[0].start]; try { const hid = localStorage.getItem('dyc3d_home'); if (hid && NODEMAP[hid]) G3.homeNode = NODEMAP[hid]; } catch (e) { }
+  const sp = findSpawn(st); G3.x = sp[0]; G3.z = sp[1]; G3.y = hgt(G3.x, G3.z); G3.yaw = 2.6; G3.hp = G3.maxHp; setHearts(); applyQ('auto'); setPR(Math.min(1, G3.maxPr));
   syncChunks(true); G3.started = 1; $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
