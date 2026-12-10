@@ -42,6 +42,11 @@ def giwa(name, w=4.6, d=3.2, wallh=1.5, big=False, pillar=(0.42, 0.27, 0.16), ro
         for k in range(3): parts.append(P(box((x0 + (k - 1) * (w / n) * 0.3, -d / 2 - 0.01, zb + wallh * 0.5), (0.025, 0.03, wallh * 0.82)), pillar))
         parts.append(P(box((x0, -d / 2 - 0.01, zb + wallh * 0.5), (w / n - 0.12, 0.03, 0.03)), pillar))
     parts.append(P(box((0, -d / 2, zb + wallh + 0.03), (w + 0.1, 0.16, 0.12)), pillar))                         # 처마 도리
+    parts.append(P(box((0, -d / 2 - 0.42, zb + 0.07), (w * 0.55, 0.7, 0.14)), (0.62, 0.6, 0.56)))                  # 앞 디딤돌(문 앞 표시)
+    parts.append(P(box((0, -d / 2 - 0.8, zb + 0.03), (w * 0.3, 0.5, 0.07)), (0.58, 0.56, 0.52)))
+    for sx in (-1, 1):                                                                                            # 처마 끝 붉은 등
+        parts.append(P(cyl((sx * (w / 2 - 0.25), -d / 2 - 0.1, zb + wallh - 0.55), 0.012, 0.35), (0.25, 0.2, 0.15)))
+        parts.append(P(ell((sx * (w / 2 - 0.25), -d / 2 - 0.1, zb + wallh - 0.72), (0.12, 0.12, 0.16), 6, 4), (1.0, 0.5, 0.18)))
     h = 1.2 if not big else 1.6; z0 = zb + wallh + 0.04
     parts.append(roof(w, d, z0, h, 0.75 if not big else 0.95, roofc))
     parts.append(ridge(w, z0, h, (0.12, 0.14, 0.17)))

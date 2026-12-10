@@ -75,3 +75,11 @@ body.ins #hint{display:none!important}
 #rot3 .ic{font-size:56px;animation:rot3 2s ease-in-out infinite}@keyframes rot3{0%,30%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}
 #rot3 button{min-height:48px;padding:8px 20px;border-radius:24px;border:2px solid #d4af37;background:rgba(40,32,20,.9);color:#fff6dc;font-size:16px;font-weight:800}
 #nogl{position:fixed;inset:0;z-index:3000;background:#1b1a17;color:#fff6dc;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;font-weight:700;line-height:1.6}
+
+/* ===== BotW풍 창 스킨: 둥근 모서리·흰 테두리+청록 바깥선·푸른빛 어두운 배경 ===== */
+#modal{background:rgba(8,22,32,.58)!important;backdrop-filter:blur(2px)}
+#mc{border-radius:26px;border:2px solid rgba(255,255,255,.78);box-shadow:0 0 0 3px rgba(56,150,170,.6),0 12px 44px rgba(0,0,0,.55);background:linear-gradient(rgba(251,247,236,.98),rgba(239,233,215,.98))}
+.mh{border-bottom:2px solid rgba(56,170,190,.55);padding-bottom:6px;margin-bottom:8px}
+.mt{letter-spacing:.4px}
+.tab.on{background:#2a8fa3;border-color:#1c6a7a}
+.tab,.btn{border-radius:14px}
