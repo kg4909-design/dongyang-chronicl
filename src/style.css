@@ -159,3 +159,13 @@ body.simmin #hudL{top:60px}
 #home .hit:disabled{opacity:.5}
 #home .hit .hi{font-size:22px}#home .hit .hn{flex:1}#home .hit .hp{font-size:12px;font-weight:700}
 @media (min-width:700px){#home .hshop{width:250px}}
+
+/* 전투 */
+#cbtns{position:fixed;bottom:8px;left:calc(var(--joy) + 26px);right:calc(var(--badgeW) + 18px);z-index:61;display:flex;justify-content:flex-end;align-items:flex-end;gap:12px;touch-action:none}
+#cbtns[hidden]{display:none}
+.cbb{width:64px;height:64px;border-radius:50%;border:3px solid #7a2a1a;background:rgba(255,240,210,.92);color:#3b2a14;font-size:12px;font-weight:700;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.35);touch-action:none;-webkit-user-select:none;user-select:none}
+.cbb span{font-size:24px}.cbb.big{width:78px;height:78px;background:#e8603a;color:#fff;border-color:#8a2a10}.cbb.big span{font-size:30px}
+.cbb:active{transform:scale(.93)}
+#bottom.cb-hide{display:none}
+.hp{margin-top:3px;font-size:13px;line-height:1.1;letter-spacing:-1px;white-space:nowrap}
+@media (max-height:480px){.cbb{width:56px;height:56px}.cbb.big{width:66px;height:66px}.cbb span{font-size:20px}.cbb.big span{font-size:26px}.hp{font-size:12px;margin-top:1px}}

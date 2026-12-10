@@ -20,7 +20,7 @@ function newPlayer(i) {
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
     found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
-    home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [] };
+    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [] };
 }
 const S = {
   v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
@@ -84,6 +84,8 @@ const GSM = {
       case 'NPC_GIVE': return npcGive(p, a.id);
       case 'RUIN_OK': return ruinClear(p, a.id);
       case 'RESCUE': { const n = nearNode(p, 1e5) || NODEMAP[ERAS[S.era - 1].start]; p.x = n.x; p.y = n.y + 70; for (let r = 0; r < 300 && !walkable(p.x, p.y); r++) { p.x = n.x + rnd(-90, 90); p.y = n.y + rnd(20, 130); } p.dest = null; p.arrive = null; p.path = null; p.boat = false; p.jam = 0; UI.emit('hud'); return true; }
+      case 'FOE_DOWN': return rewardFoe(p, a.kind);
+      case 'CAMP_CLEAR': return rewardCamp(p);
       case 'HOME_PLACE': return homePlace(p, a.room, a.c, a.r, a.id);
       case 'HOME_TAKE': return homeTake(p, a.room, a.c, a.r);
       case 'BUY_HORSE': return buyHorse(p);
@@ -93,7 +95,7 @@ const GSM = {
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; return o; }
+function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; delete o.cb; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -199,6 +201,7 @@ function nearNode(p, r) {
 }
 function stepPlayer(p, dt) {
   let vx = 0, vy = 0;
+  if (p.cb && (p.cb.stunT > 0 || p.cb.rollT > 0)) { p.moving = p.cb.rollT > 0; p.boat = !isLand(p.x, p.y); return; }
   if (p.joy && (Math.abs(p.joy.x) + Math.abs(p.joy.y)) > 0.12) { vx = p.joy.x; vy = p.joy.y; p.dest = null; p.arrive = null; p.path = null; }
   else if (p.dest) {
     if (!p.path || !p.pathFor || Math.hypot(p.pathFor.x - p.dest.x, p.pathFor.y - p.dest.y) > 24) { p.path = findPath(p.x, p.y, p.dest.x, p.dest.y); p.pathFor = { x: p.dest.x, y: p.dest.y }; p.stuck = 0; }
@@ -209,12 +212,12 @@ function stepPlayer(p, dt) {
   const mag = Math.hypot(vx, vy);
   if (mag > 0.01) {
     if (mag > 1) { vx /= mag; vy /= mag; }
-    const sp = (isLand(p.x, p.y) ? (p.horse ? 285 : 190) : 200) * GSM.buffs().speed; const stepLen = Math.min(sp * dt, 40);
+    const sp = (isLand(p.x, p.y) ? (p.horse ? 285 : 190) : 200) * GSM.buffs().speed * (p.cb && p.cb.guard ? 0.45 : 1) * (p.cb && p.cb.atkT > 0 ? 0.65 : 1); const stepLen = Math.min(sp * dt, 40);
     const ox = p.x, oy = p.y, nx = clamp(p.x + vx * stepLen, 10, W - 10), ny = clamp(p.y + vy * stepLen, 10, H - 10);
     if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
     const real = Math.hypot(p.x - ox, p.y - oy); p.moving = real > 0.01; p.moved += real;
     if (p.id === humanSlot() && S.view !== 'teacher') { if (real < 0.01) { p.jam = (p.jam || 0) + dt; if (p.jam > 3 && S.t - (p.jamMsg || -99) > 20) { p.jamMsg = S.t; UI.toast('🆘 갇혔나요? 🎒 가방 맨 아래 「길 잃음 도움」을 누르면 가까운 마을로 가요.'); } } else p.jam = 0; }
-    if (Math.abs(vx) > 0.1) p.face = vx > 0 ? 1 : -1; p.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 2 : 3) : (vy < 0 ? 1 : 0);
+    if (p.cb) { const am = Math.hypot(vx, vy) || 1; if (!p.cb.guard) p.cb.aim = { x: vx / am, y: vy / am }; } if (Math.abs(vx) > 0.1) p.face = vx > 0 ? 1 : -1; p.dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 2 : 3) : (vy < 0 ? 1 : 0);
     if (p.dest && real < stepLen * 0.25) { p.stuck = (p.stuck || 0) + dt; if (p.stuck > 0.6) { p.stuck = 0; p.path = null; p.retry = (p.retry || 0) + 1; if (p.retry > 3) { p.dest = null; p.arrive = null; p.retry = 0; p.moving = false; } } } else p.stuck = 0;
     if (p.tut === 0 && p.moved > 120) p.tut = 1;
   } else p.moving = false;
@@ -305,7 +308,7 @@ function update(dt) {
     stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -382,8 +385,10 @@ function drawPlayer(p, t) {
     return;
   }
   if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(charSpr(p.color, p.job, dir, 0), x - 16, y - 66, 32, 48); return; }
+  if (combatDrawPlayer(p, t, x, y, dir, fr)) return;
   shadow(x, y + 1, 12, 5);
   ctx.drawImage(charSpr(p.color, p.job, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
+  combatDrawPlayerAfter(p, x, y);
 }
 function render(t) {
   if (S.view === 'teacher') return;
@@ -417,7 +422,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
-  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1);
+  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });
@@ -425,7 +430,7 @@ function render(t) {
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawAtmosphere(t);
+  drawAtmosphere(t); drawCombatScreen();
   NODES.forEach(function (n) {
     const X = sx(n.x), Y = sy(topY(n)) - 12;
     if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;
