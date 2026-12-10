@@ -94,3 +94,8 @@
 - 카메라와 영웅 사이를 가리는 나무·집은 SMAT 셰이더(uHero/uCam)로 디더링해 뚫어 보이게 한다.
 - 영웅 장비: 칼은 평소 허리(hips)에 차고 싸울 때 오른손(elbowR)으로 옮긴다(날은 로컬 +y). 방패는 평소 등에 걸고 막기 때 앞으로(shT 보간). 베기 이펙트는 얇은 초승달(안쪽 반지름 0.8r)로 영웅을 가리지 않게, 불꽃은 둥근 텍스처 Points.
 - 적 무리는 시대(ERA_POOL)×지역(north/china/korea/coast)×가중치로 정한다: 흉노·말갈·거란·여진은 기마병(rider, 말+병사), 왜구는 바닷가, 홍건·황건은 중원, 도적은 어디나. 야영지는 정리 후 240초·플레이어가 900px 밖일 때 다시 생기고 짐승 굴은 300초.
+
+## 건물 내부·NPC 대화 (src3d/inside3d.js)
+- 문 앞(집 z+2.2, 관아 z+3.3) A 프롬프트 → fadeSwap → 별도 INS.scene(방) 렌더, 영웅 re-parent, 문으로 걸어 나오면 퇴장. 역할: main=관아, house slot1 주막·2 서당·3 장터, 그 외 민가.
+- 대화창 #dlg / 프롬프트 #prompt3 / 이름표 #ntag (style3d.css). 대화 중 body.talk 로 하단 버튼 숨김. 문 프롬프트가 마을 주민 대화보다 우선.
+- 새 Three 클래스를 쓰면 /home/claude/b3d/facade.js 에 export 추가 후 three-lite.js 재빌드(PointLight 누락으로 검은 화면 났었음).

@@ -315,21 +315,23 @@ $('dHome').addEventListener('click', function () { respawn(G3.homeNode || NODEMA
 function nearTown() { let b = null, bd = 1e9; NODES.forEach(function (n) { if (n.t !== 'town') return; const d = Math.hypot(n.x / TS - G3.x, n.y / TS - G3.z); if (d < bd) { bd = d; b = n; } }); return { n: b, d: bd }; }
 let lastPlace = '', placeT = 0;
 /* 걷기 충돌: 축별 미끄러짐 + 모서리 살짝 밀어주기(나무·벽 모서리에 걸리지 않게) + 갇히면 가까운 빈 곳으로 꺼내기 */
+function inBld(x, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 5 || Math.abs(bz - z) > 5) continue; const hx = b.k === 'main' ? 3.4 : b.k === 'gate' ? 2.6 : 1.45, hz = b.k === 'main' ? 2.3 : b.k === 'gate' ? 0.8 : 1.15; if (Math.abs(bx - x) < hx && Math.abs(bz - z) < hz) return true; } return false; }
+function walk3(x, z) { return walkable(x * TS, z * TS) && !inBld(x, z); }
 function moveHero(dt) {
   const px = G3.x * TS, pz = G3.z * TS;
-  if (!walkable(px, pz)) { let bx = 0, bz = 0, bd = 1e9; for (let r = 1; r <= 6; r++) { for (let a = 0; a < 16; a++) { const qx = G3.x + Math.cos(a * 0.3927) * r * 0.5, qz = G3.z + Math.sin(a * 0.3927) * r * 0.5; if (walkable(qx * TS, qz * TS)) { const d = r; if (d < bd) { bd = d; bx = qx; bz = qz; } } } if (bd < 1e9) break; } if (bd < 1e9) { G3.x += (bx - G3.x) * Math.min(1, dt * 8); G3.z += (bz - G3.z) * Math.min(1, dt * 8); } return; }
+  if (!walk3(G3.x, G3.z)) { let bx = 0, bz = 0, bd = 1e9; for (let r = 1; r <= 6; r++) { for (let a = 0; a < 16; a++) { const qx = G3.x + Math.cos(a * 0.3927) * r * 0.5, qz = G3.z + Math.sin(a * 0.3927) * r * 0.5; if (walk3(qx, qz)) { const d = r; if (d < bd) { bd = d; bx = qx; bz = qz; } } } if (bd < 1e9) break; } if (bd < 1e9) { G3.x += (bx - G3.x) * Math.min(1, dt * 8); G3.z += (bz - G3.z) * Math.min(1, dt * 8); } return; }
   if (G3.spd < 0.05) return;
   const nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt;
-  if (walkable(nx * TS, nz * TS)) { G3.x = nx; G3.z = nz; return; }
+  if (walk3(nx, nz)) { G3.x = nx; G3.z = nz; return; }
   let mx = false, mz = false;
-  if (walkable(nx * TS, G3.z * TS)) { G3.x = nx; mx = true; } else G3.vx *= 0.2;
-  if (walkable(G3.x * TS, nz * TS)) { G3.z = nz; mz = true; } else G3.vz *= 0.2;
+  if (walk3(nx, G3.z)) { G3.x = nx; mx = true; } else G3.vx *= 0.2;
+  if (walk3(G3.x, nz)) { G3.z = nz; mz = true; } else G3.vz *= 0.2;
   if (mx || mz) return;
   // 둘 다 막힘(모서리 정면): 가까운 빈 쪽으로 옆걸음
   const hx = Math.abs(G3.vx) > Math.abs(G3.vz);
   for (let d = 0.08; d <= 0.5; d += 0.08) for (let sg = -1; sg <= 1; sg += 2) {
     const ox = hx ? 0 : sg * d, oz = hx ? sg * d : 0;
-    if (walkable((G3.x + ox + G3.vx * dt) * TS, (G3.z + oz + G3.vz * dt) * TS)) { const k = Math.min(1, dt * 9); G3.x += ox * k; G3.z += oz * k; return; }
+    if (walk3(G3.x + ox + G3.vx * dt, G3.z + oz + G3.vz * dt)) { const k = Math.min(1, dt * 9); G3.x += ox * k; G3.z += oz * k; return; }
   }
 }
 function step(dt) {
@@ -369,9 +371,9 @@ function step(dt) {
 function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 6 || Math.abs(bz - z) > 6) continue; const big = b.k === 'main', gate = b.k === 'gate', w = (big ? 6 : gate ? 5 : 2.8) * 0.85, d = (big ? 4.4 : gate ? 1.6 : 2.4) * 0.85, top = hgt(bx, bz) + (big ? 5 : gate ? 4.6 : 3.2) + 0.5; if (Math.abs(bx - x) < w && Math.abs(bz - z) < d && y < top) return true; } return false; }
 let last = performance.now(), mmT = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); step(dt); autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
-  renderer.render(scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
+  renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
 addEventListener('resize', function () { setPR(G3.pr); });
 function findSpawn(st) {   // 마을 가까이에서 건물을 피해 마른 땅 찾기
