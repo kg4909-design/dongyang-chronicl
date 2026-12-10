@@ -238,7 +238,7 @@ function syncChunks(force) {
 /* ---- 화질 ---- */
 const QUAL = { low: { rad: 2, treeRad: 1, far: 110, pr: 0.7, grass: 14, trees: 300, ani: 4 }, mid: { rad: 3, treeRad: 1, far: 145, pr: 1, grass: 20, trees: 520, ani: 6 }, high: { rad: 4, treeRad: 2, far: 175, pr: 1.5, grass: 26, trees: 1000, ani: 8 } };
 function applyQ(name) {
-  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; G3.treeMax = Q.trees; G3.aniMax = Q.ani; treeKey = ''; scene.fog.far = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
+  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; G3.treeMax = Q.trees; G3.aniMax = Q.ani; treeKey = ''; scene.fog.far = Q.far; G3.fogBase = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
   if (name !== 'auto') G3.pr = G3.maxPr; setPR(G3.pr); $('qBtn').textContent = '⚙️ 화질: ' + ({ auto: '자동', low: '낮음', mid: '보통', high: '높음' }[name]); syncChunks(true);
 }
 function setPR(p) { G3.pr = Math.max(0.5, Math.min(G3.maxPr, p)); renderer.setPixelRatio(G3.pr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -371,7 +371,7 @@ function step(dt) {
 function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 6 || Math.abs(bz - z) > 6) continue; const big = b.k === 'main', gate = b.k === 'gate', w = (big ? 6 : gate ? 5 : 2.8) * 0.85, d = (big ? 4.4 : gate ? 1.6 : 2.4) * 0.85, top = hgt(bx, bz) + (big ? 5 : gate ? 4.6 : 3.2) + 0.5; if (Math.abs(bx - x) < w && Math.abs(bz - z) < d && y < top) return true; } return false; }
 let last = performance.now(), mmT = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }

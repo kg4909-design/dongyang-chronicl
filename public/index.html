@@ -8666,7 +8666,7 @@ function syncChunks(force) {
 /* ---- 화질 ---- */
 const QUAL = { low: { rad: 2, treeRad: 1, far: 110, pr: 0.7, grass: 14, trees: 300, ani: 4 }, mid: { rad: 3, treeRad: 1, far: 145, pr: 1, grass: 20, trees: 520, ani: 6 }, high: { rad: 4, treeRad: 2, far: 175, pr: 1.5, grass: 26, trees: 1000, ani: 8 } };
 function applyQ(name) {
-  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; G3.treeMax = Q.trees; G3.aniMax = Q.ani; treeKey = ''; scene.fog.far = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
+  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; G3.treeMax = Q.trees; G3.aniMax = Q.ani; treeKey = ''; scene.fog.far = Q.far; G3.fogBase = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
   if (name !== 'auto') G3.pr = G3.maxPr; setPR(G3.pr); $('qBtn').textContent = '⚙️ 화질: ' + ({ auto: '자동', low: '낮음', mid: '보통', high: '높음' }[name]); syncChunks(true);
 }
 function setPR(p) { G3.pr = Math.max(0.5, Math.min(G3.maxPr, p)); renderer.setPixelRatio(G3.pr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -8799,7 +8799,7 @@ function step(dt) {
 function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 6 || Math.abs(bz - z) > 6) continue; const big = b.k === 'main', gate = b.k === 'gate', w = (big ? 6 : gate ? 5 : 2.8) * 0.85, d = (big ? 4.4 : gate ? 1.6 : 2.4) * 0.85, top = hgt(bx, bz) + (big ? 5 : gate ? 4.6 : 3.2) + 0.5; if (Math.abs(bx - x) < w && Math.abs(bz - z) < d && y < top) return true; } return false; }
 let last = performance.now(), mmT = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
@@ -9259,8 +9259,56 @@ function outsideFrame(dt) {
   let label = '', fn = null;
   if (!best && tn && !(DY && DY.M.open) && !G3.dead) { label = '대화'; fn = function () { talkTo('home', tn.name, nt.n, nt.n.d); }; showTag(tn.x, hgt(tn.x, tn.z) + 2.15, tn.z, tn.name); }
   else if (best && !(DY && DY.M.open) && !G3.dead && G3.intro >= 1) { const rl = roleOf(best); label = ROLEDEF[rl].title + ' 들어가기'; fn = function () { enterBuilding(best); }; NTAG.style.display = 'none'; }
-  else NTAG.style.display = 'none';
+  else { const vt = vistaPrompt(); if (vt && !(DY && DY.M.open)) { label = '봉수대 불 피우기'; fn = function () { DY.ZEL.beaconLight(vt.b); }; } NTAG.style.display = 'none'; }
   setPrompt(label, fn);
+}
+
+/* ===================== 시선 유도: 야영지 연기 · 유적 빛기둥 · 봉수대 =====================
+   원경에서도 보이도록 fog:false. 드로우콜: 연기 1 + 빛기둥 3 + 봉수대(건물 몇 개) 정도로 제한 */
+const VISTA = { smoke: null, ruinBeams: [], towers: [], lit: {}, fogT: 0 };
+(function () {
+  // --- 연기 기둥(야영지): InstancedMesh 하나로 모든 야영지 ---
+  const PUFF = 5, MAXC = 40;
+  const sg = new THREE.IcosahedronGeometry(1, 0), sm = new THREE.MeshBasicMaterial({ color: 0x4a4540, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+  VISTA.smoke = new THREE.InstancedMesh(sg, sm, PUFF * MAXC); VISTA.smoke.frustumCulled = false; VISTA.smoke.count = 0; scene.add(VISTA.smoke);
+  // --- 유적 빛기둥: 푸른 흰빛(마을 금빛과 구분) ---
+  const bm = new THREE.MeshBasicMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.3, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const bg = new THREE.CylinderGeometry(0.35, 1.1, 60, 8, 1, true); bg.translate(0, 30, 0);
+  DY.WOBJ.filter(function (o) { return o.k === 'ruin'; }).forEach(function (r) { const m = new THREE.Mesh(bg, bm.clone()); m.position.set(r.x / TS, hgt(r.x / TS, r.y / TS), r.y / TS); m.frustumCulled = false; scene.add(m); VISTA.ruinBeams.push({ m: m, r: r }); });
+  // --- 봉수대: 엔진(zelda.js)이 정한 6곳을 그대로 3D로 세운다 ---
+  const picks = DY.ZEL.zeldaBeacons().map(function (b) { return [b.x / TS, b.y / TS, hgt(b.x / TS, b.y / TS), b]; });
+  const stone = new THREE.MeshToonMaterial({ color: 0x8e8a7c }), wood = new THREE.MeshToonMaterial({ color: 0x6a4a2a }), fire = new THREE.MeshBasicMaterial({ color: 0xff9a2a }), amb = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.26, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const ag = new THREE.CylinderGeometry(0.22, 0.7, 45, 6, 1, true); ag.translate(0, 22, 0);
+  picks.forEach(function (c, i) {
+    const g = new THREE.Group(); g.position.set(c[0], c[2], c[1]);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.1, 1.0, 8), stone); base.position.y = 0.5; g.add(base);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), wood); l.position.set(s[0] * 0.9, 2.6, s[1] * 0.9); l.rotation.z = -s[0] * 0.07; l.rotation.x = s[1] * 0.07; g.add(l); });
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.2, 0.35, 8), stone); top.position.y = 4.5; g.add(top);
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.4, 6), fire); fl.position.y = 5.4; fl.visible = false; g.add(fl);
+    const beam = new THREE.Mesh(ag, amb); beam.position.y = 4.6; g.add(beam);
+    scene.add(g); VISTA.towers.push({ g: g, fl: fl, beam: beam, x: c[0], z: c[1], i: i, b: c[3] });
+  });
+})();
+const _vm = new THREE.Matrix4(), _vq = new THREE.Quaternion(), _vp = new THREE.Vector3(), _vs = new THREE.Vector3();
+function isLit(t) { return DY.human().beacons.indexOf(t.b.id) >= 0; }
+function vistaUpdate(dt) {
+  const T = G3.t; let n = 0, wx = 0.9 + Math.sin(T * 0.07) * 0.3, CAP = VISTA.smoke.instanceMatrix.count;
+  function puffs(x, y, z, h, speed, grow) { for (let k = 0; k < 5 && n < CAP; k++) { const u = (T * speed + k / 5) % 1; _vp.set(x + wx * u * h * 0.35, y + u * h, z + 0.2 * u * h); const sc = grow * (0.5 + u * 1.9); _vs.set(sc, sc, sc); _vm.compose(_vp, _vq, _vs); VISTA.smoke.setMatrixAt(n++, _vm); } }
+  CBT.CB.camps.forEach(function (cm) { if (cm.cleared) return; const x = cm.x / TS, z = cm.y / TS; if (Math.abs(x - G3.x) > 260 || Math.abs(z - G3.z) > 260) return; puffs(x, hgt(x, z) + 1.2, z, 22, 0.07, 0.9); });
+  let fogF = 0;
+  VISTA.towers.forEach(function (t) {
+    const on = isLit(t); t.fl.visible = on; t.beam.visible = !on;
+    if (on) { t.fl.scale.set(1 + 0.2 * Math.sin(T * 13 + t.i), 1 + 0.3 * Math.sin(T * 9), 1); if (Math.abs(t.x - G3.x) < 260 && Math.abs(t.z - G3.z) < 260) puffs(t.x, t.g.position.y + 5.8, t.z, 30, 0.05, 1.2); fogF = Math.max(fogF, Math.max(0, 1 - Math.hypot(t.x - G3.x, t.z - G3.z) / 130)); }
+  });
+  VISTA.smoke.count = n; VISTA.smoke.instanceMatrix.needsUpdate = true;
+  const ru = DY.human().ruins || [];
+  VISTA.ruinBeams.forEach(function (b) { const done = ru.indexOf(DY.S.era + b.r.id) >= 0; b.m.visible = !done; if (!done) b.m.material.opacity = 0.26 + 0.07 * Math.sin(T * 1.7 + b.r.x); });
+  VISTA.fogT += (fogF - VISTA.fogT) * Math.min(1, dt * 1.5); const fb = G3.fogBase || 175; scene.fog.far = fb + 130 * VISTA.fogT; scene.fog.near = fb * 0.26 + 40 * VISTA.fogT;
+}
+function vistaPrompt() {
+  if (INS.on || DLG.on || INS.busy || G3.dead) return null; let nd = 3.4, near = null;
+  VISTA.towers.forEach(function (t) { if (isLit(t)) return; const d = Math.hypot(t.x - G3.x, t.z - G3.z); if (d < nd) { nd = d; near = t; } });
+  return near;
 }
 
 })();

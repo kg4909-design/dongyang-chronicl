@@ -99,3 +99,8 @@
 - 문 앞(집 z+2.2, 관아 z+3.3) A 프롬프트 → fadeSwap → 별도 INS.scene(방) 렌더, 영웅 re-parent, 문으로 걸어 나오면 퇴장. 역할: main=관아, house slot1 주막·2 서당·3 장터, 그 외 민가.
 - 대화창 #dlg / 프롬프트 #prompt3 / 이름표 #ntag (style3d.css). 대화 중 body.talk 로 하단 버튼 숨김. 문 프롬프트가 마을 주민 대화보다 우선.
 - 새 Three 클래스를 쓰면 /home/claude/b3d/facade.js 에 export 추가 후 three-lite.js 재빌드(PointLight 누락으로 검은 화면 났었음).
+
+## 시선 유도 (src3d/vista3d.js, 2026-12-10)
+- 방향 문서(프로젝트 `동양사연대기_BotW방향성_v1.md`): 삼각형 법칙·인력·코로그형 도전·결핍·전투. 순서: 시선 유도 → UI·건물·숲 BotW 다듬기 → 전투 마무리 → 도전/요리/활강 → 멀티 대비.
+- 야영지 연기는 InstancedMesh 1개(최대 40곳×5 구름), 유적 빛기둥(푸른빛)·봉수대(엔진 `ZEL.zeldaBeacons()` 6곳 그대로, 상태는 `p.beacons`, 점화는 `ZEL.beaconLight`)는 fog:false로 원경에서도 보인다. 점화한 봉수대 근처는 `scene.fog` far/near를 늘려 안개가 걷힌다(`G3.fogBase`=화질별 far). 문 프롬프트 다음 우선순위로 "봉수대 불 피우기".
+- 3D에서 엔진 상태를 보여줄 땐 새 규칙을 만들지 말고 엔진의 목록·`human()` 상태를 읽는다(봉수대를 3D 쪽에서 따로 뽑았다가 엔진과 불일치할 뻔함).
