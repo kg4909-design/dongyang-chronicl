@@ -2555,7 +2555,7 @@ function zeldaUpdate(dt0) {
   const safe = nearNode(p, 250) !== null;
   // 스태미나
   if (c.guard) { c.sta -= 9 * dt; if (c.sta <= 0) { c.sta = 0; c.staLock = 2; c.guard = false; fxNum(p.x, p.y - 56, '숨이 차요!', '#ff8a8a'); } }
-  else if (c.rollT <= 0) c.sta = Math.min(100, c.sta + (p.moving ? 20 : 32) * dt);
+  else if (c.rollT <= 0 && !c.gliding) c.sta = Math.min(100, c.sta + (p.moving ? 20 : 32) * dt);
   if (c.staLock > 0) c.staLock = Math.max(0, c.staLock - dt);
   // 돌진 · 밀려나기
   if (c.rushT > 0) { c.rushT -= dt; const d = Math.hypot(c.rtx - p.x, c.rty - p.y); if (d > 44) { const st = Math.min(d - 40, 3300 * dt), n = 4; for (let i = 0; i < n; i++) { const nx = p.x + (c.rtx - p.x) / d * st / n, ny = p.y + (c.rty - p.y) / d * st / n; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny; } } p.moving = true; }

@@ -86,3 +86,5 @@ body.ins #hint{display:none!important}
 
 #clk3{right:max(8px,env(safe-area-inset-right,0px));top:146px;z-index:50;padding:4px 12px;font-size:13px;font-weight:800;border-radius:16px;background:rgba(20,26,32,.78);color:#f3f0e2;border-color:rgba(255,255,255,.55);white-space:nowrap}
 @media (max-height:480px){#clk3{top:118px;font-size:12px;padding:3px 10px}}
+#cbtns .cbb{white-space:nowrap}
+@media (max-width:720px){#cbtns{gap:4px!important}#cbtns .cbb{font-size:11px;letter-spacing:-.5px}}

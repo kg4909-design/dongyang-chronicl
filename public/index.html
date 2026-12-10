@@ -270,6 +270,8 @@ body.ins #hint{display:none!important}
 
 #clk3{right:max(8px,env(safe-area-inset-right,0px));top:146px;z-index:50;padding:4px 12px;font-size:13px;font-weight:800;border-radius:16px;background:rgba(20,26,32,.78);color:#f3f0e2;border-color:rgba(255,255,255,.55);white-space:nowrap}
 @media (max-height:480px){#clk3{top:118px;font-size:12px;padding:3px 10px}}
+#cbtns .cbb{white-space:nowrap}
+@media (max-width:720px){#cbtns{gap:4px!important}#cbtns .cbb{font-size:11px;letter-spacing:-.5px}}
 
 </style>
 </head>
@@ -6918,7 +6920,7 @@ function zeldaUpdate(dt0) {
   const safe = nearNode(p, 250) !== null;
   // 스태미나
   if (c.guard) { c.sta -= 9 * dt; if (c.sta <= 0) { c.sta = 0; c.staLock = 2; c.guard = false; fxNum(p.x, p.y - 56, '숨이 차요!', '#ff8a8a'); } }
-  else if (c.rollT <= 0) c.sta = Math.min(100, c.sta + (p.moving ? 20 : 32) * dt);
+  else if (c.rollT <= 0 && !c.gliding) c.sta = Math.min(100, c.sta + (p.moving ? 20 : 32) * dt);
   if (c.staLock > 0) c.staLock = Math.max(0, c.staLock - dt);
   // 돌진 · 밀려나기
   if (c.rushT > 0) { c.rushT -= dt; const d = Math.hypot(c.rtx - p.x, c.rty - p.y); if (d > 44) { const st = Math.min(d - 40, 3300 * dt), n = 4; for (let i = 0; i < n; i++) { const nx = p.x + (c.rtx - p.x) / d * st / n, ny = p.y + (c.rty - p.y) / d * st / n; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny; } } p.moving = true; }
@@ -8801,21 +8803,23 @@ let lastPlace = '', placeT = 0;
 /* 걷기 충돌: 축별 미끄러짐 + 모서리 살짝 밀어주기(나무·벽 모서리에 걸리지 않게) + 갇히면 가까운 빈 곳으로 꺼내기 */
 function inBld(x, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 5 || Math.abs(bz - z) > 5) continue; const hx = b.k === 'main' ? 3.4 : b.k === 'gate' ? 2.6 : 1.45, hz = b.k === 'main' ? 2.3 : b.k === 'gate' ? 0.8 : 1.15; if (Math.abs(bx - x) < hx && Math.abs(bz - z) < hz) return true; } return false; }
 function walk3(x, z) { return walkable(x * TS, z * TS) && !inBld(x, z); }
+function wk(x, z) { return (G3.air && G3.y > hgt(x, z) + 0.8) || walk3(x, z); }
+function nearestWalk(x, z, R) { for (let r = 1; r <= R * 2; r++) for (let a = 0; a < 24; a++) { const qx = x + Math.cos(a * 0.2618) * r * 0.5, qz = z + Math.sin(a * 0.2618) * r * 0.5; if (walk3(qx, qz) && depthAt(qx, qz) < 0.9) return [qx, qz]; } return null; }
 function moveHero(dt) {
   const px = G3.x * TS, pz = G3.z * TS;
-  if (!walk3(G3.x, G3.z)) { let bx = 0, bz = 0, bd = 1e9; for (let r = 1; r <= 6; r++) { for (let a = 0; a < 16; a++) { const qx = G3.x + Math.cos(a * 0.3927) * r * 0.5, qz = G3.z + Math.sin(a * 0.3927) * r * 0.5; if (walk3(qx, qz)) { const d = r; if (d < bd) { bd = d; bx = qx; bz = qz; } } } if (bd < 1e9) break; } if (bd < 1e9) { G3.x += (bx - G3.x) * Math.min(1, dt * 8); G3.z += (bz - G3.z) * Math.min(1, dt * 8); } return; }
+  if (!wk(G3.x, G3.z)) { let bx = 0, bz = 0, bd = 1e9; for (let r = 1; r <= 6; r++) { for (let a = 0; a < 16; a++) { const qx = G3.x + Math.cos(a * 0.3927) * r * 0.5, qz = G3.z + Math.sin(a * 0.3927) * r * 0.5; if (wk(qx, qz)) { const d = r; if (d < bd) { bd = d; bx = qx; bz = qz; } } } if (bd < 1e9) break; } if (bd < 1e9) { G3.x += (bx - G3.x) * Math.min(1, dt * 8); G3.z += (bz - G3.z) * Math.min(1, dt * 8); } return; }
   if (G3.spd < 0.05) return;
   const nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt;
-  if (walk3(nx, nz)) { G3.x = nx; G3.z = nz; return; }
+  if (wk(nx, nz)) { G3.x = nx; G3.z = nz; return; }
   let mx = false, mz = false;
-  if (walk3(nx, G3.z)) { G3.x = nx; mx = true; } else G3.vx *= 0.2;
-  if (walk3(G3.x, nz)) { G3.z = nz; mz = true; } else G3.vz *= 0.2;
+  if (wk(nx, G3.z)) { G3.x = nx; mx = true; } else G3.vx *= 0.2;
+  if (wk(G3.x, nz)) { G3.z = nz; mz = true; } else G3.vz *= 0.2;
   if (mx || mz) return;
   // 둘 다 막힘(모서리 정면): 가까운 빈 쪽으로 옆걸음
   const hx = Math.abs(G3.vx) > Math.abs(G3.vz);
   for (let d = 0.08; d <= 0.5; d += 0.08) for (let sg = -1; sg <= 1; sg += 2) {
     const ox = hx ? 0 : sg * d, oz = hx ? sg * d : 0;
-    if (walk3(G3.x + ox + G3.vx * dt, G3.z + oz + G3.vz * dt)) { const k = Math.min(1, dt * 9); G3.x += ox * k; G3.z += oz * k; return; }
+    if (wk(G3.x + ox + G3.vx * dt, G3.z + oz + G3.vz * dt)) { const k = Math.min(1, dt * 9); G3.x += ox * k; G3.z += oz * k; return; }
   }
 }
 function step(dt) {
@@ -8824,11 +8828,22 @@ function step(dt) {
   let m = Math.hypot(jx, jz); if (m > 1) { jx /= m; jz /= m; m = 1; }
   const s = Math.sin(G3.yaw), c = Math.cos(G3.yaw); let wx = (-s) * (-jz) + c * jx, wz = (-c) * (-jz) + (-s) * jx;   // 앞=(-sin,-cos), 오른쪽=(cos,-sin)
   const dep = depthAt(G3.x, G3.z), wadeNow = dep > 0.12, swimNow = dep > 1.0; G3.wade += ((wadeNow ? 1 : 0) - G3.wade) * Math.min(1, dt * 6); G3.swim += ((swimNow ? 1 : 0) - G3.swim) * Math.min(1, dt * 6);
+  const ccg = DY && DY.human().cb, okJ = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open) && G3.swim < 0.5;
+  if (G3.jumpEdge) { G3.jumpEdge = false; if (okJ) { if (!G3.air) { G3.air = true; G3.vy = 8.6; G3.glide = false; } else if (!G3.glide) { if (ccg && ccg.sta > 8 && !(ccg.staLock > 0)) { G3.glide = true; G3.vy = Math.max(G3.vy, 0); } else if (ccg) ccg.staFlash = 0.6; } else G3.glide = false; } }
   const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
-  const tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10)); G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); G3.walk += dt * G3.spd * 2.6;
+  let tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10));
+  if (G3.glide) { const hasIn = m > 0.05 && ok, gx = hasIn ? wx : Math.sin(G3.face), gz = hasIn ? wz : Math.cos(G3.face); tvx = gx * 7.6; tvz = gz * 7.6; ac = Math.min(1, dt * 2.2); } G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); G3.walk += dt * G3.spd * 2.6;
   moveHero(dt);
   if (m > 0.05 && ok) { const tf = Math.atan2(wx, wz); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * Math.min(1, dt * 12);  G3.moving = Math.min(1, m); } else { G3.moving = Math.max(0, G3.spd / 5.4); }
-  const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05); G3.y += (gh - G3.y) * Math.min(1, dt * 14); syncEngine();
+  const gh = Math.max(hgt(G3.x, G3.z), WATER_Y - 1.05);
+  if (!G3.air && G3.y - gh > 0.7) { G3.air = true; G3.vy = 0; G3.glide = false; }
+  if (G3.air) {
+    G3.vy -= (G3.glide ? 4 : 22) * dt; if (G3.glide) G3.vy = Math.max(G3.vy, -2.4); G3.y += G3.vy * dt;
+    if (G3.glide && ccg) { ccg.sta -= 12 * dt; if (ccg.sta <= 0) { ccg.sta = 0; ccg.staLock = 2; G3.glide = false; } }
+    if (G3.y <= gh && G3.vy <= 0) { G3.y = gh; G3.air = false; G3.glide = false; G3.vy = 0; if (!walk3(G3.x, G3.z)) { const q = nearestWalk(G3.x, G3.z, 12); if (q) { G3.x = q[0]; G3.z = q[1]; G3.y = hgt(G3.x, G3.z); } } }
+  } else G3.y += (gh - G3.y) * Math.min(1, dt * 14);
+  if (ccg) ccg.gliding = !!G3.glide;
+  syncEngine();
   // 깊은 물: 하트가 2초마다 하나씩 줄고, 땅에서는 천천히 회복
   if (!G3.dead) { if (G3.inv > 0) G3.inv -= dt; const cc = DY && DY.human().cb; if (swimNow && G3.inv <= 0 && cc && cc.stunT <= 0) { G3.drownT += dt; if (G3.drownT >= 2) { G3.drownT = 0; cc.hp = Math.max(0, cc.hp - 1); flash($('dmg'), 1); if (cc.hp <= 0) die(); } } else if (!swimNow) G3.drownT = Math.max(0, G3.drownT - dt); }
   if (CBT) { G3.dmgA = Math.max(0, (G3.dmgA || 0) - dt * 2); const ha = Math.max(G3.dmgA, CBT.CB.hurt * 2); $('dmg').style.opacity = Math.min(1, ha); }
@@ -8839,10 +8854,10 @@ function step(dt) {
   else { HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving; }
   animalUpdate(dt); combatFrame(dt);
   // 카메라
-  const intro = Math.min(1, G3.intro), ease = intro * intro * (3 - 2 * intro), dist = G3.dist * (1.6 - 0.6 * ease) * (1 + 0.14 * Math.min(1, G3.spd / 5.4)), pit = G3.pitch * (0.35 + 0.65 * ease), cp = Math.cos(pit);
+  const intro = Math.min(1, G3.intro), ease = intro * intro * (3 - 2 * intro), dist = G3.dist * (1.6 - 0.6 * ease) * (1 + 0.14 * Math.min(1, G3.spd / 5.4)) + (G3.glide ? 2.6 : 0), pit = G3.pitch * (0.35 + 0.65 * ease), cp = Math.cos(pit);
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
   for (let f = 1; f > 0.25; f -= 0.1) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; break; } }
-  const gc = hgt(cx, cz) + 0.9; if (cy < gc) cy = gc; const fv = 58 + 7 * Math.min(1, G3.spd / 5.4); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+  const gc = hgt(cx, cz) + 0.9; if (cy < gc) cy = gc; const fv = 58 + 7 * Math.min(1, G3.spd / 5.4) + (G3.glide ? 7 : 0); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz); CUT.uCam.value.set(cx, cy, cz); CUT.uHero.value.set(G3.x, G3.y + 0.8, G3.z);
   sky.position.copy(camera.position); water.position.x = Math.round(camera.position.x / 8) * 8; water.position.z = Math.round(camera.position.z / 8) * 8; clouds.position.set(camera.position.x + G3.t * 0.8 % 400 - 200 * 0, 0, camera.position.z); clouds.children.forEach(function (c) { });
   clouds.rotation.y = G3.t * 0.004;
@@ -8856,7 +8871,7 @@ function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = 
 let last = performance.now(), mmT = 0;
 function frame(now) { try { frame0(now); } catch (e) { showErr('프레임 오류: ' + (e && e.message) + ' | ' + String(e && e.stack).split('\n').slice(0, 2).join(' / ').slice(0, 220)); requestAnimationFrame(frame); } }
 function frame0(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
@@ -9331,7 +9346,7 @@ const VISTA = { smoke: null, ruinBeams: [], towers: [], lit: {}, fogT: 0 };
   if (!DY || !CBT) return;
   // --- 연기 기둥(야영지): InstancedMesh 하나로 모든 야영지 ---
   const PUFF = 5, MAXC = 40;
-  const sg = new THREE.IcosahedronGeometry(1, 0), sm = new THREE.MeshBasicMaterial({ color: 0x4a4540, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+  const sg = new THREE.IcosahedronGeometry(1, 1), sm = new THREE.MeshBasicMaterial({ color: 0x6a6258, transparent: true, opacity: 0.34, depthWrite: false, fog: false });
   VISTA.smoke = new THREE.InstancedMesh(sg, sm, PUFF * MAXC); VISTA.smoke.frustumCulled = false; VISTA.smoke.count = 0; scene.add(VISTA.smoke);
   // --- 유적 빛기둥: 푸른 흰빛(마을 금빛과 구분) ---
   const bm = new THREE.MeshBasicMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.3, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -9396,6 +9411,33 @@ function skyUpdate(dt) {
   _tint.style.background = 'rgb(' + Math.round(255 * (0.25 + 0.75 * c[0])) + ',' + Math.round(255 * (0.25 + 0.75 * c[1])) + ',' + Math.round(255 * (0.25 + 0.75 * c[2])) + ')';
   HEMI.intensity = SKY.hemi0 * (0.55 + 0.45 * L); sun.intensity = SKY.sun0 * L; sun.color.setRGB(c[0], Math.min(1, c[1] * 0.95), c[2] * 0.9);
 }
+
+/* ===== 점프·활강(연): 높은 곳에서 점프 → 한 번 더 누르면 연을 펼쳐 천천히 내려오며 멀리 날아간다 ===== */
+const KITE = new THREE.Group(); KITE.visible = false;
+(function () {
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.5), new THREE.MeshToonMaterial({ color: 0xf6ecd0, side: THREE.DoubleSide }));
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), new THREE.MeshBasicMaterial({ color: 0xc8322a, side: THREE.DoubleSide })); dot.position.z = 0.01;
+  const dot2 = dot.clone(); dot2.position.z = -0.01;
+  const bar = new THREE.MeshToonMaterial({ color: 0x6a4a2a });
+  const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.07, 0.07), bar), b2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.6, 0.07), bar);
+  const rb = new THREE.MeshBasicMaterial({ color: 0xc8322a, side: THREE.DoubleSide });
+  const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 1.2), rb); tail.position.set(0, -1.3, 0);
+  const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.7, 0.03), bar), l2 = l1.clone(); l1.position.set(-0.55, -1.0, 0.1); l2.position.set(0.55, -1.0, 0.1); l1.rotation.z = -0.22; l2.rotation.z = 0.22;
+  [sail, dot, dot2, b1, b2, tail, l1, l2].forEach(function (m) { KITE.add(m); }); scene.add(KITE);
+})();
+let kiteK = 0; hero.rotation.order = 'YXZ';
+function glideVisual(dt) {
+  kiteK += ((G3.glide ? 1 : 0) - kiteK) * Math.min(1, dt * 8); KITE.visible = kiteK > 0.02;
+  if (KITE.visible) { KITE.position.set(G3.x, G3.y + 2.5 * kiteK + 0.2, G3.z); KITE.rotation.set(-0.42, G3.face + Math.sin(G3.t * 2.2) * 0.05, Math.sin(G3.t * 1.7) * 0.06); KITE.scale.setScalar(kiteK); }
+  hero.rotation.x = G3.glide ? 0.45 : (G3.air ? 0.12 : 0);
+}
+(function () {
+  const bar = document.getElementById('cbtns'); if (!bar) return;
+  const b = document.createElement('button'); b.className = 'cbb'; b.id = 'bJump'; b.setAttribute('aria-label', '점프'); b.innerHTML = '<span>🪁</span>점프';
+  const bow = document.getElementById('bBow'); bar.insertBefore(b, bow || null);
+  b.addEventListener('pointerdown', function (e) { e.preventDefault(); G3.jumpEdge = true; });
+  addEventListener('keydown', function (e) { if (e.key.toLowerCase() === 'x' && !e.repeat) G3.jumpEdge = true; });
+})();
 
 })();
 </script>

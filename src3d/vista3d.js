@@ -5,7 +5,7 @@ const VISTA = { smoke: null, ruinBeams: [], towers: [], lit: {}, fogT: 0 };
   if (!DY || !CBT) return;
   // --- 연기 기둥(야영지): InstancedMesh 하나로 모든 야영지 ---
   const PUFF = 5, MAXC = 40;
-  const sg = new THREE.IcosahedronGeometry(1, 0), sm = new THREE.MeshBasicMaterial({ color: 0x4a4540, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+  const sg = new THREE.IcosahedronGeometry(1, 1), sm = new THREE.MeshBasicMaterial({ color: 0x6a6258, transparent: true, opacity: 0.34, depthWrite: false, fog: false });
   VISTA.smoke = new THREE.InstancedMesh(sg, sm, PUFF * MAXC); VISTA.smoke.frustumCulled = false; VISTA.smoke.count = 0; scene.add(VISTA.smoke);
   // --- 유적 빛기둥: 푸른 흰빛(마을 금빛과 구분) ---
   const bm = new THREE.MeshBasicMaterial({ color: 0x9be8ff, transparent: true, opacity: 0.3, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
