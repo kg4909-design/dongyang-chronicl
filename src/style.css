@@ -128,3 +128,6 @@ body.simmin #hudL{top:60px}
 #teacher{background:linear-gradient(#f6edd6,#ead7a8)}
 #joy{background:rgba(246,237,214,.5);border-color:rgba(122,78,42,.85)}#knob{background:radial-gradient(circle at 35% 30%,#f9e9b4,#c99a45);border-color:#7a4e2a}
 
+
+/* 시계 */
+#hudL .clk{font-size:11px;margin-top:3px;color:#5b4020;white-space:nowrap}

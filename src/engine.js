@@ -19,12 +19,13 @@ function newPlayer(i) {
   return { id: i, fam: f.name, color: f.color, job: f.job, gen: 1, stats: st, coin: 100, inv: {}, x: 0, y: 0, dest: null, arrive: null, moving: false, boat: false, face: 1, joy: null,
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
-    found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [] };
+    found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
+    fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [] };
 }
 const S = {
   v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
   players: [0, 1, 2, 3].map(newPlayer), event: { active: false, gauge: 0, done: false, near: 0, t0: 0 }, coop: null, coopDone: [],
-  mul: {}, groups: [], log: [], t: 0
+  mul: {}, groups: [], log: [], t: 0, cl: 0.06 * 360
 };
 function genCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = ''; for (let i = 0; i < 3; i++) s += a[(Math.random() * a.length) | 0]; return s + (100 + ((Math.random() * 900) | 0)); }
 function spawn(p) { const n = NODEMAP[ERAS[S.era - 1].start]; p.x = n.x + rnd(-50, 50); p.y = n.y + rnd(40, 90); for (let r = 0; r < 200 && !walkable(p.x, p.y); r++) { p.x = n.x + rnd(-70, 70); p.y = n.y + rnd(20, 100); } p.dest = null; p.arrive = null; p.path = null; }
@@ -48,11 +49,11 @@ const GSM = {
     p.prog++;
     return c;
   },
-  saveNow: function () { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, S: { code: S.code, era: S.era, aiOn: S.aiOn, ended: S.ended, event: S.event, coop: S.coop, coopDone: S.coopDone, players: S.players.map(slim) } })); } catch (e) { } },
+  saveNow: function () { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, S: { code: S.code, era: S.era, aiOn: S.aiOn, ended: S.ended, event: S.event, coop: S.coop, coopDone: S.coopDone, cl: S.cl, players: S.players.map(slim) } })); } catch (e) { } },
   load: function () {
     try {
       const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false; const d = JSON.parse(raw); if (!d || d.v !== 1) return false;
-      const s = d.S; S.code = s.code; S.era = s.era; S.aiOn = s.aiOn; S.ended = s.ended; S.event = s.event; S.event.t0 = 0; S.coop = s.coop; S.coopDone = s.coopDone || [];
+      const s = d.S; S.code = s.code; S.era = s.era; S.aiOn = s.aiOn; S.ended = s.ended; S.event = s.event; S.event.t0 = 0; S.coop = s.coop; S.coopDone = s.coopDone || []; S.cl = s.cl != null ? s.cl : S.cl;
       S.players = s.players.map(function (sp, i) { const p = Object.assign(newPlayer(i), sp); p.fog = typeof sp.fog === 'string' ? fogUnpack(sp.fog) : null; p.dest = null; p.arrive = null; p.joy = null; p.moving = false; return p; });
       return true;
     } catch (e) { return false; }
@@ -82,10 +83,14 @@ const GSM = {
       case 'NPC_ACCEPT': npcAccept(p, a.id); break;
       case 'NPC_GIVE': return npcGive(p, a.id);
       case 'RUIN_OK': return ruinClear(p, a.id);
+      case 'BUY_HORSE': return buyHorse(p);
+      case 'FISH': return fishCatch(p, a.water);
+      case 'FEED': return feedAnimal(p, a.id);
+      case 'FEST': return festPick(p, a.id);
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; return o; }
+function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -201,7 +206,7 @@ function stepPlayer(p, dt) {
   const mag = Math.hypot(vx, vy);
   if (mag > 0.01) {
     if (mag > 1) { vx /= mag; vy /= mag; }
-    const sp = (isLand(p.x, p.y) ? 190 : 200) * GSM.buffs().speed; const stepLen = Math.min(sp * dt, 40);
+    const sp = (isLand(p.x, p.y) ? (p.horse ? 285 : 190) : 200) * GSM.buffs().speed; const stepLen = Math.min(sp * dt, 40);
     const ox = p.x, oy = p.y, nx = clamp(p.x + vx * stepLen, 10, W - 10), ny = clamp(p.y + vy * stepLen, 10, H - 10);
     if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
     const real = Math.hypot(p.x - ox, p.y - oy); p.moving = real > 0.01; p.moved += real;
@@ -296,7 +301,7 @@ function update(dt) {
     stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -372,6 +377,7 @@ function drawPlayer(p, t) {
     if (p.moving) { ctx.fillStyle = 'rgba(255,255,255,.75)'; const o = ((t * 6) | 0) % 3; ctx.fillRect(x - p.face * 36 - 6 + o * 4, y - 2, 8, 2); ctx.fillRect(x - p.face * 46 + o * 3, y + 4, 6, 2); }
     return;
   }
+  if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(charSpr(p.color, p.job, dir, 0), x - 16, y - 66, 32, 48); return; }
   shadow(x, y + 1, 12, 5);
   ctx.drawImage(charSpr(p.color, p.job, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
 }
@@ -407,7 +413,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
-  exploreItems(items, x0, y0, x1, y1);
+  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });
@@ -415,6 +421,7 @@ function render(t) {
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawAtmosphere(t);
   NODES.forEach(function (n) {
     const X = sx(n.x), Y = sy(topY(n)) - 12;
     if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;

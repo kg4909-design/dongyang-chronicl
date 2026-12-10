@@ -3,7 +3,7 @@ const $ = function (id) { return document.getElementById(id); };
 const bus = {};
 UI.on = function (n, f) { (bus[n] = bus[n] || []).push(f); };
 UI.emit = function (n) { (bus[n] || []).forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); };
-let toastTimer = 0;
+let toastTimer = 0, FX = null;
 UI.toast = function (m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2600); };
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
 function pl() { return human(); }
@@ -13,6 +13,7 @@ const M = { open: false, mand: false, node: null, tab: null, quiz: null, puz: nu
 function showModal(html, mand) { M.open = true; M.mand = !!mand; $('modal').hidden = false; $('mc').innerHTML = html; $('mc').scrollTop = 0; }
 function closeModal(force) {
   if (!M.open) return; if (M.mand && !force) return;
+  if (typeof FX !== 'undefined' && FX) { clearTimeout(FX.tm); FX = null; }
   M.open = false; M.node = null; M.quiz = null; M.puz = null; $('modal').hidden = true; $('mc').innerHTML = ''; const f = M.onClose; M.onClose = null; if (f) f();
 }
 function card(title, sub, body, noX) {
@@ -77,6 +78,7 @@ function marketHtml(n, p) {
   const gs = Object.keys(p.inv);
   h += gs.length ? gs.map(function (g) { const pr = price(g, reg, false, p), lb = p.lastBuy && p.lastBuy[g]; return '<div class="trow"><span class="ti">' + GOODS[g].ic + '</span><span class="tn"><b>' + GOODS[g].n + ' ×' + p.inv[g] + '</b><small>' + (lb ? '산 값 ' + lb + '냥' : '') + '</small></span><span class="tp">' + pr + '냥 <small>' + (lb ? (pr > lb ? '이익!' : pr < lb ? '손해' : '본전') : '') + '</small></span><button class="btn" data-act="sell" data-g="' + g + '">팔기</button></div>'; }).join('') : '<div class="note">가진 물건이 없어요. 다른 나라의 특산물을 사 와서 비싸게 팔아 보세요!</div>';
   if (reg === 'kr') {
+    h += '<h4>🐴 말</h4>' + (p.horse ? '<div class="note">🐴 말을 타고 달려요! (땅에서 걷는 속도가 빨라져요)</div>' : '<div class="note">말을 사면 땅에서 훨씬 빨리 달려요. 150냥</div><button class="btn pri" data-act="horse"' + (p.coin < 150 ? ' disabled' : '') + '>🐴 말 사기 (150냥)</button>');
     const needs = craftNeeds();
     h += '<h4>🏺 가문의 보물(가보) 만들기</h4><div class="note">재료 ' + needs.map(function (g) { return GOODS[g].ic + GOODS[g].n + (p.inv[g] ? '✅' : '❌'); }).join(' + ') + ' + 엽전 100 → 후손의 모든 능력치 +1 (시대마다 1개)</div><button class="btn pri" data-act="craft"' + (p.crafted ? ' disabled' : '') + '>' + (p.crafted ? '이번 시대 가보 완성 ✅' : '🏺 가보 만들기') + '</button>';
   }
@@ -139,6 +141,8 @@ function openBag() {
   b += '<h4>🧺 채집품</h4><div class="chips">' + Object.keys(GKIND).map(function (k) { return '<span class="chip">' + GKIND[k].ic + GKIND[k].n + ' ×' + (p.gather[k] || 0) + '</span>'; }).join('') + '</div>';
   const rl = [1, 2, 3, 4].map(function (e) { return RELICS[e].map(function (r, i) { return p.relics.indexOf(e + ':' + i) >= 0 ? '<span class="chip gold">' + r.ic + ' ' + esc(r.n) + '</span>' : '<span class="chip">❔</span>'; }).join(''); });
   b += '<h4>📜 유물 도감 (' + p.relics.length + '/24)</h4>' + [1, 2, 3, 4].map(function (e, i) { return '<div class="rw">' + e + '시대</div><div class="chips">' + rl[i] + '</div>'; }).join('');
+  b += '<h4>🎣 물고기 도감 (' + Object.keys(p.fish).length + '/12)</h4><div class="chips">' + ['sea', 'river'].map(function (w) { return FISH[w].map(function (f) { return p.fish[w + f.n] ? '<span class="chip gold">' + f.ic + f.n + ' ×' + p.fish[w + f.n] + '</span>' : '<span class="chip">❔</span>'; }).join(''); }).join('') + '</div>';
+  b += '<h4>🐾 동물 친구 (' + p.pets.length + '/6)</h4><div class="chips">' + AKEYS.map(function (k) { return p.pets.indexOf(k) >= 0 ? '<span class="chip gold">' + AKIND[k].n + '</span>' : '<span class="chip">❔</span>'; }).join('') + '</div>' + (p.pets.length ? '<div class="note">따라다닐 친구: ' + p.pets.map(function (k) { return '<button class="btn" data-act="petsel" data-k="' + k + '">' + (p.pet === k ? '✅ ' : '') + AKIND[k].n + '</button>'; }).join(' ') + '</div>' : '');
   b += '<h4>🏺 가보</h4>' + (p.heir.length ? '<div class="chips">' + p.heir.map(function (x) { return '<span class="chip">' + x.name + '</span>'; }).join('') + '</div>' : '<div class="note">아직 없어요. 한반도 마을 시장에서 만들 수 있어요.</div>');
   b += '<h4>🏅 칭호</h4>' + (p.titles.length ? '<div class="chips">' + p.titles.map(function (x) { return '<span class="chip">' + x.name + '</span>'; }).join('') + '</div>' : '<div class="note">시대 위기 사건과 의뢰를 해결하면 칭호를 얻어요.</div>');
   const bf = GSM.buffs(); b += '<h4>✨ 파티 시너지</h4><div class="note">' + (bf.jobs.mae ? '💰 상인이 있어 이동 속도 +15%<br>' : '') + (bf.jobs.ji ? '📚 학자가 있어 퀴즈 오답 1회 방어(시대마다)<br>' : '') + (bf.jobs.mu ? '⚔️ 무장이 있어 협동 게이지 +20%<br>' : '') + (bf.jobs.jeong ? '🏛️ 관리가 있어 엽전 보상 +10%' : '') + '</div>';
@@ -205,7 +209,7 @@ function updateHUD() {
   const p = human(), e = ERAS[S.era - 1];
   $('hudL').innerHTML = '<div class="hl1"><b>' + p.fam + '가문</b> <span class="gen">' + p.gen + '대손 ' + JOBS[p.job].ic + '</span></div>' +
     '<div class="era" style="background:' + e.color + '">' + e.short + ' · ' + e.name + '</div>' +
-    '<div class="sgrid">' + SKEYS.map(function (k) { return '<span title="' + STATS[k].n + '">' + STATS[k].ic + '<b>' + p.stats[k] + '</b></span>'; }).join('') + '</div><div class="coin">🪙 ' + p.coin + ' 엽전</div>';
+    '<div class="sgrid">' + SKEYS.map(function (k) { return '<span title="' + STATS[k].n + '">' + STATS[k].ic + '<b>' + p.stats[k] + '</b></span>'; }).join('') + '</div><div class="coin">🪙 ' + p.coin + ' 엽전' + (p.horse ? ' 🐴' : '') + '</div><div class="clk" id="clk">' + clockText() + '</div>';
   const bf = GSM.buffs();
   $('party').innerHTML = S.players.map(function (q) {
     return '<div class="prow' + (q.id === humanSlot() ? ' me' : '') + '"><i style="background:' + q.color + '"></i><span class="pn">' + q.fam + ' ' + JOBS[q.job].ic + '</span><span class="pl">' + esc(locOf(q)) + '</span></div>';
@@ -242,7 +246,7 @@ function renderTeacher() {
 /* ---- 탐험: 상호작용 · 유물 · 마을 사람 · 유적 퍼즐 ---- */
 function doInteract() {
   if (M.open || S.view === 'teacher') return; const p = human(), poi = nearPOI(p);
-  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else openRuin(poi.o); return; }
+  if (poi) { if (poi.k === 'dig') openDig(poi.o); else if (poi.k === 'npc') openNpc(poi.o); else if (poi.k === 'animal') openAnimal(poi.o); else if (poi.k === 'fish') openFish(poi.o.water); else openRuin(poi.o); return; }
   const n = nearNode(p, 130); if (n) UI.openNode(n.id);
 }
 function openDig(o) {
@@ -273,6 +277,52 @@ function npcHtml(n) {
   return '<div class="qcard"><div class="face">' + ic + '</div><div class="qb"><div class="qtt">' + esc(who) + '</div><div class="say">' + (say.indexOf('<b>') >= 0 ? say : esc(say)) + '</div>' + rw + '</div></div>' + body;
 }
 function openNpc(n) { M.npcId = n.id; showModal(card('💬 ' + esc(n.def.who[S.era - 1]), nname(n.def.home), npcHtml(n))); }
+
+/* ---- 살아 있는 세계: 낚시 · 동물 친구 · 축제 ---- */
+function fishBody() {
+  const Z = FX, rain = weatherOf(clockInfo().day) === 'rain';
+  let msg, btn;
+  if (Z.st === 'idle') { msg = '찌를 던지고 기다려요. 🐟가 물면 재빨리 당겨요!' + (rain ? ' 🌧️ 비 오는 날은 큰 물고기가 잘 물어요.' : ''); btn = '🎣 던지기'; }
+  else if (Z.st === 'wait') { msg = '…기다리는 중… 찌를 잘 보세요 💧'; btn = '🌊 기다려요…'; }
+  else if (Z.st === 'bite') { msg = '❗ 입질이 왔어요! 지금 당겨요!'; btn = '✊ 당기기!'; }
+  else { msg = Z.msg; btn = '🎣 다시 던지기'; }
+  return '<div class="qcard"><div class="face">' + (Z.st === 'bite' ? '❗' : '🎣') + '</div><div class="qb"><div class="qtt">' + (Z.water === 'sea' ? '바다 낚시' : '강 낚시') + '</div><div class="say" id="fishMsg">' + msg + '</div></div></div>' +
+    '<div class="row"><button class="btn pri" data-act="cast" id="fishBtn"' + (Z.st === 'wait' ? ' disabled' : '') + '>' + btn + '</button><button class="btn" data-act="close">그만하기</button></div>';
+}
+function fishDraw() { const m = $('fishMsg'); if (!m) return; const p = pl(); $('mc').innerHTML = card('🎣 낚시', '물가에서 ' + (FX.water === 'sea' ? '바다' : '강') + ' 물고기를 잡아요 · 도감 ' + Object.keys(p.fish).length + '/12', fishBody()); }
+function openFish(water) { FX = { water: water, st: 'idle', msg: '', tm: 0 }; showModal(card('🎣 낚시', '물가에서 ' + (water === 'sea' ? '바다' : '강') + ' 물고기를 잡아요 · 도감 ' + Object.keys(pl().fish).length + '/12', fishBody())); }
+function fishCast() {
+  const Z = FX; if (!Z) return; const p = pl();
+  if (Z.st === 'wait') return;
+  if (Z.st === 'bite') {
+    clearTimeout(Z.tm); const r = GSM.dispatch('FISH', { slot: p.id, water: Z.water }), f = r.fish;
+    Z.st = 'done'; Z.msg = josaEul(f.n).replace(f.n, '<b>' + f.n + '</b>') + ' 낚았어요! ' + f.ic + ' 🪙 +' + r.coin + (r.first ? ' · ✨ 새로 도감에 올랐어요(' + r.kinds + '/12)' : '') + (r.title ? '<br>🏅 칭호 「' + esc(r.title) + '」 획득! 정 +1' : ''); fishDraw(); return;
+  }
+  Z.st = 'wait'; fishDraw(); const rain = weatherOf(clockInfo().day) === 'rain';
+  Z.tm = setTimeout(function () {
+    if (FX !== Z || !M.open) return; Z.st = 'bite'; fishDraw();
+    Z.tm = setTimeout(function () { if (FX !== Z || !M.open || Z.st !== 'bite') return; Z.st = 'done'; Z.msg = '😢 놓쳤어요… 입질이 올 때 바로 당겨 보세요!'; fishDraw(); }, rain ? 1700 : 1300);
+  }, 1500 + Math.random() * 2000);
+}
+function openAnimal(a) {
+  const p = pl(), K = AKIND[a.kind], have = foodCount(p);
+  let b = '<div class="qcard"><div class="face">🐾</div><div class="qb"><div class="qtt">' + K.n + '</div><div class="say">' + esc(K.d) + '</div></div></div>' +
+    '<div class="chips"><span class="chip">🌿 약초 ×' + (p.gather.herb || 0) + '</span><span class="chip">🐚 조개 ×' + (p.gather.shell || 0) + '</span></div>' +
+    '<div class="note">약초나 조개를 먹이로 주면 친구가 돼요. 친구가 되면 졸졸 따라다녀요! (도감 ' + p.pets.length + '/6)</div>' +
+    '<div class="row"><button class="btn pri" data-act="feed" data-id="' + a.id + '"' + (have < 1 ? ' disabled' : '') + '>🍃 먹이 주기</button><button class="btn" data-act="close">다음에</button></div>';
+  showModal(card('🐾 야생 동물을 만났어요', '조심조심 다가가 봐요', b));
+}
+function openFriend(r) {
+  const K = AKIND[r.kind]; let b = '<div class="qcard"><div class="face">💞</div><div class="qb"><div class="qtt">' + josaWa(K.n) + ' 친구가 됐어요!</div><div class="say">' + esc(K.d) + '</div></div></div><div class="chips">' + (r.first ? '<span class="chip gold">🪙 엽전 +' + r.coin + '</span>' : '<span class="chip">이미 도감에 있는 친구예요</span>') + '</div>';
+  if (r.title) b += '<div class="fb good"><b>🏅 칭호 「' + esc(r.title) + '」</b> 매력 +1</div>';
+  b += '<div class="row"><button class="btn pri" data-act="close">좋아요</button></div>'; showModal(card('💞 새 친구', null, b));
+}
+UI.festIntro = function (f) {
+  if (M.open) return; const F = f.f;
+  let b = '<div class="qcard"><div class="face">' + F.ic + '</div><div class="qb"><div class="qtt">오늘은 ' + F.n + '!</div><div class="say">' + esc(F.fact) + '</div></div></div><div class="note">마을 둘레에 떨어진 <b>' + F.item + '</b> 5개를 주우면 잔치를 즐길 수 있어요. 🏮 등불이 걸린 마을 근처를 찾아보세요.</div><div class="row"><button class="btn pri" data-act="close">알겠어요</button></div>';
+  showModal(card(F.ic + ' 계절 축제', null, b));
+};
+
 function openRuin(r) {
   const p = pl(); const cleared = p.ruins.indexOf(S.era + r.id) >= 0;
   M.puz = puzInit(r); M.puz.cleared = cleared; renderPuz();
@@ -352,6 +402,10 @@ document.addEventListener('click', function (ev) {
     case 'buy': GSM.dispatch('BUY', { slot: p.id, good: el.dataset.g }); break;
     case 'sell': GSM.dispatch('SELL', { slot: p.id, good: el.dataset.g }); break;
     case 'craft': GSM.dispatch('CRAFT', { slot: p.id }); break;
+    case 'horse': if (GSM.dispatch('BUY_HORSE', { slot: p.id })) { UI.toast('🐴 말을 샀어요! 땅에서 빨리 달려요.'); } renderNode(); break;
+    case 'petsel': p.pet = el.dataset.k; p.petPos = null; openBag(); break;
+    case 'cast': fishCast(); break;
+    case 'feed': { const r = GSM.dispatch('FEED', { slot: p.id, id: +el.dataset.id }); if (r && r.need) UI.toast('먹이(약초 🌿 또는 조개 🐚)가 필요해요. 채집해 오세요!'); else if (r) openFriend(r); break; }
     case 'job': { GSM.dispatch('PICK_JOB', { slot: p.id, job: el.dataset.j }); closeModal(true); break; }
     case 'nexterA': if (confirm('모든 학생을 다음 시대로 넘길까요? (되돌릴 수 없어요)')) GSM.dispatch('NEXT_ERA'); break;
     case 'focusT': GSM.dispatch('TOGGLE_FOCUS'); renderTeacher(); break;
@@ -427,11 +481,11 @@ function frame(now) {
   render(now / 1000); drawMini();
   hudT += dt;
   if (hudT > 0.4) {
-    hudT = 0;
+    hudT = 0; { const ck = $('clk'); if (ck) ck.textContent = clockText(); }
     if (S.view === 'teacher') renderTeacher(); else { updateHUD(); const q = M.open && M.tab === 'do' && S.coop && !M.quiz ? $('coopLive') : null; if (q) { q.innerHTML = coopLive(questById(S.coop.id)); } }
   }
   if (S.view !== 'teacher') {
-    const hp = human(), poi = nearPOI(hp), n = poi ? null : nearNode(hp, 130); const id = poi ? poi.k + poi.o.id + S.era : (n ? n.id + S.era : null);
+    const hp = human(), poi = nearPOI(hp), n = poi ? null : nearNode(hp, 130); const id = poi ? poi.k + (poi.key || poi.o.id) + S.era : (n ? n.id + S.era : null);
     if (id !== nearId) { nearId = id; const b = $('interact'); if (poi) b.textContent = poiLabel(poi); else if (n) b.textContent = (n.t === 'town' ? '🏮 ' : '🔎 ') + n.n[S.era - 1] + (n.t === 'town' ? ' 들어가기' : ' 살펴보기'); b.hidden = !(poi || n); }
     if (M.open || !$('emotePop').hidden) $('interact').hidden = true; else $('interact').hidden = !nearId;
   } else $('interact').hidden = true;
@@ -444,4 +498,4 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
