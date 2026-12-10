@@ -12,11 +12,11 @@ function expEra(era) {
   function freeSpot(x, y) { return walkable(x, y) && walkable(x - 10, y) && walkable(x + 10, y) && walkable(x, y - 10) && walkable(x, y + 10); }
   // 숨은 유적 자리: 지역마다 2곳
   ['cn', 'kr', 'jp'].forEach(function (reg) {
-    const poly = LAND[reg]; let minx = 1e9, maxx = 0, miny = 1e9, maxy = 0; poly.forEach(function (q) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]); });
+    const rn = NODES.filter(function (nn) { return nn.reg === reg && nn.t === 'town'; });
     let n = 0;
     for (let a = 0; a < 3000 && n < 2; a++) {
-      const x = minx + rng() * (maxx - minx), y = miny + rng() * (maxy - miny);
-      if (!pip(x, y, poly) || terrAt(x, y) !== T.GRASS || !freeSpot(x, y) || !farFromTowns(x, y, 9 * TS)) continue;
+      const sn = rn[(rng() * rn.length) | 0], x = sn.x + (rng() - 0.5) * 2400, y = sn.y + (rng() - 0.5) * 2000;
+      if (terrAt(x, y) !== T.GRASS || !freeSpot(x, y) || !farFromTowns(x, y, 9 * TS)) continue;
       let far = true; out.dig.forEach(function (d) { if (Math.hypot(d.x - x, d.y - y) < 14 * TS) far = false; }); if (!far) continue;
       let near = null, nd = 1e9; NODES.forEach(function (nn) { const d = Math.hypot(nn.x - x, nn.y - y); if (d < nd) { nd = d; near = nn; } });
       if (nd > 40 * TS || near.reg !== reg) continue;
@@ -35,9 +35,9 @@ function expEra(era) {
     }
   }
   const nearAny = function (list, x, y, r) { for (let i = 0; i < list.length; i++) if (Math.abs(list[i].x - x) < r && Math.abs(list[i].y - y) < r) return true; return false; };
-  scatter('herb', 14, function (x, y, c) { return c === T.GRASS && nearAny(trees, x, y, 80) && farFromTowns(x, y, 5 * TS); });
-  scatter('wood', 10, function (x, y, c) { return c === T.GRASS && nearAny(trees, x, y, 80) && farFromTowns(x, y, 5 * TS); });
-  scatter('stone', 9, function (x, y, c) { return (c === T.GRASS || c === T.SAND) && nearAny(mts, x, y, 150) && farFromTowns(x, y, 5 * TS); });
+  scatter('herb', 42, function (x, y, c) { return c === T.GRASS && nearAny(trees, x, y, 80) && farFromTowns(x, y, 5 * TS); });
+  scatter('wood', 30, function (x, y, c) { return c === T.GRASS && nearAny(trees, x, y, 80) && farFromTowns(x, y, 5 * TS); });
+  scatter('stone', 27, function (x, y, c) { return (c === T.GRASS || c === T.SAND) && nearAny(mts, x, y, 150) && farFromTowns(x, y, 5 * TS); });
   scatter('shell', 9, function (x, y, c) { return c === T.SAND && farFromTowns(x, y, 4 * TS); });
   // 마을 사람: 마을 광장 오른쪽 옆
   NPCDEF.forEach(function (d, i) { const n = NODEMAP[d.home], c = tileOf(n); out.npc.push({ id: d.id, i: i, x: (c.cx + 3) * TS + 16, y: (c.cy + 2) * TS - 4, def: d }); });

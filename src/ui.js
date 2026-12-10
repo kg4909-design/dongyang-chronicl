@@ -162,15 +162,16 @@ function chronEntry(c, p) {
     (c.titles.length ? '<div class="chips">' + c.titles.map(function (t) { return '<span class="chip gold">🏅 ' + esc(t) + '</span>'; }).join('') + '</div>' : '') + c.deeds.map(function (d) { return '<div class="dd">• ' + esc(d) + '</div>'; }).join('') + '</div>';
 }
 function openChron() { const p = pl(); showModal(card('🏯 가문 연대기 · ' + p.fam + '가문', '시대가 바뀌면 후손이 이어받아요', chronHtml(p))); }
-function openMap() { showModal(card('🗺️ 동아시아 지도', '● 우리 파티 · 빨간 점은 위기 사건', '<canvas id="mmBig" width="480" height="284" class="mmbig"></canvas>')); drawMiniTo($('mmBig')); }
+function openMap() {
+  const p = human ? human() : pl(); showModal(card('🗺️ 동아시아 지도', '걸어 본 곳만 밝아져요 · 탐험 ' + (S.view === 'teacher' ? '' : fogPct(p) + '%') , '<canvas id="mmBig" width="560" height="400" class="mmbig"></canvas>' + (S.view === 'teacher' ? '' : '<div class="note">탐험률 ' + fogPct(p) + '% · 🏅 10% · 25% · 50% · 75%에 칭호와 엽전을 받아요</div>'))); drawMiniTo($('mmBig'));
+}
 function drawMiniTo(c) {
-  const g = c.getContext('2d'), w = c.width, k = w / W; g.fillStyle = '#34aea4'; g.fillRect(0, 0, w, c.height); g.fillStyle = '#ecdcae'; g.strokeStyle = '#a88548'; g.lineWidth = 1.5;
-  Object.keys(LAND).forEach(function (kk) { g.beginPath(); LAND[kk].forEach(function (q, i) { i ? g.lineTo(q[0] * k, q[1] * k) : g.moveTo(q[0] * k, q[1] * k); }); g.closePath(); g.fill(); g.stroke(); });
-  g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#5b4020';
-  NODES.forEach(function (n) { if (n.t !== 'town') return; g.beginPath(); g.arc(n.x * k, n.y * k, 3, 0, 7); g.fill(); });
-  [['cn', 340, 700, '중원'], ['kr', 1560, 150, '한반도'], ['jp', 2560, 560, '일본 열도']].forEach(function (r) { g.fillStyle = 'rgba(70,45,10,.65)'; g.fillText(r[3], r[1] * k, r[2] * k); });
-  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { g.fillStyle = '#d62828'; g.beginPath(); g.arc(cn.x * k, cn.y * k, 6, 0, 7); g.fill(); }
-  S.players.forEach(function (p) { g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(p.x * k, p.y * k, 6, 0, 7); g.fill(); g.stroke(); });
+  const g = c.getContext('2d'), w = c.width, hh = c.height; const sw = GW, sh = Math.round(sw * hh / w);
+  const m = drawMapTo(g, w, hh, 0, Math.max(0, Math.round((GH - sh) / 2)), sw, Math.min(sh, GH), true);
+  g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  NODES.forEach(function (n) { const q = m(n.x, n.y); const hs = humanSlot(), seen = hs < 0 ? S.players.some(function (pp) { return fogOf(pp)[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; }) : fogOf(S.players[hs])[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; if (!seen) return; g.fillStyle = '#fff'; g.strokeStyle = '#3b2a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 7); g.fill(); g.stroke(); if (n.t === 'town') { g.fillStyle = '#fff6dc'; g.strokeStyle = 'rgba(40,24,6,.85)'; g.lineWidth = 3; g.strokeText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); g.fillText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); } });
+  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); g.fillStyle = '#d62828'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); }
+  S.players.forEach(function (p) { const q = m(p.x, p.y); g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
 }
 
 /* ---- 시작 · 시대 전환 · 사건 결과 · 엔딩 ---- */
@@ -443,4 +444,4 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };

@@ -53,7 +53,7 @@ const GSM = {
     try {
       const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false; const d = JSON.parse(raw); if (!d || d.v !== 1) return false;
       const s = d.S; S.code = s.code; S.era = s.era; S.aiOn = s.aiOn; S.ended = s.ended; S.event = s.event; S.event.t0 = 0; S.coop = s.coop; S.coopDone = s.coopDone || [];
-      S.players = s.players.map(function (sp, i) { const p = Object.assign(newPlayer(i), sp); p.dest = null; p.arrive = null; p.joy = null; p.moving = false; return p; });
+      S.players = s.players.map(function (sp, i) { const p = Object.assign(newPlayer(i), sp); p.fog = typeof sp.fog === 'string' ? fogUnpack(sp.fog) : null; p.dest = null; p.arrive = null; p.joy = null; p.moving = false; return p; });
       return true;
     } catch (e) { return false; }
   },
@@ -85,7 +85,7 @@ const GSM = {
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; return o; }
+function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -293,7 +293,7 @@ function update(dt) {
   S.players.forEach(function (p) {
     if (p.id !== hs && S.view !== 'teacher') aiUpdate(p, dt); else if (S.view === 'teacher') aiUpdate(p, dt);
     if (!p.jobChosen && hs >= 0 && p.id !== hs && S.aiOn) { p.pickT = (p.pickT || 0) + dt; if (p.pickT > 6) pickJob(p, p.job); }   // 보고 있지 않은 파티원은 AI가 직업을 골라요
-    stepPlayer(p, dt);
+    stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
   crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt);
@@ -458,18 +458,52 @@ function render(t) {
     }
   }
 }
-/* 미니맵 */
+/* ---------- 안개 지도: 걸어 본 곳만 밝아져요 (4x4 타일 = 1칸) ---------- */
+const FC = 4, FGW = Math.ceil(GW / FC), FGH = Math.ceil(GH / FC);
+let LAND_CELLS = 0; const landCell = new Uint8Array(FGW * FGH);
+(function () { for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) if (terr[ty * GW + tx] >= T.GRASS) landCell[((ty / FC) | 0) * FGW + ((tx / FC) | 0)] = 1; for (let i = 0; i < landCell.length; i++) LAND_CELLS += landCell[i]; })();
+let fogDirty = true;
+function fogOf(p) { if (!p.fog || p.fog.length !== FGW * FGH) p.fog = new Uint8Array(FGW * FGH); return p.fog; }
+function fogReveal(p) {   // 걷는 사람 둘레 5칸(≈20타일)을 밝혀요
+  const f = fogOf(p), cx = Math.floor(p.x / TS / FC), cy = Math.floor(p.y / TS / FC); if (p.fogAt === cx + ',' + cy) return; p.fogAt = cx + ',' + cy;
+  for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) { if (dx * dx + dy * dy > 27) continue; const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= FGW || y >= FGH) continue; const i = y * FGW + x; if (!f[i]) { f[i] = 1; if (landCell[i]) p.fogN = (p.fogN || 0) + 1; fogDirty = true; } }
+}
+function fogCount(p) { if (p.fogN == null) { let n = 0; const f = fogOf(p); for (let i = 0; i < f.length; i++) if (f[i] && landCell[i]) n++; p.fogN = n; } return p.fogN; }
+function fogPct(p) { return Math.min(100, Math.floor(fogCount(p) * 100 / LAND_CELLS)); }
+function fogPack(f) { let s = ''; for (let i = 0; i < f.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (f[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); }
+function fogUnpack(str) { const f = new Uint8Array(FGW * FGH); try { const s = atob(str); for (let i = 0; i < s.length; i++) { const b = s.charCodeAt(i); for (let k = 0; k < 8; k++) if (b & (1 << k) && i * 8 + k < f.length) f[i * 8 + k] = 1; } } catch (e) { } return f; }
+let fogCv = null, fogKey = '';
+function fogCanvas() {   // 지금 보는 사람(선생님 화면이면 모두 합쳐서)의 안개
+  const hs = humanSlot(), list = hs >= 0 ? [S.players[hs]] : S.players; const key = list.map(function (p) { return p.id; }).join();
+  if (!fogCv) { fogCv = mkc(FGW, FGH); fogDirty = true; }
+  if (fogDirty || key !== fogKey) {
+    fogKey = key; fogDirty = false; const g = fogCv.getContext('2d'), im = g.createImageData(FGW, FGH), fs = list.map(fogOf);
+    for (let i = 0; i < FGW * FGH; i++) { let seen = false; for (let k = 0; k < fs.length; k++) if (fs[k][i]) { seen = true; break; } const o = i * 4; im.data[o] = 74; im.data[o + 1] = 54; im.data[o + 2] = 30; im.data[o + 3] = seen ? 0 : 150; }
+    g.putImageData(im, 0, 0);
+  }
+  return fogCv;
+}
+/* 미니맵: 내 둘레만 크게 보여 줘요(전체는 🗺️ 지도) */
 const mm = document.getElementById('mm'); const mmc = mm ? mm.getContext('2d') : null;
 let mmBase = null;
+const MMCOL = [[44, 118, 180], [70, 172, 213], [121, 184, 79], [236, 216, 162], [207, 168, 106], [211, 175, 88], [88, 180, 221], [138, 127, 110], [169, 118, 60]];
 function buildMini() {
-  mmBase = mkc(GW, GH); const g = mmBase.getContext('2d'); const col = ['#2c76b4', '#46acd5', '#79b84f', '#ecd8a2', '#cfa86a', '#d3af58', '#58b4dd', '#8a7f6e', '#a9763c'];
-  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { g.fillStyle = col[terr[ty * GW + tx]]; g.fillRect(tx, ty, 1, 1); }
+  mmBase = mkc(GW, GH); const g = mmBase.getContext('2d'), im = g.createImageData(GW, GH);
+  for (let i = 0; i < GW * GH; i++) { const c = MMCOL[terr[i]], o = i * 4; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255; }
+  g.putImageData(im, 0, 0);
   WOBJ.forEach(function (o) { if (o.k === 'tree') { g.fillStyle = '#4a9440'; g.fillRect(Math.floor(o.x / TS), Math.floor(o.y / TS) - 1, 1, 1); } else if (o.k === 'mtn') { g.fillStyle = '#9a8f78'; g.fillRect(Math.floor(o.x / TS) - 1, Math.floor(o.y / TS) - 2, 3, 2); } });
 }
+function drawMapTo(ctx, w, hh, sx, sy, sw, sh, fog) {   // 지도의 (sx,sy,sw,sh) 타일 영역을 그려요
+  if (!mmBase) buildMini(); const k = w / sw, kx = k * TS, ky = hh / sh * TS;
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(mmBase, sx, sy, sw, sh, 0, 0, w, hh);
+  if (fog) { ctx.imageSmoothingEnabled = true; ctx.drawImage(fogCanvas(), sx / FC, sy / FC, sw / FC, sh / FC, 0, 0, w, hh); }
+  return function (x, y) { return [(x / TS - sx) * k, (y / TS - sy) * hh / sh]; };
+}
 function drawMini() {
-  if (!mmc || !mm.offsetParent) return; if (!mmBase) buildMini(); const w = mm.width, hh = mm.height, k = w / W;
-  mmc.imageSmoothingEnabled = true; mmc.drawImage(mmBase, 0, 0, w, hh);
-  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { mmc.fillStyle = '#d62828'; mmc.beginPath(); mmc.arc(cn.x * k, cn.y * k, 4, 0, 7); mmc.fill(); }
-  NODES.forEach(function (n) { mmc.fillStyle = '#fff'; mmc.fillRect(n.x * k - 1, n.y * k - 1, 3, 3); });
-  S.players.forEach(function (p) { mmc.fillStyle = p.color; mmc.beginPath(); mmc.arc(p.x * k, p.y * k, p.id === humanSlot() ? 4.5 : 3, 0, 7); mmc.fill(); if (p.id === humanSlot()) { mmc.strokeStyle = '#fff'; mmc.lineWidth = 1.5; mmc.stroke(); } });
+  if (!mmc || !mm.offsetParent) return; const w = mm.width, hh = mm.height, sw = 118, sh = Math.round(sw * hh / w);
+  const p = human(), tx = p.x / TS, ty = p.y / TS; const sx = clamp(Math.round(tx - sw / 2), 0, GW - sw), sy = clamp(Math.round(ty - sh / 2), 0, GH - sh);
+  const m = drawMapTo(mmc, w, hh, sx, sy, sw, sh, true);
+  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); mmc.fillStyle = '#d62828'; mmc.beginPath(); mmc.arc(q[0], q[1], 4, 0, 7); mmc.fill(); }
+  NODES.forEach(function (n) { const q = m(n.x, n.y); if (q[0] < 0 || q[1] < 0 || q[0] > w || q[1] > hh) return; mmc.fillStyle = '#fff'; mmc.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); });
+  S.players.forEach(function (p) { const q = m(p.x, p.y); if (q[0] < -4 || q[1] < -4 || q[0] > w + 4 || q[1] > hh + 4) return; mmc.fillStyle = p.color; mmc.beginPath(); mmc.arc(q[0], q[1], p.id === humanSlot() ? 4.5 : 3, 0, 7); mmc.fill(); if (p.id === humanSlot()) { mmc.strokeStyle = '#fff'; mmc.lineWidth = 1.5; mmc.stroke(); } });
 }

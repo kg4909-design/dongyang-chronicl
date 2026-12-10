@@ -1,29 +1,49 @@
 /* ===================== 월드: 32px 타일 지도 + 코드로 그린 도트 그림 =====================
    - 좌표는 예전과 같은 '월드 단위'(3200x1900). 타일 1칸 = 32 단위, 도트 1개 = 2 단위.
    - 그림(스프라이트)은 전부 이 파일의 함수가 코드로 그려요. 나중에 이미지로 바꾸려면 SPR 에서 꺼내 쓰는 곳만 바꾸면 돼요. */
-const WS = 2.5;                                  // 옛 지도(3200x1900)를 이만큼 키워서 마을 사이를 넓혔어요
-const W = 3200 * WS, H = 1900 * WS, TS = 32, GW = Math.ceil(W / TS), GH = Math.ceil(H / TS);
-const LAND = {
-  cn: [[0, 40], [760, 40], [900, 140], [960, 260], [940, 380], [880, 480], [940, 560], [1010, 620], [1100, 650], [1170, 700], [1160, 780], [1090, 800], [1020, 830], [1000, 920], [1040, 1020], [1000, 1140], [900, 1270], [760, 1400], [560, 1520], [300, 1600], [0, 1620]],
-  kr: [[1260, 40], [1900, 40], [1930, 220], [1850, 340], [1760, 440], [1720, 560], [1740, 680], [1790, 800], [1800, 920], [1760, 1040], [1690, 1130], [1620, 1210], [1540, 1250], [1460, 1245], [1400, 1190], [1380, 1110], [1385, 1030], [1350, 950], [1360, 860], [1335, 780], [1345, 700], [1330, 620], [1300, 540], [1260, 450], [1230, 330], [1240, 200]],
-  jp: [[2080, 1000], [2160, 960], [2200, 900], [2260, 860], [2340, 800], [2420, 730], [2500, 640], [2580, 560], [2680, 480], [2780, 400], [2860, 380], [2900, 440], [2880, 540], [2820, 640], [2760, 740], [2680, 830], [2580, 900], [2480, 940], [2380, 990], [2300, 1040], [2230, 1100], [2150, 1130], [2070, 1110], [2030, 1060]]
+/* ===================== 월드: 실제 동아시아 지도(32px 타일) + 코드로 그린 도트 그림 =====================
+   - 해안선·강은 Natural Earth 10m(퍼블릭 도메인)을 줄인 geo.js 를 써요. 도구: tools/make_geo.py
+   - 경도·위도를 월드 단위로 바꿔요: 경도 1° = KX, 위도 1° = KY. 타일 1칸 = 32 단위, 도트 1개 = 2 단위.
+   - 그림(스프라이트)은 전부 이 파일의 함수가 코드로 그려요. 나중에 이미지로 바꾸려면 SPR 에서 꺼내 쓰는 곳만 바꾸면 돼요. */
+const KX = 632, KY = 800;      // 위도 38° 근처에서 가로:세로 = cos38° ≈ 0.79 가 되도록
+const LON0 = GEO.box[0], LON1 = GEO.box[1], LAT0 = GEO.box[2], LAT1 = GEO.box[3];
+const W = Math.round((LON1 - LON0) * KX), H = Math.round((LAT1 - LAT0) * KY), TS = 32, GW = Math.ceil(W / TS), GH = Math.ceil(H / TS);
+function ll2xy(lon, lat) { return [(lon - LON0) * KX, (LAT1 - lat) * KY]; }
+function xy2ll(x, y) { return [LON0 + x / KX, LAT1 - y / KY]; }
+function geoDecode(a) { const out = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { if (i === 0) { x = a[0]; y = a[1]; } else { x += a[i]; y += a[i + 1]; } out.push(ll2xy(x / 100, y / 100)); } return out; }
+/* 마을의 실제 위치(경도, 위도). 안시성·귀주·벽란도·만리장성(산해관)은 대략의 위치예요 */
+const NODE_LL = {
+  pyeongyang: [125.75, 39.02], anshi: [122.70, 40.85], guiju: [125.25, 39.98], baekdu: [128.08, 42.00], byeokran: [126.40, 37.88], gaegyeong: [126.55, 37.97],
+  hanyang: [126.98, 37.57], gyeongju: [129.21, 35.84], ganghwa: [126.45, 37.70], cheonghae: [126.75, 34.31], hansan: [128.47, 34.77],
+  changan: [108.94, 34.27], zhongyuan: [113.60, 34.75], beijing: [116.40, 39.90], shandong: [120.75, 37.82], greatwall: [119.77, 40.00],
+  hakata: [130.40, 33.59], nara: [135.80, 34.69], kyoto: [135.77, 35.01], kamakura: [139.55, 35.32], edo: [139.77, 35.68]
 };
-const ISL = [[1292, 840, 80, 52], [1440, 1295, 80, 52], [1645, 1295, 80, 52], [2960, 300, 90, 60], [700, 1700, 96, 60]];
-const RIVERS = [
-  { y: 1, p: [[0, 600], [200, 540], [360, 620], [480, 520], [600, 640], [720, 760], [860, 700], [960, 690], [1100, 660]] },
-  { y: 0, p: [[1750, 262], [1640, 250], [1560, 232], [1460, 250], [1360, 290], [1240, 330]] },
-  { y: 0, p: [[1780, 820], [1700, 850], [1620, 870], [1540, 884], [1440, 850], [1350, 835]] },
-  { y: 0, p: [[1700, 480], [1600, 515], [1520, 535], [1430, 560], [1325, 595]] }
+/* 만리장성(명나라 때 길을 대략 따라가요) */
+const WALL_LL = [[119.77, 40.0], [119.3, 40.4], [118.2, 40.65], [117.3, 40.7], [116.5, 40.5], [116.05, 40.35], [115.6, 40.5], [114.9, 40.8], [114.3, 40.7], [113.6, 40.55], [113.0, 40.4], [112.3, 40.3], [111.6, 40.0], [111.0, 39.5], [110.8, 39.0], [110.2, 38.6], [109.4, 38.3], [108.4, 37.8], [107.4, 37.6], [106.2, 37.9]];
+/* 큰 산줄기(대략): 백두대간·낭림·일본 알프스·타이항·친링 등 */
+const RIDGE_LL = [
+  [[128.05, 42.0], [127.5, 41.0], [127.3, 40.0], [127.4, 39.3], [128.1, 38.6], [128.4, 38.2], [128.7, 37.8], [128.85, 37.0], [128.5, 36.5], [128.0, 36.0], [127.7, 35.4]],
+  [[126.6, 41.3], [126.3, 40.3], [126.0, 39.7]], [[127.6, 37.5], [127.2, 36.7]],
+  [[137.6, 36.7], [137.8, 36.0], [138.2, 35.5], [138.0, 35.0]], [[140.4, 40.2], [140.7, 39.0], [140.9, 37.8]], [[141.5, 43.2], [142.4, 42.5]],
+  [[112.5, 40.5], [113.4, 39.0], [113.8, 37.5], [113.2, 36.0], [112.8, 35.3]], [[106.8, 34.2], [108.5, 33.9], [110.2, 34.0], [111.6, 33.9], [113.0, 33.6]],
+  [[117.5, 40.6], [119.0, 40.6]], [[122.8, 40.9], [124.0, 40.6], [125.0, 40.4]], [[127.0, 43.2], [128.5, 44.0], [130.5, 44.6]], [[129.0, 47.8], [130.5, 48.8]],
+  [[121.2, 49.5], [120.4, 47.5], [119.2, 45.5], [118.5, 43.8]], [[114.5, 45.0], [116.0, 44.0]], [[106.5, 36.5], [106.0, 35.5]], [[119.5, 36.0], [120.6, 36.2]]
 ];
-const WALL = [[90, 310], [250, 255], [400, 275], [520, 232], [680, 205], [860, 185]];
-const MOUNTS = [[80, 300], [150, 390], [60, 520], [120, 650], [330, 150], [980, 140], [1790, 560], [1770, 700], [1700, 800], [1680, 880], [2300, 840], [2480, 700], [2640, 600], [2200, 1000], [420, 1200], [250, 1400], [720, 1250]];
-
-(function scaleWorld() {
-  NODES.forEach(function (n) { n.x = Math.round(n.x * WS); n.y = Math.round(n.y * WS); });
-  Object.keys(LAND).forEach(function (k) { LAND[k].forEach(function (p) { p[0] *= WS; p[1] *= WS; }); });
-  ISL.forEach(function (e) { for (let i = 0; i < 4; i++) e[i] *= WS; });
-  RIVERS.forEach(function (r) { r.p.forEach(function (p) { p[0] *= WS; p[1] *= WS; }); });
-  WALL.forEach(function (p) { p[0] *= WS; p[1] *= WS; }); MOUNTS.forEach(function (p) { p[0] *= WS; p[1] *= WS; });
+const ISL = [];     // 섬 마을(강화·청해진·한산)이 있는 곳은 작은 섬 하나를 더 보태요
+const RIVERS = GEO.rivers.map(function (r) { return { y: r.w, p: geoDecode(r.p) }; });
+const WALL = WALL_LL.map(function (q) { return ll2xy(q[0], q[1]); });
+const MIN_TOWN = 440, MIN_LM = 300;     // 마을끼리 너무 붙지 않게 하는 최소 간격(월드 단위)
+(function placeNodes() {
+  NODES.forEach(function (n) { const ll = NODE_LL[n.id], p = ll2xy(ll[0], ll[1]); n.x = p[0]; n.y = p[1]; n.lon = ll[0]; n.lat = ll[1]; });
+  for (let it = 0; it < 120; it++) {   // 가까운 마을은 서로 조금씩 밀어 내요
+    let moved = false;
+    for (let i = 0; i < NODES.length; i++) for (let j = i + 1; j < NODES.length; j++) {
+      const a = NODES[i], b = NODES[j], need = (a.t === 'town' && b.t === 'town') ? MIN_TOWN : MIN_LM; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= need) continue; if (d < 1) { dx = 1; dy = 0; d = 1; } const push = (need - d) / 2 + 0.5; a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push; moved = true;
+    }
+    if (!moved) break;
+  }
+  NODES.forEach(function (n) { n.x = Math.round(n.x); n.y = Math.round(n.y); if (n.island) ISL.push([n.x, n.y + 30, 130, 84]); });
 })();
 /* 타일 종류 */
 const T = { DEEP: 0, SHAL: 1, GRASS: 2, SAND: 3, ROAD: 4, RIVY: 5, RIVB: 6, WALL: 7, BRIDGE: 8 };
@@ -53,12 +73,21 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
 /* ---------- 지형 만들기 ---------- */
 (function buildTerrain() {
   const rng = mkRng(20261210);
-  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) {
-    const x = tx * TS + 16, y = ty * TS + 16;
-    let land = pip(x, y, LAND.cn) || pip(x, y, LAND.kr) || pip(x, y, LAND.jp);
-    if (!land) for (let i = 0; i < ISL.length; i++) { const e = ISL[i]; const dx = (x - e[0]) / e[2], dy = (y - e[1]) / e[3]; if (dx * dx + dy * dy <= 1) { land = true; break; } }
-    terr[ty * GW + tx] = land ? T.GRASS : T.DEEP;
+  // 땅: 실제 해안선을 1타일=1픽셀 캔버스에 그려서 바다/땅을 가려요(구멍=호수는 evenodd)
+  {
+    const cv = document.createElement('canvas'); cv.width = GW; cv.height = GH; const g = cv.getContext('2d', { willReadFrequently: true });
+    const trace = function (poly) { poly.forEach(function (ring) { const pts = geoDecode(ring); g.moveTo(pts[0][0] / TS, pts[0][1] / TS); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] / TS, pts[i][1] / TS); g.closePath(); }); };
+    g.fillStyle = '#fff'; g.beginPath(); GEO.land.forEach(trace); g.fill('evenodd');
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); GEO.lakes.forEach(trace); g.fill('evenodd'); g.globalCompositeOperation = 'source-over';
+    ISL.forEach(function (e) { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(e[0] / TS, e[1] / TS, e[2] / TS, e[3] / TS, 0, 0, 7); g.fill(); });
+    const px = g.getImageData(0, 0, GW, GH).data;
+    for (let i = 0; i < GW * GH; i++) terr[i] = px[i * 4 + 3] >= 110 ? T.GRASS : T.DEEP;
   }
+  // 마을이 바다 위에 있으면 가까운 땅으로 옮겨요
+  NODES.forEach(function (n) {
+    let c = tileOf(n); if (inB(c.cx, c.cy) && terr[c.cy * GW + c.cx] >= T.GRASS) return;
+    for (let r = 1; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const tx = c.cx + dx, ty = c.cy + dy; if (inB(tx, ty) && terr[ty * GW + tx] >= T.GRASS) { n.x = tx * TS + 16; n.y = ty * TS + 16; return; } }
+  });
   // 강
   RIVERS.forEach(function (r) {
     for (let i = 0; i < r.p.length - 1; i++) {
@@ -70,14 +99,14 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
       }
     }
   });
-  // 만리장성(8칸마다 성문 틈)
+  // 만리장성(26칸마다 4칸짜리 성문 틈)
   let wc = 0;
   for (let i = 0; i < WALL.length - 1; i++) {
     const a = WALL[i], b = WALL[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 10);
     for (let k = 0; k <= n; k++) {
       const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
       if (!inB(tx, ty)) continue; const id = ty * GW + tx; if (terr[id] === T.WALL) continue;
-      if (terr[id] >= T.GRASS) { terr[id] = T.WALL; blk[id] = 1; wc++; }
+      if (terr[id] >= T.GRASS && terr[id] !== T.RIVY && terr[id] !== T.RIVB) { wc++; if (wc % 26 < 4) continue; terr[id] = T.WALL; blk[id] = 1; }
     }
   }
   // 바닷가 모래 + 얕은 바다
@@ -92,23 +121,28 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     const c = tileOf(n);
     for (let ty = c.cy - 1; ty <= c.cy + 3; ty++) for (let tx = c.cx - 2; tx <= c.cx + 2; tx++) { if (!inB(tx, ty)) continue; const id = ty * GW + tx; if (terr[id] >= T.GRASS) { terr[id] = T.ROAD; blk[id] = 0; } }
   });
-  // 산
-  MOUNTS.forEach(function (m) {
-    const tx = Math.floor(m[0] / TS) - 1, ty = Math.floor(m[1] / TS);
-    for (let i = 0; i < NODES.length; i++) { const c = tileOf(NODES[i]); if (Math.abs(c.cx - tx - 1) < 7 && c.cy - ty < 6 && ty - c.cy < 6) return; }
-    for (let dy = -1; dy <= 0; dy++) for (let dx = 0; dx < 3; dx++) { if (!inB(tx + dx, ty + dy)) return; const c = terr[(ty + dy) * GW + tx + dx]; if (c !== T.GRASS && c !== T.SAND) return; }
-    for (let dy = -1; dy <= 0; dy++) for (let dx = 0; dx < 3; dx++) blk[(ty + dy) * GW + tx + dx] = 1;
-    WOBJ.push({ k: 'mtn', x: (tx + 1.5) * TS, y: (ty + 1) * TS, v: (tx + ty) & 1 });
-  });
-  // 산줄기(소리 없이 땅이 넓어졌으니 산도 더 심어요)
+  // 산줄기: 실제 큰 산맥을 따라 산을 놓아요(곳곳에 고갯길을 비워 둬요)
   const nearNodeT = function (tx, ty, rx, ry) { for (let i = 0; i < NODES.length; i++) { const c = tileOf(NODES[i]); if (Math.abs(c.cx - tx) < rx && Math.abs(c.cy - ty) < ry) return true; } return false; };
-  for (let a = 0; a < 700; a++) {
-    const tx = 2 + ((rng() * (GW - 8)) | 0), ty = 3 + ((rng() * (GH - 8)) | 0);
-    if (vnoise(tx * 0.06, ty * 0.06, 11) < 0.6 || rng() < 0.55 || nearNodeT(tx + 1, ty, 11, 9)) continue;
-    let ok = true; for (let dy = -2; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 3; dx++) { if (!inB(tx + dx, ty + dy)) { ok = false; break; } const id = (ty + dy) * GW + tx + dx; if (terr[id] !== T.GRASS || blk[id]) { ok = false; break; } }
-    if (!ok) continue;
+  const putMtn = function (tx, ty) {
+    if (nearNodeT(tx + 1, ty, 9, 7)) return false;
+    for (let dy = -1; dy <= 0; dy++) for (let dx = 0; dx < 3; dx++) { if (!inB(tx + dx, ty + dy)) return false; const c = terr[(ty + dy) * GW + tx + dx]; if ((c !== T.GRASS && c !== T.SAND) || blk[(ty + dy) * GW + tx + dx]) return false; }
     for (let dy = -1; dy <= 0; dy++) for (let dx = 0; dx < 3; dx++) blk[(ty + dy) * GW + tx + dx] = 1;
-    WOBJ.push({ k: 'mtn', x: (tx + 1.5) * TS, y: (ty + 1) * TS, v: (tx * 3 + ty) & 1 });
+    WOBJ.push({ k: 'mtn', x: (tx + 1.5) * TS, y: (ty + 1) * TS, v: (tx + ty) & 1 }); return true;
+  };
+  RIDGE_LL.forEach(function (ridge) {
+    const pts = ridge.map(function (q) { return ll2xy(q[0], q[1]); });
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 150));
+      for (let k = 0; k <= n; k++) {
+        if (rng() < 0.22) continue;   // 고갯길
+        const x = a[0] + (b[0] - a[0]) * k / n + (rng() - 0.5) * 110, y = a[1] + (b[1] - a[1]) * k / n + (rng() - 0.5) * 110;
+        putMtn(Math.floor(x / TS) - 1, Math.floor(y / TS));
+      }
+    }
+  });
+  for (let a = 0; a < 6500; a++) {   // 나머지는 곳곳의 언덕(노이즈로 모여서)
+    const tx = 2 + ((rng() * (GW - 8)) | 0), ty = 3 + ((rng() * (GH - 8)) | 0);
+    if (vnoise(tx * 0.06, ty * 0.06, 11) < 0.62 || rng() < 0.55) continue; putMtn(tx, ty);
   }
   // 마을 건물 칸(시대마다 그림만 바뀌고 자리는 같아요)
   const SLOTS = [['main', -2, -2, 4], ['h', -5, 0, 2], ['h', 4, 0, 2], ['h', -5, 3, 2], ['h', 4, 3, 2]];
@@ -132,11 +166,11 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
   // 유적 문(지역마다 하나): 마을에서 먼 들판에 세우고 길로 이어요
   const RUINZ = [];
   ['cn', 'kr', 'jp'].forEach(function (reg) {
-    const poly = LAND[reg]; let minx = 1e9, maxx = 0, miny = 1e9, maxy = 0; poly.forEach(function (q) { minx = Math.min(minx, q[0]); maxx = Math.max(maxx, q[0]); miny = Math.min(miny, q[1]); maxy = Math.max(maxy, q[1]); });
+    const rn = NODES.filter(function (n) { return n.reg === reg && n.t === 'town'; });
     for (let a = 0; a < 800; a++) {
-      const tx = Math.floor((minx + rng() * (maxx - minx)) / TS), ty = Math.floor((miny + rng() * (maxy - miny)) / TS);
+      const sn = tileOf(rn[(rng() * rn.length) | 0]), tx = sn.cx + Math.round((rng() - 0.5) * 70), ty = sn.cy + Math.round((rng() - 0.5) * 60);
       if (!inB(tx - 2, ty - 1) || !inB(tx + 2, ty + 3)) continue;
-      const px0 = tx * TS + 16, py0 = ty * TS + 16; if (!pip(px0, py0, poly)) continue;
+      const px0 = tx * TS + 16, py0 = ty * TS + 16;
       let ok = true; for (let dy = -1; dy <= 3 && ok; dy++) for (let dx = -2; dx <= 2; dx++) { const id = (ty + dy) * GW + tx + dx; if (terr[id] !== T.GRASS || blk[id]) { ok = false; break; } }
       if (!ok) continue;
       let nd = 1e9, near = null; NODES.forEach(function (n) { const d = Math.hypot(n.x - px0, n.y - py0); if (d < nd) { nd = d; near = n; } });
@@ -157,7 +191,7 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
   }
   pts.forEach(function (a) {
     const near = pts.filter(function (b) { return b !== a; }).sort(function (p, q) { return Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y); });
-    let made = 0; for (let i = 0; i < near.length && made < 2; i++) { if (Math.hypot(near[i].x - a.x, near[i].y - a.y) > 900 * WS) break; const before = Object.keys(edges).length; addRoad(a, near[i]); if (Object.keys(edges).length > before) made++; }
+    let made = 0; for (let i = 0; i < near.length && made < 2; i++) { if (Math.hypot(near[i].x - a.x, near[i].y - a.y) > 3700) break; const before = Object.keys(edges).length; addRoad(a, near[i]); if (Object.keys(edges).length > before) made++; }
   });
   RUINZ.forEach(function (r) { const nn = NODEMAP[r.near], c = tileOf(nn); const path = pathTiles(c.cx, c.cy + 2, r.tx, r.ty + 2, true); if (path) path.forEach(function (id) { const t = terr[id]; if (t === T.GRASS || t === T.SAND) terr[id] = T.ROAD; else if (t === T.RIVY || t === T.RIVB) terr[id] = T.BRIDGE; }); });
   // 숲(길·마을 주변은 비워요)
@@ -166,8 +200,8 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     const id = ty * GW + tx; if (terr[id] !== T.GRASS || blk[id]) continue;
     let tooNear = false; for (let i = 0; i < NODES.length; i++) { const c = tileOf(NODES[i]); if (Math.abs(c.cx - tx) < 8 && Math.abs(c.cy - ty) < 7) { tooNear = true; break; } } if (tooNear || nearRoad(tx, ty, 1)) continue;
     let nearRuin = false; for (let i = 0; i < RUINZ.length; i++) if (Math.abs(RUINZ[i].tx - tx) < 6 && Math.abs(RUINZ[i].ty - ty) < 6) { nearRuin = true; break; } if (nearRuin) continue;
-    const nz = vnoise(tx * 0.16, ty * 0.16, 7), dense = nz > 0.6 && rng() < 0.62, lone = rng() < 0.012;
-    if (dense || lone) { blk[id] = 1; const reg = tx < 40 ? 'cn' : tx < 68 ? 'kr' : 'jp'; WOBJ.push({ k: 'tree', x: tx * TS + 16, y: (ty + 1) * TS, v: (reg === 'kr' || rng() < 0.3) ? 1 : 0 }); }
+    const nz = vnoise(tx * 0.16, ty * 0.16, 7), dense = nz > 0.6 && rng() < 0.4, lone = rng() < 0.012;
+    if (dense || lone) { blk[id] = 1; const lonT = LON0 + tx * TS / KX, latT = LAT1 - ty * TS / KY, reg = (lonT > 124 || latT > 43) ? 'kr' : 'cn'; WOBJ.push({ k: 'tree', x: tx * TS + 16, y: (ty + 1) * TS, v: (reg === 'kr' || rng() < 0.3) ? 1 : 0 }); }
   }
   // 바다 쪽 가장자리·월드 경계
   for (let tx = 0; tx < GW; tx++) { blk[tx] = blk[tx] || 0; }
@@ -178,13 +212,14 @@ function costOf(c) { return c === T.ROAD || c === T.BRIDGE ? 0.6 : c === T.GRASS
 function heapPush(h, f, id) { h.push([f, id]); let i = h.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; const t = h[p]; h[p] = h[i]; h[i] = t; i = p; } }
 function heapPop(h) { const top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { let l = i * 2 + 1, r = l + 1, m = i; if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; const t = h[m]; h[m] = h[i]; h[i] = t; i = m; } } return top; }
 /* 타일 번호 목록 반환. landOnly=true 면 바다 제외·4방향(길 만들기용). 못 가면 null */
-function pathTiles(sx, sy, gx, gy, landOnly) {
+function pathTiles(sx, sy, gx, gy, landOnly, cap) {
   if (!inB(sx, sy) || !inB(gx, gy)) return null;
   const g = PF.g, par = PF.par, st = PF.st, heap = PF.heap; g.fill(1e9); st.fill(0); heap.length = 0;
   const s = sy * GW + sx, goal = gy * GW + gx; g[s] = 0; par[s] = -1; heapPush(heap, 0, s);
   const D = landOnly ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-  let best = s, bestH = 1e9;
+  let best = s, bestH = 1e9, exp = 0; const lim = cap || 1e9;
   while (heap.length) {
+    if (++exp > lim) break;
     const cur = heapPop(heap)[1]; if (st[cur]) continue; st[cur] = 1;
     const cx = cur % GW, cy = (cur / GW) | 0;
     const hh = Math.hypot(cx - gx, cy - gy); if (hh < bestH) { bestH = hh; best = cur; }
@@ -211,7 +246,7 @@ function findPath(x0, y0, x1, y1) {
   let gx = Math.floor(x1 / TS), gy = Math.floor(y1 / TS);
   if (!inB(sx, sy)) return [];
   if (walkable(x0, y0) && walkable(x1, y1) && clearLine(x0, y0, x1, y1)) return [{ x: x1, y: y1 }];
-  const ids = pathTiles(sx, sy, clamp(gx, 0, GW - 1), clamp(gy, 0, GH - 1), false); if (!ids || ids.length < 2) return [];
+  const ids = pathTiles(sx, sy, clamp(gx, 0, GW - 1), clamp(gy, 0, GH - 1), false, 90000); if (!ids || ids.length < 2) return [];
   let pts = ids.map(function (id) { return { x: (id % GW) * TS + 16, y: ((id / GW) | 0) * TS + 16 }; });
   const lastTile = ids[ids.length - 1], reached = (lastTile % GW === gx && ((lastTile / GW) | 0) === gy);
   pts[0] = { x: x0, y: y0 }; if (reached && walkable(x1, y1)) pts[pts.length - 1] = { x: x1, y: y1 };
