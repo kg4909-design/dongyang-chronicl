@@ -5,7 +5,7 @@ const REGCOL = { kr: 0x3d6a8a, cn: 0xb8392e, jp: 0x4a4a56 };
 const canvas = $('gl'); let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { const d = document.createElement('div'); d.id = 'nogl'; d.innerHTML = '<b style="font-size:20px">🏯 3D 화면을 켤 수 없어요</b><span>지금 보는 화면(미리보기 등)에서는 3D가 지원되지 않아요.<br>파일을 내려받아 <b>크롬</b>에서 열어 주세요.</span><a class="tb" href="classic.html" style="display:inline-block">🕹️ 2D 버전으로 하기</a>'; document.body.appendChild(d); throw e; }
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.2, 400);
 const FOGC = new THREE.Color(0xd9ecf7); scene.background = FOGC.clone(); scene.fog = new THREE.Fog(FOGC, 45, 175);
-scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x8a8a40, 1.0)); const sun = new THREE.DirectionalLight(0xffdfa0, 1.25); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xd6ecff, 0x9a9a4c, 1.18)); const sun = new THREE.DirectionalLight(0xffe0a8, 1.4); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
 const TG = (function () { const d = new Uint8Array([150, 205, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const GLN = 'vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h3(vec3(i,1.)).x,b=h3(vec3(i+vec2(1,0),1.)).x,c=h3(vec3(i+vec2(0,1),1.)).x,d=h3(vec3(i+vec2(1,1),1.)).x;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}';
 const mTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG });
