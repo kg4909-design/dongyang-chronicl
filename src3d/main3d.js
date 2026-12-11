@@ -496,8 +496,8 @@ function step(dt) {
   if (G3.jumpEdge) { G3.jumpEdge = false; if (okJ && G3.climb) { G3.climb = false; G3.air = true; G3.vy = 6.2; G3.glide = false; G3.vx = -Math.sin(G3.face) * 3.2; G3.vz = -Math.cos(G3.face) * 3.2; } else if (okJ) { if (!G3.air) { G3.air = true; G3.vy = 8.6; G3.glide = false; } else if (!G3.glide) { if (ccg && ccg.sta > 8 && !(ccg.staLock > 0)) { G3.glide = true; G3.vy = Math.max(G3.vy, 0); } else if (ccg) ccg.staFlash = 0.6; } else G3.glide = false; } }
   const jm = Math.hypot(G3.jx || 0, G3.jz || 0), spr = !!(ccg && jm > 0.92 && !G3.air && !G3.climb && !G3.glide && G3.swim < 0.3 && G3.wade < 0.5 && !G3.dead && G3.intro >= 1 && (G3.stuck == null || G3.stuck > 0.3) && ccg.sta > 4 && !(ccg.staLock > 0) && !ccg.guard && ccg.rollT <= 0);
   if (ccg) { ccg.sprint = spr; if (spr) { ccg.sta -= 14 * dt; if (ccg.sta <= 0) { ccg.sta = 0; ccg.staLock = 1.5; ccg.sprint = false; } } }   /* 조이스틱을 끝까지 밀면 전력 질주(스태미나 소모) */
-  G3.sprint = spr && !(ccg && ccg.sprint === false);
-  const sp = 5.4 * (G3.sprint ? 1.4 : 1) * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
+  G3.sprint = spr && !G3.ride && !(ccg && ccg.sprint === false);
+  const sp = 5.4 * (G3.ride ? 1.85 : G3.sprint ? 1.4 : 1) * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
   let tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10));
   if (G3.glide) { const hasIn = m > 0.05 && ok, gx = hasIn ? wx : Math.sin(G3.face), gz = hasIn ? wz : Math.cos(G3.face); tvx = gx * 7.6; tvz = gz * 7.6; ac = Math.min(1, dt * 2.2); } G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); const _x0 = G3.x, _z0 = G3.z, _v0 = G3.spd;
   if (G3.sl) slideMove(dt); else if (G3.climb) climbMove(dt, wx, wz, m, ok, ccg); else { moveHero(dt); tryClimb(wx, wz, m, ok, ccg); }
@@ -521,15 +521,15 @@ function step(dt) {
   hero.position.set(G3.x, G3.y, G3.z); hero.rotation.y = G3.face; const sw = Math.sin(G3.walk) * 0.8 * G3.moving;
   if (HM.glb) { poseHero(dt); if (G3.swim > 0.02) swimPose(); heroCombatPose(dt); }
   else { HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving; }
-  animalUpdate(dt); combatFrame(dt);
+  horseUpdate(dt); animalUpdate(dt); combatFrame(dt);
   // 카메라
   const intro = Math.min(1, G3.intro), ease = intro * intro * (3 - 2 * intro), dist = G3.dist * (1.6 - 0.6 * ease) * (1 + 0.14 * Math.min(1, G3.spd / 5.4)) + (G3.glide ? 2.6 : 0), pit = G3.pitch * (0.35 + 0.65 * ease), cp = Math.cos(pit);
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
   { const hx = cx - tx, hz = cz - tz, hl = Math.hypot(hx, hz) || 1; let lim = 1;   // 나무 줄기가 카메라 길을 막으면 그만큼 가까이 당겨요(점점이 깨지는 것 방지)
-    for (let i = 0; i < TREES.length; i++) { const t = TREES[i], ox = t.x / TS - tx, oz = t.y / TS - tz; if (ox > hl + 1 || ox < -hl - 1 || oz > hl + 1 || oz < -hl - 1) continue; const u = (ox * hx + oz * hz) / (hl * hl); if (u < 0.15 || u > 1.02) continue; const pd = Math.hypot(ox - hx * u, oz - hz * u); if (pd < 0.75 && u < lim) lim = u; }
-    const want = lim >= 1 ? 1 : Math.max(0.35, lim - 0.12); G3.boom = G3.boom == null ? 1 : G3.boom + (want - G3.boom) * Math.min(1, dt * (want < G3.boom ? 12 : 2.5));
+    for (let i = 0; i < TREES.length; i++) { const t = TREES[i], ox = t.x / TS - tx, oz = t.y / TS - tz; if (ox > hl + 1 || ox < -hl - 1 || oz > hl + 1 || oz < -hl - 1) continue; const u = (ox * hx + oz * hz) / (hl * hl); if (u < 0.15 || u > 1.02) continue; const pd = Math.hypot(ox - hx * u, oz - hz * u); if (pd < 0.38 && u < lim) lim = u; }
+    const want = lim >= 1 ? 1 : Math.max(0.62, lim - 0.1); G3.boom = G3.boom == null ? 1 : G3.boom + (want - G3.boom) * Math.min(1, dt * (want < G3.boom ? 12 : 2.5));
     cx = tx + hx * G3.boom; cz = tz + hz * G3.boom; cy = ty + (cy - ty) * G3.boom; }
-  for (let f = 1; f > 0.25; f -= 0.1) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; break; } }
+  { let okc = false; for (let f = 1; f > 0.2; f -= 0.08) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; okc = true; break; } } if (!okc) { cx = tx + (cx - tx) * 0.2; cy = ty + (cy - ty) * 0.2 + 0.3; cz = tz + (cz - tz) * 0.2; } }
   const gc = hgt(cx, cz) + 0.9; if (cy < gc) cy = gc; const fv = 58 + 7 * Math.min(1, G3.spd / 5.4) + (G3.glide ? 7 : 0); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz); CUT.uCam.value.set(cx, cy, cz); CUT.uHero.value.set(G3.x, G3.y + 0.8, G3.z);
   sky.position.copy(camera.position); water.position.x = Math.round(camera.position.x / 8) * 8; water.position.z = Math.round(camera.position.z / 8) * 8; clouds.position.set(camera.position.x + G3.t * 0.8 % 400 - 200 * 0, 0, camera.position.z); clouds.children.forEach(function (c) { });

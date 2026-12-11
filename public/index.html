@@ -5182,6 +5182,11 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     let c = tileOf(n); if (inB(c.cx, c.cy) && terr[c.cy * GW + c.cx] >= T.GRASS) return;
     for (let r = 1; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const tx = c.cx + dx, ty = c.cy + dy; if (inB(tx, ty) && terr[ty * GW + tx] >= T.GRASS) { n.x = tx * TS + 16; n.y = ty * TS + 16; return; } }
   });
+  /* 마을 광장은 항상 물 밖 육지: 둘레 물 칸을 모래 땅으로 메운다(NPC·허수아비·집이 물에 잠기지 않게) */
+  NODES.forEach(function (n) {
+    if (n.t !== 'town') return; const c = tileOf(n);
+    for (let dy = -5; dy <= 7; dy++) for (let dx = -8; dx <= 8; dx++) { const tx = c.cx + dx, ty = c.cy + dy; if (inB(tx, ty) && terr[ty * GW + tx] < T.GRASS) terr[ty * GW + tx] = T.SAND; }
+  });
   // 강
   RIVERS.forEach(function (r) {
     for (let i = 0; i < r.p.length - 1; i++) {
@@ -5299,6 +5304,9 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     if (!did) break;
   }
   RUINZ.forEach(function (r) { const nn = NODEMAP[r.near], c = tileOf(nn); const path = pathTiles(c.cx, c.cy + 2, r.tx, r.ty + 2, true); if (path) path.forEach(function (id) { const t = terr[id]; if (t === T.GRASS || t === T.SAND) terr[id] = T.ROAD; else if (t === T.RIVY || t === T.RIVB) terr[id] = T.BRIDGE; }); });
+  /* 길을 2칸 폭으로: 오른쪽·아래 칸의 풀·모래도 길로(BotW처럼 한눈에 길이 보이게). 건물·막힌 칸은 건드리지 않아요 */
+  { const add = []; for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) { if (terr[ty * GW + tx] !== T.ROAD) continue; [[1, 0], [0, 1]].forEach(function (d) { const id = (ty + d[1]) * GW + tx + d[0], c = terr[id]; if ((c === T.GRASS || c === T.SAND) && !blk[id]) add.push(id); }); }
+    add.forEach(function (id) { terr[id] = T.ROAD; }); }
   // 숲(길·마을 주변은 비워요)
   const nearRoad = function (tx, ty, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (!inB(tx + dx, ty + dy)) continue; const c = terr[(ty + dy) * GW + tx + dx]; if (c === T.ROAD || c === T.BRIDGE) return true; } return false; };
   for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) {
@@ -6617,7 +6625,7 @@ function cbSpawn(camp, rng) {
   layout.forEach(function (tp, k) {
     for (let a = 0; a < 20; a++) {
       const ang = (k / layout.length) * 6.283 + (rng ? rng() : Math.random()) * 0.6, d = 50 + (rng ? rng() : Math.random()) * 50, x = camp.x + Math.cos(ang) * d, y = camp.y + Math.sin(ang) * d;
-      if (!walkable(x, y)) continue; const T0 = FTYPE[tp], f = { id: CB.foes.length + 1000 * (camp.id + 1) + k, type: tp, fk: camp.fac, x: x, y: y, hx: x, hy: y, hp: T0.hp, hpMax: T0.hp, st: 'idle', t: 0, wob: 0, flash: 0, camp: camp, face: 1, dead: 0, cd: 0, idleT: Math.random() * 2, aim: { x: 0, y: 1 }, stag: 0, bang: 0, vx: 0, vy: 0 };
+      const tt0 = terrAt(x, y); if (!walkable(x, y) || (tt0 !== T.GRASS && tt0 !== T.SAND && tt0 !== T.ROAD)) continue; const T0 = FTYPE[tp], f = { id: CB.foes.length + 1000 * (camp.id + 1) + k, type: tp, fk: camp.fac, x: x, y: y, hx: x, hy: y, hp: T0.hp, hpMax: T0.hp, st: 'idle', t: 0, wob: 0, flash: 0, camp: camp, face: 1, dead: 0, cd: 0, idleT: Math.random() * 2, aim: { x: 0, y: 1 }, stag: 0, bang: 0, vx: 0, vy: 0 };
       CB.foes.push(f); camp.foes.push(f); break;
     }
   });
@@ -7525,7 +7533,7 @@ function openMainMenu() {
   const T = S.view === 'teacher', three = !!window.__menu3d;
   const B = function (id, ic, t, sm) { return '<button class="btn big mnb" data-mn="' + id + '"><span class="mi">' + ic + '</span>' + t + (sm ? '<small>' + sm + '</small>' : '') + '</button>'; };
   showModal(card('☰ 메뉴', '지금 하던 게임은 자동으로 저장돼요',
-    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('guide', '🧭', '길 안내', '가까운 마을까지 자동으로') + B('emote', '😀', '표현하기', '이모티콘') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
+    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('guide', '🧭', '길 안내', '가까운 마을까지 자동으로') + (three ? B('ride', '🐴', window.__G3.G3.ride ? '말에서 내리기' : '말 타기', pl().horse ? '땅에서 훨씬 빨라요' : '마구간·들판에서 말을 구해요') : '') + B('emote', '😀', '표현하기', '이모티콘') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
     (three ? B('char', '🧑', '캐릭터 꾸미기', '이름·머리·피부색') : '') + B('set', '⚙️', '설정', '화질·난이도·조작') + B('help', '❓', '도움말', '조작법·게임 방법') + B('home', '🏠', '처음 화면으로', '저장·다시 시작') + '</div>' +
     '<div class="row"><button class="btn pri" data-act="close">▶ 게임으로 돌아가기</button></div>'));
 }
@@ -7562,7 +7570,7 @@ function openHome(step) {
 function mnAct(id) {
   const H = window.__menu3d, go = function (f) { closeModal(true); setTimeout(f, 30); };
   if (id === 'bag') go(openBag); else if (id === 'quest') go(openQuests); else if (id === 'map') go(openMap); else if (id === 'chron') go(openChron);
-  else if (id === 'emote') go(function () { $('emotePop').hidden = false; }); else if (id === 'guide') go(function () { if (window.__guide) window.__guide(); }); else if (id === 'char') go(function () { H.char(); }); else if (id === 'fuse') openFuse(); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
+  else if (id === 'emote') go(function () { $('emotePop').hidden = false; }); else if (id === 'ride') go(function () { if (window.__ride) window.__ride(); }); else if (id === 'guide') go(function () { if (window.__guide) window.__guide(); }); else if (id === 'char') go(function () { H.char(); }); else if (id === 'fuse') openFuse(); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
   else if (id === 'reload') { GSM.saveNow(); location.reload(); } else if (id === 'reset1') openHome(1); else if (id === 'reset2') GSM.reset();
 }
 $('mc').addEventListener('click', function (e) {
@@ -8266,6 +8274,11 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     let c = tileOf(n); if (inB(c.cx, c.cy) && terr[c.cy * GW + c.cx] >= T.GRASS) return;
     for (let r = 1; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const tx = c.cx + dx, ty = c.cy + dy; if (inB(tx, ty) && terr[ty * GW + tx] >= T.GRASS) { n.x = tx * TS + 16; n.y = ty * TS + 16; return; } }
   });
+  /* 마을 광장은 항상 물 밖 육지: 둘레 물 칸을 모래 땅으로 메운다(NPC·허수아비·집이 물에 잠기지 않게) */
+  NODES.forEach(function (n) {
+    if (n.t !== 'town') return; const c = tileOf(n);
+    for (let dy = -5; dy <= 7; dy++) for (let dx = -8; dx <= 8; dx++) { const tx = c.cx + dx, ty = c.cy + dy; if (inB(tx, ty) && terr[ty * GW + tx] < T.GRASS) terr[ty * GW + tx] = T.SAND; }
+  });
   // 강
   RIVERS.forEach(function (r) {
     for (let i = 0; i < r.p.length - 1; i++) {
@@ -8383,6 +8396,9 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     if (!did) break;
   }
   RUINZ.forEach(function (r) { const nn = NODEMAP[r.near], c = tileOf(nn); const path = pathTiles(c.cx, c.cy + 2, r.tx, r.ty + 2, true); if (path) path.forEach(function (id) { const t = terr[id]; if (t === T.GRASS || t === T.SAND) terr[id] = T.ROAD; else if (t === T.RIVY || t === T.RIVB) terr[id] = T.BRIDGE; }); });
+  /* 길을 2칸 폭으로: 오른쪽·아래 칸의 풀·모래도 길로(BotW처럼 한눈에 길이 보이게). 건물·막힌 칸은 건드리지 않아요 */
+  { const add = []; for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) { if (terr[ty * GW + tx] !== T.ROAD) continue; [[1, 0], [0, 1]].forEach(function (d) { const id = (ty + d[1]) * GW + tx + d[0], c = terr[id]; if ((c === T.GRASS || c === T.SAND) && !blk[id]) add.push(id); }); }
+    add.forEach(function (id) { terr[id] = T.ROAD; }); }
   // 숲(길·마을 주변은 비워요)
   const nearRoad = function (tx, ty, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (!inB(tx + dx, ty + dy)) continue; const c = terr[(ty + dy) * GW + tx + dx]; if (c === T.ROAD || c === T.BRIDGE) return true; } return false; };
   for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) {
@@ -8682,11 +8698,17 @@ const TREES = [], BUILD = [], PEAKS = [], BRG = new Map();   // BRG: 쓰러진 �
   NODES.forEach(function (n) { const cx = n.x / TS, cz = n.y / TS, R = 26; for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(VH - 1, Math.ceil(cz + R)); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(VW - 1, Math.ceil(cx + R)); i++) { const d = Math.hypot(i - cx, j - cz), f = d < 9 ? 0 : d > R ? 1 : (d - 9) / (R - 9), s = f * f * (3 - 2 * f); if (s < flat[j * VW + i]) flat[j * VW + i] = s; } });
   for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) {
     let s = 0, land = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { const t = tileT(i - 1 + b, j - 1 + a); s += tgtH(t); if (!isWater(t)) land++; }
-    let h = s / 4; if (land > 0) { const nz = vnoise(i * 0.045, j * 0.045, 11) * 2.2 + vnoise(i * 0.14, j * 0.14, 12) * 0.7 + vnoise(i * 0.4, j * 0.4, 13) * 0.18; h += (nz - 1.2) * (land / 4) * flat[j * VW + i]; }
+    let h = s / 4; if (land > 0) { const nz = vnoise(i * 0.045, j * 0.045, 11) * 2.2 + vnoise(i * 0.14, j * 0.14, 12) * 0.7 + vnoise(i * 0.4, j * 0.4, 13) * 0.18; let nr = nz - 1.2; if (nr < 0.12) nr = 0.12 + (nr - 0.12) * 0.07;   /* 땅이 물 높이 밑으로 푹 꺼져 물웅덩이가 생기지 않게 */ h += nr * (land / 4) * flat[j * VW + i]; }
     HV[j * VW + i] = h;
   }
+  const HV0 = HV.slice();   /* 산이 솟기 전 높이: 길 둘레를 이 높이로 되돌려 길이 산 위로 올라가지 않게 */
   PEAKS.forEach(function (p) { const R = p.r * 3.2; for (let j = Math.max(0, Math.floor(p.z - R)); j <= Math.min(VH - 1, Math.ceil(p.z + R)); j++) for (let i = Math.max(0, Math.floor(p.x - R)); i <= Math.min(VW - 1, Math.ceil(p.x + R)); i++) { const d = Math.hypot(i - p.x, j - p.z) / p.r; if (d > 3.2) continue; const w = Math.exp(-d * d) + 0.18 * Math.exp(-d * d / 6); if (!isWater(tileT(i, j))) { const ang = Math.atan2(j - p.z, i - p.x), rid = 1 - Math.abs(Math.sin(ang * 4.5 + vnoise(i * 0.2, j * 0.2, 24) * 4)), crag = vnoise(i * 0.9, j * 0.9, 22) - 0.5, ridge = (0.8 + 0.42 * rid * Math.min(1, d * 1.6)) * (0.85 + 0.3 * vnoise(i * 0.5, j * 0.5, 21)); HV[j * VW + i] += p.h * w * ridge + crag * 1.1 * Math.min(1, w * 3) * Math.min(1, p.h / 5); } } });
   for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { if (terr[ty * GW + tx] !== T.WALL) continue; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { const k = (ty + a) * VW + tx + b, mh = 1.5 + vnoise((tx + b) * 0.7, (ty + a) * 0.7, 31) * 0.8; if (HV[k] < mh) HV[k] = mh; } }   // 막힌 산 타일은 눈에 보이게 최소 높이를 보장
+  /* 길 둘레는 산·절벽을 깎아 낮고 완만한 길로(BotW처럼 길은 걷기 편하게, 산은 길 옆에서만) */
+  { const RW = new Float32Array(VW * VH);
+    for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { const c = terr[ty * GW + tx]; if (c !== T.ROAD && c !== T.BRIDGE) continue;
+      for (let dy = -3; dy <= 4; dy++) for (let dx = -3; dx <= 4; dx++) { const vi = tx + dx, vj = ty + dy; if (vi < 0 || vj < 0 || vi >= VW || vj >= VH) continue; const ddx = dx < 0 ? -dx : dx > 1 ? dx - 1 : 0, ddy = dy < 0 ? -dy : dy > 1 ? dy - 1 : 0, d = Math.max(ddx, ddy), w = d <= 0 ? 1 : Math.max(0, 1 - d / 3.2); if (w > RW[vj * VW + vi]) RW[vj * VW + vi] = w; } }
+    for (let k = 0; k < RW.length; k++) { const w = RW[k]; if (w <= 0) continue; const s = w * w * (3 - 2 * w); if (HV[k] > HV0[k]) HV[k] += (HV0[k] - HV[k]) * s; } }
   // 물에 잠겨 보이는 땅(나무·막힘)은 치운다: 안 보이는 벽 방지
   const wet = new Set(); for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { const id = ty * GW + tx; if (!blk[id] || terr[id] === T.WALL || terr[id] < T.GRASS) continue; if (hgt(tx + 0.5, ty + 0.5) < -0.1) { blk[id] = 0; wet.add(id); } }
   for (let q = TREES.length - 1; q >= 0; q--) { const o = TREES[q], tx = Math.floor(o.x / TS), tz = Math.floor((o.y - 1) / TS); if (wet.has(tz * GW + tx)) { TREES.splice(q, 1); if (TREEN[tz * GW + tx] > 0) TREEN[tz * GW + tx]--; } }
@@ -8699,11 +8721,12 @@ function hgt(x, z) {   // 3D 좌표의 땅 높이(쌍선형)
 }
 function hv(i, j) { i = i < 0 ? 0 : i > GW ? GW : i; j = j < 0 ? 0 : j > GH ? GH : j; return HV[j * VW + i]; }
 /* ---------- 땅 색 ---------- */
-const TCOL = {}; TCOL[T.GRASS] = [0.42, 0.68, 0.29]; TCOL[T.SAND] = [0.89, 0.82, 0.58]; TCOL[T.ROAD] = [0.72, 0.6, 0.4]; TCOL[T.WALL] = [0.55, 0.56, 0.58]; TCOL[T.BRIDGE] = [0.6, 0.45, 0.28]; TCOL[T.SHAL] = [0.78, 0.82, 0.62]; TCOL[T.DEEP] = [0.3, 0.45, 0.5]; TCOL[T.RIVY] = [0.62, 0.7, 0.5]; TCOL[T.RIVB] = [0.55, 0.62, 0.45];
+const TCOL = {}; TCOL[T.GRASS] = [0.42, 0.68, 0.29]; TCOL[T.SAND] = [0.89, 0.82, 0.58]; TCOL[T.ROAD] = [0.66, 0.46, 0.25]; TCOL[T.WALL] = [0.55, 0.56, 0.58]; TCOL[T.BRIDGE] = [0.6, 0.45, 0.28]; TCOL[T.SHAL] = [0.78, 0.82, 0.62]; TCOL[T.DEEP] = [0.3, 0.45, 0.5]; TCOL[T.RIVY] = [0.62, 0.7, 0.5]; TCOL[T.RIVB] = [0.55, 0.62, 0.45];
 function vcol(i, j, h, out) {
-  let r = 0, g = 0, b = 0, tr = 0;
-  for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const tx = i - 1 + c, tz = j - 1 + a, t = tileT(tx, tz), k = TCOL[t] || TCOL[T.GRASS]; r += k[0]; g += k[1]; b += k[2]; if (tx >= 0 && tz >= 0 && tx < GW && tz < GH) tr += TREEN[tz * GW + tx]; }
-  r /= 4; g /= 4; b /= 4; const n = vnoise(i * 0.31, j * 0.31, 5) * 0.16 - 0.08; r += n * 0.7; g += n; b += n * 0.5;
+  let r = 0, g = 0, b = 0, tr = 0, rf = 0;
+  for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) { const tx = i - 1 + c, tz = j - 1 + a, t = tileT(tx, tz), k = TCOL[t] || TCOL[T.GRASS]; r += k[0]; g += k[1]; b += k[2]; if (t === T.ROAD) rf++; if (tx >= 0 && tz >= 0 && tx < GW && tz < GH) tr += TREEN[tz * GW + tx]; }
+  r /= 4; g /= 4; b /= 4; if (rf > 0) { const w = Math.min(1, rf / 4 * 1.7), k = TCOL[T.ROAD]; r += (k[0] - r) * w; g += (k[1] - g) * w; b += (k[2] - b) * w; }
+  const n = vnoise(i * 0.31, j * 0.31, 5) * 0.16 - 0.08; r += n * 0.7; g += n; b += n * 0.5;
   const dk = Math.min(1, tr / 14) * 0.3; r *= 1 - dk * 1.1; g *= 1 - dk * 0.75; b *= 1 - dk * 1.1;   // 숲은 짙게
   if (h > 2.8) { const w = Math.min(1, (h - 2.8) / 1.6); r += (0.5 - r) * w; g += (0.48 - g) * w; b += (0.46 - b) * w; }
   if (h > 6.2) { const w = Math.min(1, (h - 6.2) / 1.4); r += (0.96 - r) * w; g += (0.97 - g) * w; b += (0.98 - b) * w; }
@@ -9229,8 +9252,8 @@ function step(dt) {
   if (G3.jumpEdge) { G3.jumpEdge = false; if (okJ && G3.climb) { G3.climb = false; G3.air = true; G3.vy = 6.2; G3.glide = false; G3.vx = -Math.sin(G3.face) * 3.2; G3.vz = -Math.cos(G3.face) * 3.2; } else if (okJ) { if (!G3.air) { G3.air = true; G3.vy = 8.6; G3.glide = false; } else if (!G3.glide) { if (ccg && ccg.sta > 8 && !(ccg.staLock > 0)) { G3.glide = true; G3.vy = Math.max(G3.vy, 0); } else if (ccg) ccg.staFlash = 0.6; } else G3.glide = false; } }
   const jm = Math.hypot(G3.jx || 0, G3.jz || 0), spr = !!(ccg && jm > 0.92 && !G3.air && !G3.climb && !G3.glide && G3.swim < 0.3 && G3.wade < 0.5 && !G3.dead && G3.intro >= 1 && (G3.stuck == null || G3.stuck > 0.3) && ccg.sta > 4 && !(ccg.staLock > 0) && !ccg.guard && ccg.rollT <= 0);
   if (ccg) { ccg.sprint = spr; if (spr) { ccg.sta -= 14 * dt; if (ccg.sta <= 0) { ccg.sta = 0; ccg.staLock = 1.5; ccg.sprint = false; } } }   /* 조이스틱을 끝까지 밀면 전력 질주(스태미나 소모) */
-  G3.sprint = spr && !(ccg && ccg.sprint === false);
-  const sp = 5.4 * (G3.sprint ? 1.4 : 1) * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
+  G3.sprint = spr && !G3.ride && !(ccg && ccg.sprint === false);
+  const sp = 5.4 * (G3.ride ? 1.85 : G3.sprint ? 1.4 : 1) * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
   let tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10));
   if (G3.glide) { const hasIn = m > 0.05 && ok, gx = hasIn ? wx : Math.sin(G3.face), gz = hasIn ? wz : Math.cos(G3.face); tvx = gx * 7.6; tvz = gz * 7.6; ac = Math.min(1, dt * 2.2); } G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); const _x0 = G3.x, _z0 = G3.z, _v0 = G3.spd;
   if (G3.sl) slideMove(dt); else if (G3.climb) climbMove(dt, wx, wz, m, ok, ccg); else { moveHero(dt); tryClimb(wx, wz, m, ok, ccg); }
@@ -9254,15 +9277,15 @@ function step(dt) {
   hero.position.set(G3.x, G3.y, G3.z); hero.rotation.y = G3.face; const sw = Math.sin(G3.walk) * 0.8 * G3.moving;
   if (HM.glb) { poseHero(dt); if (G3.swim > 0.02) swimPose(); heroCombatPose(dt); }
   else { HM.legL.rotation.x = sw; HM.legR.rotation.x = -sw; HM.armL.rotation.x = -sw * 0.9; HM.armR.rotation.x = sw * 0.9; hero.children[0].position.y = 0.78 + Math.abs(Math.cos(G3.walk)) * 0.04 * G3.moving; }
-  animalUpdate(dt); combatFrame(dt);
+  horseUpdate(dt); animalUpdate(dt); combatFrame(dt);
   // 카메라
   const intro = Math.min(1, G3.intro), ease = intro * intro * (3 - 2 * intro), dist = G3.dist * (1.6 - 0.6 * ease) * (1 + 0.14 * Math.min(1, G3.spd / 5.4)) + (G3.glide ? 2.6 : 0), pit = G3.pitch * (0.35 + 0.65 * ease), cp = Math.cos(pit);
   const tx = G3.x, ty = G3.y + 1.25, tz = G3.z; let cx = tx + Math.sin(G3.yaw) * cp * dist, cy = ty + Math.sin(pit) * dist, cz = tz + Math.cos(G3.yaw) * cp * dist;
   { const hx = cx - tx, hz = cz - tz, hl = Math.hypot(hx, hz) || 1; let lim = 1;   // 나무 줄기가 카메라 길을 막으면 그만큼 가까이 당겨요(점점이 깨지는 것 방지)
-    for (let i = 0; i < TREES.length; i++) { const t = TREES[i], ox = t.x / TS - tx, oz = t.y / TS - tz; if (ox > hl + 1 || ox < -hl - 1 || oz > hl + 1 || oz < -hl - 1) continue; const u = (ox * hx + oz * hz) / (hl * hl); if (u < 0.15 || u > 1.02) continue; const pd = Math.hypot(ox - hx * u, oz - hz * u); if (pd < 0.75 && u < lim) lim = u; }
-    const want = lim >= 1 ? 1 : Math.max(0.35, lim - 0.12); G3.boom = G3.boom == null ? 1 : G3.boom + (want - G3.boom) * Math.min(1, dt * (want < G3.boom ? 12 : 2.5));
+    for (let i = 0; i < TREES.length; i++) { const t = TREES[i], ox = t.x / TS - tx, oz = t.y / TS - tz; if (ox > hl + 1 || ox < -hl - 1 || oz > hl + 1 || oz < -hl - 1) continue; const u = (ox * hx + oz * hz) / (hl * hl); if (u < 0.15 || u > 1.02) continue; const pd = Math.hypot(ox - hx * u, oz - hz * u); if (pd < 0.38 && u < lim) lim = u; }
+    const want = lim >= 1 ? 1 : Math.max(0.62, lim - 0.1); G3.boom = G3.boom == null ? 1 : G3.boom + (want - G3.boom) * Math.min(1, dt * (want < G3.boom ? 12 : 2.5));
     cx = tx + hx * G3.boom; cz = tz + hz * G3.boom; cy = ty + (cy - ty) * G3.boom; }
-  for (let f = 1; f > 0.25; f -= 0.1) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; break; } }
+  { let okc = false; for (let f = 1; f > 0.2; f -= 0.08) { const qx = tx + (cx - tx) * f, qy = ty + (cy - ty) * f, qz = tz + (cz - tz) * f; if (!hitBuild(qx, qy, qz)) { cx = qx; cy = qy; cz = qz; okc = true; break; } } if (!okc) { cx = tx + (cx - tx) * 0.2; cy = ty + (cy - ty) * 0.2 + 0.3; cz = tz + (cz - tz) * 0.2; } }
   const gc = hgt(cx, cz) + 0.9; if (cy < gc) cy = gc; const fv = 58 + 7 * Math.min(1, G3.spd / 5.4) + (G3.glide ? 7 : 0); if (Math.abs(camera.fov - fv) > 0.05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   if (camShake > 0) { const q = camShake * 0.012; cx += (Math.random() - 0.5) * q; cy += (Math.random() - 0.5) * q; } camera.position.set(cx, cy, cz); camera.lookAt(tx, ty - 0.1 * (1 - ease), tz); CUT.uCam.value.set(cx, cy, cz); CUT.uHero.value.set(G3.x, G3.y + 0.8, G3.z);
   sky.position.copy(camera.position); water.position.x = Math.round(camera.position.x / 8) * 8; water.position.z = Math.round(camera.position.z / 8) * 8; clouds.position.set(camera.position.x + G3.t * 0.8 % 400 - 200 * 0, 0, camera.position.z); clouds.children.forEach(function (c) { });
@@ -10048,7 +10071,7 @@ function outsideFrame(dt) {
   let label = '', fn = null;
   if (!best && tn && !(DY && DY.M.open) && !G3.dead) { label = '대화'; fn = function () { talkTo('home', tn.name, nt.n, nt.n.d); }; showTag(tn.x, hgt(tn.x, tn.z) + 2.15, tn.z, tn.name); }
   else if (best && !(DY && DY.M.open) && !G3.dead && G3.intro >= 1) { const rl = roleOf(best); label = ROLEDEF[rl].title + ' 들어가기'; fn = function () { enterBuilding(best); }; NTAG.style.display = 'none'; }
-  else { const vt = vistaPrompt(); if (vt && !(DY && DY.M.open)) { label = '봉수대 불 피우기'; fn = function () { DY.ZEL.beaconLight(vt.b); }; } else { const tp = trialPrompt(); if (tp) { label = tp.label; fn = tp.fn; } else if (cookPrompt(nt)) { const ck = cookPrompt(nt); label = ck.label; fn = ck.fn; } else { const sm = smeltPrompt(); if (sm && !(DY && DY.M.open)) { label = sm.label; fn = sm.fn; } else { const up = upgradePrompt(); if (up && !(DY && DY.M.open)) { label = up.label; fn = up.fn; } else { const rp = repairPrompt(nt); if (rp && !(DY && DY.M.open)) { label = '🔨 무기 수리 (목재 ' + rp.cost + ')'; fn = function () { DY.CBT.wpRepair(DY.human()); }; } } } } } NTAG.style.display = 'none'; }
+  else { const vt = vistaPrompt(); if (vt && !(DY && DY.M.open)) { label = '봉수대 불 피우기'; fn = function () { DY.ZEL.beaconLight(vt.b); }; } else { const tp = trialPrompt(); if (tp) { label = tp.label; fn = tp.fn; } else if (cookPrompt(nt)) { const ck = cookPrompt(nt); label = ck.label; fn = ck.fn; } else { const sm = smeltPrompt(); const hp = horsePrompt(); if (hp && !(DY && DY.M.open)) { label = hp.label; fn = hp.fn; } else if (sm && !(DY && DY.M.open)) { label = sm.label; fn = sm.fn; } else { const up = upgradePrompt(); if (up && !(DY && DY.M.open)) { label = up.label; fn = up.fn; } else { const rp = repairPrompt(nt); if (rp && !(DY && DY.M.open)) { label = '🔨 무기 수리 (목재 ' + rp.cost + ')'; fn = function () { DY.CBT.wpRepair(DY.human()); }; } } } } } NTAG.style.display = 'none'; }
   setPrompt(label, fn);
 }
 
@@ -10457,6 +10480,63 @@ function cookPrompt(nt) {
   if (fireNear()) return { label: '🍳 요리하기 (' + DY.CBT.DISH[k].n + ')', fn: function () { DY.CBT.cookIt(DY.human()); } };
   return { label: '🔥 모닥불 피우기 (목재 2)', fn: campfireBuild };
 }
+
+/* ===================== 말: 야생 말 길들이기 · 마구간에서 사기 · 타고 달리기 =====================
+   p.horse(가졌는지)는 2D와 같은 저장값을 써요. 타고 있는지(G3.ride)는 저장하지 않아요. */
+const HR = { mount: null, tame: 0, tameT: 0, stables: new Map(), ph: 0, v: 0 };
+function wildHorseNear(r) { let b = null, bd = r; ANI.forEach(function (a) { if (a.sp !== 'horse' || a.tamed || !a.obj || !a.obj.g.visible) return; const d = Math.hypot(a.x - G3.x, a.z - G3.z); if (d < bd) { bd = d; b = a; } }); return b; }
+function mkStable(n) {
+  const g = new THREE.Group(), bx = function (w, h, d, m, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+  bx(4.2, 0.16, 3.0, M_WOOD, 0, 2.15, 0); bx(4.4, 0.1, 3.2, M_RED, 0, 2.28, 0);
+  [[-2, -1.3], [2, -1.3], [-2, 1.3], [2, 1.3]].forEach(function (q) { bx(0.16, 2.1, 0.16, M_WOOD, q[0], 1.05, q[1]); });
+  bx(4.0, 1.5, 0.12, M_WOOD, 0, 0.95, -1.4); bx(1.0, 0.45, 0.7, M_STRAW, 1.3, 0.25, -0.9);
+  bx(4.2, 0.1, 0.1, M_WOOD, 0, 0.8, 1.6); bx(4.2, 0.1, 0.1, M_WOOD, 0, 0.45, 1.6);
+  const h = mkAnimal('horse'); if (h) { g.add(h.g); h.g.position.set(-0.6, 0, -0.2); h.g.rotation.y = 0.5; g.userData.horse = h; }
+  scene.add(g); return g;
+}
+function stableSpot(n) { const c = tileOf(n); return { x: c.cx + 8, z: c.cy + 7 }; }
+function stableNear() { let best = null, bd = 3.4; HR.stables.forEach(function (q) { const d = Math.hypot(q.x - G3.x, q.z - G3.z); if (d < bd) { bd = d; best = q; } }); return best; }
+function horsePrompt() {
+  if (!DY || INS.on || G3.ride || G3.dead) return null; const p = DY.human();
+  const st = stableNear(); if (st && !p.horse) { showTag(st.x, hgt(st.x, st.z) + 2.7, st.z, '마구간'); return { label: '🐴 말 사기 (150냥)', fn: function () { if (p.coin < 150) { DY.UI.toast('엽전이 모자라요 (150냥 필요)'); return; } if (DY.GSM.dispatch('BUY_HORSE', { slot: p.id })) { DY.UI.toast('🐴 말을 샀어요! 메뉴의 🐴 말 타기로 탈 수 있어요.'); } } }; }
+  if (p.horse) return null;
+  const w = wildHorseNear(2.7); if (!w) { HR.tame = 0; return null; }
+  if (G3.spd > 3.2) { const o = w.obj; o.go = true; o.tx = w.x + (w.x - G3.x) * 6; o.tz = w.z + (w.z - G3.z) * 6; o.sp2 = SPEC.horse.run; o.pause = 0; HR.tame = 0; return null; }   /* 뛰어오면 놀라서 달아남 */
+  if (G3.t - HR.tameT > 6) HR.tame = 0;
+  return { label: '🐴 길들이기 (' + HR.tame + '/3) · 살금살금!', fn: function () {
+    HR.tameT = G3.t; const o = w.obj;
+    if (Math.random() < 0.2) { o.go = true; o.tx = w.x + (w.x - G3.x) * 8; o.tz = w.z + (w.z - G3.z) * 8; o.sp2 = SPEC.horse.run; o.pause = 0; HR.tame = 0; DY.UI.toast('🐴 말이 놀라 달아났어요! 천천히 다시 다가가 보세요'); return; }
+    HR.tame++; sfx('get'); fxTxt(w.x * TS, w.z * TS - 60, '💗', '#ff9ab0');
+    if (HR.tame >= 3) { p.horse = true; w.tamed = true; o.g.visible = false; HR.tame = 0; DY.GSM.saveNow && DY.GSM.saveNow(); DY.UI.emit && DY.UI.emit('hud'); DY.UI.toast('🐴 말을 길들였어요! 메뉴의 🐴 말 타기로 탈 수 있어요.'); }
+  } };
+}
+function toggleRide() {
+  if (!DY) return; const p = DY.human();
+  if (G3.ride) { G3.ride = false; if (HR.mount) HR.mount.g.visible = false; DY.UI.toast('말에서 내렸어요'); return; }
+  if (!p.horse) { DY.UI.toast('말이 없어요. 마을 마구간에서 사거나 들판의 말을 길들여 보세요'); return; }
+  if (INS.on || G3.swim > 0.1 || G3.wade > 0.3 || G3.climb || G3.glide) { DY.UI.toast('여기서는 말을 탈 수 없어요'); return; }
+  if (!HR.mount) HR.mount = mkAnimal('horse'); if (!HR.mount) { DY.UI.toast('말 모델을 아직 불러오는 중이에요'); return; }
+  HR.mount.g.visible = true; HR.mount.face = G3.face; G3.ride = true; DY.UI.toast('🐴 말을 탔어요! 땅에서 훨씬 빨라요');
+}
+function horseUpdate(dt) {
+  /* 마을 가까이 가면 마구간을 세운다 */
+  NODES.forEach(function (n) { if (n.t !== 'town') return; const sp = stableSpot(n), d = Math.hypot(sp.x - G3.x, sp.z - G3.z); let q = HR.stables.get(n.id);
+    if (d < 45 && !q && ATPL.horse) { q = { x: sp.x, z: sp.z, g: mkStable(n) }; q.g.position.set(sp.x, hgt(sp.x, sp.z), sp.z); HR.stables.set(n.id, q); }
+    if (q) q.g.visible = d < 60; });
+  HR.stables.forEach(function (q) { const h = q.g.userData.horse; if (h && q.g.visible && h.J.head) { h.J.head.rotation.x = 0.2 + Math.sin(G3.t * 0.8 + q.x) * 0.1; if (h.J.tail) h.J.tail.rotation.y = Math.sin(G3.t * 2 + q.x) * 0.25; } });
+  if (!G3.ride) return;
+  if (G3.dead || INS.on || G3.swim > 0.1 || G3.wade > 0.5 || G3.climb || G3.glide) { G3.ride = false; if (HR.mount) HR.mount.g.visible = false; return; }
+  const o = HR.mount; if (!o) return; const J = o.J, S = SPEC.horse;
+  o.g.position.set(G3.x, G3.y, G3.z); o.g.rotation.y = G3.face; o.v += (G3.spd - o.v) * Math.min(1, dt * 8); o.ph += dt * o.v * 2.4;
+  const W = Math.min(1, o.v / 0.8), p = o.ph, A = S.A * (0.7 + 0.5 * Math.min(1, o.v / 6));
+  [['FL', 0], ['BR', 0], ['FR', Math.PI], ['BL', Math.PI]].forEach(function (q) { const ph = p + q[1], sn = Math.sin(ph), cs = Math.cos(ph), L = J['leg' + q[0]], K = J['knee' + q[0]]; if (!L) return; L.rotation.x = -A * sn * W; K.rotation.x = (0.1 + 0.9 * Math.pow(Math.max(0, cs), 1.3)) * W * 0.9; });
+  const body = J.body; if (body) { if (body.userData.y0 === undefined) body.userData.y0 = body.position.y; body.position.y = body.userData.y0 + Math.cos(2 * p) * 0.035 * W; }
+  if (J.head) J.head.rotation.x = Math.sin(p * 2) * 0.08 * W; if (J.tail) J.tail.rotation.y = Math.sin(G3.t * 3) * 0.2 * W;
+  /* 사람: 안장 위에 앉은 자세 */
+  hero.position.y = G3.y + 0.78; const H = HJ; if (H.legL) { H.legL.rotation.x = -1.2; H.legR.rotation.x = -1.2; H.legL.rotation.z = -0.25; H.legR.rotation.z = 0.25; if (H.kneeL) { H.kneeL.rotation.x = 1.1; H.kneeR.rotation.x = 1.1; } if (H.armL) { H.armL.rotation.x = -0.7; H.armR.rotation.x = -0.7; } }
+  if (H.hips) H.hips.position.y = H.hips.userData.y0 + Math.cos(2 * p) * 0.03 * W;
+}
+window.__ride = toggleRide; window.__G3.horse = HR; window.__G3.ANI = ANI; window.__G3.horsePrompt = horsePrompt;
 
 /* ===================== 짧은 수수께끼 도전 터 (BotW 시련의 '컨셉'만 가져옴, 이름은 쓰지 않아요) =====================
    멀리서도 보이는 보랏빛 기둥 → 가서 풀면 보상. 두 가지:

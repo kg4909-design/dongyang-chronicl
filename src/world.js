@@ -88,6 +88,11 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     let c = tileOf(n); if (inB(c.cx, c.cy) && terr[c.cy * GW + c.cx] >= T.GRASS) return;
     for (let r = 1; r < 30; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const tx = c.cx + dx, ty = c.cy + dy; if (inB(tx, ty) && terr[ty * GW + tx] >= T.GRASS) { n.x = tx * TS + 16; n.y = ty * TS + 16; return; } }
   });
+  /* 마을 광장은 항상 물 밖 육지: 둘레 물 칸을 모래 땅으로 메운다(NPC·허수아비·집이 물에 잠기지 않게) */
+  NODES.forEach(function (n) {
+    if (n.t !== 'town') return; const c = tileOf(n);
+    for (let dy = -5; dy <= 7; dy++) for (let dx = -8; dx <= 8; dx++) { const tx = c.cx + dx, ty = c.cy + dy; if (inB(tx, ty) && terr[ty * GW + tx] < T.GRASS) terr[ty * GW + tx] = T.SAND; }
+  });
   // 강
   RIVERS.forEach(function (r) {
     for (let i = 0; i < r.p.length - 1; i++) {
@@ -205,6 +210,9 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     if (!did) break;
   }
   RUINZ.forEach(function (r) { const nn = NODEMAP[r.near], c = tileOf(nn); const path = pathTiles(c.cx, c.cy + 2, r.tx, r.ty + 2, true); if (path) path.forEach(function (id) { const t = terr[id]; if (t === T.GRASS || t === T.SAND) terr[id] = T.ROAD; else if (t === T.RIVY || t === T.RIVB) terr[id] = T.BRIDGE; }); });
+  /* 길을 2칸 폭으로: 오른쪽·아래 칸의 풀·모래도 길로(BotW처럼 한눈에 길이 보이게). 건물·막힌 칸은 건드리지 않아요 */
+  { const add = []; for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) { if (terr[ty * GW + tx] !== T.ROAD) continue; [[1, 0], [0, 1]].forEach(function (d) { const id = (ty + d[1]) * GW + tx + d[0], c = terr[id]; if ((c === T.GRASS || c === T.SAND) && !blk[id]) add.push(id); }); }
+    add.forEach(function (id) { terr[id] = T.ROAD; }); }
   // 숲(길·마을 주변은 비워요)
   const nearRoad = function (tx, ty, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (!inB(tx + dx, ty + dy)) continue; const c = terr[(ty + dy) * GW + tx + dx]; if (c === T.ROAD || c === T.BRIDGE) return true; } return false; };
   for (let ty = 1; ty < GH - 1; ty++) for (let tx = 1; tx < GW - 1; tx++) {

@@ -83,7 +83,7 @@ function cbSpawn(camp, rng) {
   layout.forEach(function (tp, k) {
     for (let a = 0; a < 20; a++) {
       const ang = (k / layout.length) * 6.283 + (rng ? rng() : Math.random()) * 0.6, d = 50 + (rng ? rng() : Math.random()) * 50, x = camp.x + Math.cos(ang) * d, y = camp.y + Math.sin(ang) * d;
-      if (!walkable(x, y)) continue; const T0 = FTYPE[tp], f = { id: CB.foes.length + 1000 * (camp.id + 1) + k, type: tp, fk: camp.fac, x: x, y: y, hx: x, hy: y, hp: T0.hp, hpMax: T0.hp, st: 'idle', t: 0, wob: 0, flash: 0, camp: camp, face: 1, dead: 0, cd: 0, idleT: Math.random() * 2, aim: { x: 0, y: 1 }, stag: 0, bang: 0, vx: 0, vy: 0 };
+      const tt0 = terrAt(x, y); if (!walkable(x, y) || (tt0 !== T.GRASS && tt0 !== T.SAND && tt0 !== T.ROAD)) continue; const T0 = FTYPE[tp], f = { id: CB.foes.length + 1000 * (camp.id + 1) + k, type: tp, fk: camp.fac, x: x, y: y, hx: x, hy: y, hp: T0.hp, hpMax: T0.hp, st: 'idle', t: 0, wob: 0, flash: 0, camp: camp, face: 1, dead: 0, cd: 0, idleT: Math.random() * 2, aim: { x: 0, y: 1 }, stag: 0, bang: 0, vx: 0, vy: 0 };
       CB.foes.push(f); camp.foes.push(f); break;
     }
   });

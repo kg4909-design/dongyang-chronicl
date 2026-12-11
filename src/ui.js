@@ -238,7 +238,7 @@ function openMainMenu() {
   const T = S.view === 'teacher', three = !!window.__menu3d;
   const B = function (id, ic, t, sm) { return '<button class="btn big mnb" data-mn="' + id + '"><span class="mi">' + ic + '</span>' + t + (sm ? '<small>' + sm + '</small>' : '') + '</button>'; };
   showModal(card('☰ 메뉴', '지금 하던 게임은 자동으로 저장돼요',
-    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('guide', '🧭', '길 안내', '가까운 마을까지 자동으로') + B('emote', '😀', '표현하기', '이모티콘') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
+    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('guide', '🧭', '길 안내', '가까운 마을까지 자동으로') + (three ? B('ride', '🐴', window.__G3.G3.ride ? '말에서 내리기' : '말 타기', pl().horse ? '땅에서 훨씬 빨라요' : '마구간·들판에서 말을 구해요') : '') + B('emote', '😀', '표현하기', '이모티콘') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
     (three ? B('char', '🧑', '캐릭터 꾸미기', '이름·머리·피부색') : '') + B('set', '⚙️', '설정', '화질·난이도·조작') + B('help', '❓', '도움말', '조작법·게임 방법') + B('home', '🏠', '처음 화면으로', '저장·다시 시작') + '</div>' +
     '<div class="row"><button class="btn pri" data-act="close">▶ 게임으로 돌아가기</button></div>'));
 }
@@ -275,7 +275,7 @@ function openHome(step) {
 function mnAct(id) {
   const H = window.__menu3d, go = function (f) { closeModal(true); setTimeout(f, 30); };
   if (id === 'bag') go(openBag); else if (id === 'quest') go(openQuests); else if (id === 'map') go(openMap); else if (id === 'chron') go(openChron);
-  else if (id === 'emote') go(function () { $('emotePop').hidden = false; }); else if (id === 'guide') go(function () { if (window.__guide) window.__guide(); }); else if (id === 'char') go(function () { H.char(); }); else if (id === 'fuse') openFuse(); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
+  else if (id === 'emote') go(function () { $('emotePop').hidden = false; }); else if (id === 'ride') go(function () { if (window.__ride) window.__ride(); }); else if (id === 'guide') go(function () { if (window.__guide) window.__guide(); }); else if (id === 'char') go(function () { H.char(); }); else if (id === 'fuse') openFuse(); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
   else if (id === 'reload') { GSM.saveNow(); location.reload(); } else if (id === 'reset1') openHome(1); else if (id === 'reset2') GSM.reset();
 }
 $('mc').addEventListener('click', function (e) {
