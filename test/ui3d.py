@@ -10,7 +10,7 @@ with sync_playwright() as p:
         pg.click('button[data-act=job][data-j=ji]'); pg.wait_for_timeout(800)
         pg.screenshot(path=f'/tmp/u1_{W}.png')
         for bid in ('bBag','bQuest','bChron','bMap'):
-            pg.evaluate("()=>{const m=document.getElementById('bMenu');if(m&&!document.getElementById('cbtns').hidden)m.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))}"); pg.wait_for_timeout(500); pg.click('#'+bid); pg.wait_for_timeout(500); pg.screenshot(path=f'/tmp/u_{bid}_{W}.png'); pg.evaluate("()=>document.querySelector('#mc [data-act=close], #mc .x')&&document.querySelector('#mc [data-act=close], #mc .x').click()"); pg.wait_for_timeout(300)
+            pg.evaluate("()=>{const m=document.getElementById('bMenu');if(m&&!document.getElementById('cbtns').hidden)m.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))}"); pg.wait_for_timeout(500); pg.click('[data-mn=%s]'%{'bBag':'bag','bQuest':'quest','bChron':'chron','bMap':'map'}.get(bid,'bag')) if bid in ('bBag','bQuest','bChron','bMap') else pg.click('#'+bid); pg.wait_for_timeout(500); pg.screenshot(path=f'/tmp/u_{bid}_{W}.png'); pg.evaluate("()=>document.querySelector('#mc [data-act=close], #mc .x')&&document.querySelector('#mc [data-act=close], #mc .x').click()"); pg.wait_for_timeout(300)
         # 겹침 검사: 보이는 주요 요소 사각형
         r=pg.evaluate("""()=>{const ids=['sta','cbtns','hearts','tools','place','mmw3','joy','bottom','interact','top','bwj-badge','bwj-fb','qk'];const o={};ids.forEach(i=>{const e=document.getElementById(i);if(!e)return;const c=getComputedStyle(e);if(c.display==='none'||e.hidden)return;const b=e.getBoundingClientRect();if(b.width)o[i]=[b.left|0,b.top|0,b.right|0,b.bottom|0]});return o}""")
         ks=list(r); ov=[]

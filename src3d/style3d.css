@@ -110,3 +110,4 @@ body.ins #hint{display:none!important}
 #hname{position:fixed;display:none;transform:translate(-50%,-100%);z-index:6;pointer-events:none;background:rgba(255,250,235,.85);border:1.5px solid #c9a46a;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;color:#4a3426}
 @media (max-height:480px){.ccbox{padding:8px 10px;width:min(300px,60vw)}.ccb{min-height:34px;font-size:13px}.ccb.sm{min-height:30px;font-size:12px}.ccb.go{min-height:38px;margin-top:6px}.ccsw{width:28px;height:28px}.cclab{margin:5px 0 2px}.ccbox h3{font-size:15px;margin-bottom:4px}}
 body.ccopen #modal{visibility:hidden!important}
+#chBtn,#qBtn{display:none!important}

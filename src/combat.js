@@ -131,7 +131,7 @@ function wpRepair(p) {
 function foeTier(x, y) { let d = 1e9; NODES.forEach(function (n) { const q = Math.hypot(n.x - x, n.y - y); if (q < d) d = q; }); const t = d / TS; return t < 38 ? 0 : t < 58 ? 1 : 2; }
 function foeScale(f, elite, nm) {
   if (f.type === 'dummy') return; const t = foeTier(f.hx != null ? f.hx : f.x, f.hy != null ? f.hy : f.y); f.tier = t;
-  const m = [1, 1.5, 2][t] * (elite ? 2.2 : 1); f.hp = f.hpMax = Math.round(f.hpMax * m); f.dm = elite ? 1 : 0;
+  const m = [1, 1.5, 2][t] * (elite ? 2.2 : 1) * [0.6, 1, 1.5][CB.diff == null ? 1 : CB.diff]; f.hp = f.hpMax = Math.round(f.hpMax * m); f.dm = elite ? 1 : 0;
   if (elite) { f.elite = 1; f.nm = nm; }
 }
 function campBuff(camp) {
@@ -192,7 +192,7 @@ function cbHurt(p, f, dmg, fx, fy, canParry) {
       fxNum(p.x, p.y - 56, '막았다', '#fff'); CB.shake = 3; c.inv = 0.25; return 'block';
     }
   }
-  c.hp = Math.max(0, c.hp - dmg); c.menu = 0; c.inv = 1.0; c.lastHit = 0; c.fight = 8; c.atkT = 0; c.pend = null; CB.hurt = 0.5; CB.shake = 7; fxNum(p.x, p.y - 56, '-' + dmg, '#ff6a6a');
+  const df = CB.diff == null ? 1 : CB.diff; if (df === 0 && dmg > 1) dmg -= 1; c.hp = Math.max(0, c.hp - dmg); c.menu = 0; c.inv = [1.4, 1.0, 0.7][df]; c.lastHit = 0; c.fight = 8; c.atkT = 0; c.pend = null; CB.hurt = 0.5; CB.shake = 7; fxNum(p.x, p.y - 56, '-' + dmg, '#ff6a6a');
   const dx = p.x - fx, dy = p.y - fy, d = Math.hypot(dx, dy) || 1, nx = p.x + dx / d * 30, ny = p.y + dy / d * 30; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
   UI.emit('hud'); if (c.hp <= 0) cbFaint(p, c); return 'hit';
 }

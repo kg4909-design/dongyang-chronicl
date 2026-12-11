@@ -168,8 +168,55 @@ function chronEntry(c, p) {
     (c.titles.length ? '<div class="chips">' + c.titles.map(function (t) { return '<span class="chip gold">🏅 ' + esc(t) + '</span>'; }).join('') + '</div>' : '') + c.deeds.map(function (d) { return '<div class="dd">• ' + esc(d) + '</div>'; }).join('') + '</div>';
 }
 function openChron() { const p = pl(); showModal(card('🏯 가문 연대기 · ' + p.fam + '가문', '시대가 바뀌면 후손이 이어받아요', chronHtml(p))); }
+const MAPV = { zoom: 0, timer: 0 };
+function mapFace() { try { const g = window.__G3 && window.__G3.G3; return g && g.face != null ? g.face : null; } catch (e) { return null; } }
 function openMap() {
-  const p = human ? human() : pl(); showModal(card('🗺️ 동아시아 지도', '걸어 본 곳만 밝아져요 · 탐험 ' + (S.view === 'teacher' ? '' : fogPct(p) + '%') , '<canvas id="mmBig" width="560" height="400" class="mmbig"></canvas>' + (S.view === 'teacher' ? '' : '<div class="note">탐험률 ' + fogPct(p) + '% · 🏅 10% · 25% · 50% · 75%에 칭호와 엽전을 받아요</div>'))); drawMiniTo($('mmBig'));
+  const p = human ? human() : pl(), T = S.view === 'teacher'; MAPV.zoom = 0;
+  const legend = '<div class="mlg"><span><i class="me"></i>나</span><span><i class="tw"></i>마을</span><span><i class="bc"></i>봉화</span><span><i class="cp"></i>야영지</span><span><i class="ru"></i>유적</span><span><i class="ev"></i>시대 사건</span></div>';
+  showModal(card('🗺️ 지도', '걸어 본 곳만 밝아져요' + (T ? '' : ' · 탐험 ' + fogPct(p) + '%'),
+    '<div class="mwhere" id="mWhere"></div><div class="mtabs"><button class="btn pri" id="mZ0">🌏 전체 보기</button><button class="btn" id="mZ1">📍 내 주변 크게</button></div>' +
+    '<canvas id="mmBig" width="720" height="460" class="mmbig"></canvas>' + legend + (T ? '' : '<div class="note">탐험률 ' + fogPct(p) + '% · 🏅 10% · 25% · 50% · 75%에 칭호와 엽전을 받아요</div>')));
+  const set = function (z) { MAPV.zoom = z; $('mZ0').classList.toggle('pri', !z); $('mZ1').classList.toggle('pri', !!z); drawBigMap(); };
+  $('mZ0').onclick = function () { set(0); }; $('mZ1').onclick = function () { set(1); };
+  drawBigMap(); clearInterval(MAPV.timer); MAPV.timer = setInterval(function () { if (!$('mmBig')) { clearInterval(MAPV.timer); return; } drawBigMap(); }, 140);
+}
+function mapDir(dx, dy) { const a = Math.atan2(dy, dx) / Math.PI * 4, n = ['동', '남동', '남', '남서', '서', '북서', '북', '북동']; return n[((Math.round(a) % 8) + 8) % 8]; }
+function drawBigMap() {
+  const c = $('mmBig'); if (!c) return; const g = c.getContext('2d'), w = c.width, hh = c.height, p = human ? human() : pl(), T = S.view === 'teacher';
+  const asp = hh / w; let sw = GW, sh = Math.round(sw * asp), sx = 0, sy = Math.max(0, Math.round((GH - sh) / 2));
+  if (MAPV.zoom && !T) { sw = 64; sh = Math.round(sw * asp); sx = clamp(Math.round(p.x / TS - sw / 2), 0, GW - sw); sy = clamp(Math.round(p.y / TS - sh / 2), 0, GH - sh); }
+  const m = drawMapTo(g, w, hh, sx, sy, sw, Math.min(sh, GH), true), hs = humanSlot();
+  const seenN = function (n) { const ix = Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC); return hs < 0 ? S.players.some(function (pp) { return fogOf(pp)[ix]; }) : fogOf(S.players[hs])[ix]; };
+  const zm = MAPV.zoom ? 1 : 0, R = zm ? 6 : 4.5; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold ' + (zm ? 15 : 12) + 'px sans-serif'; g.lineJoin = 'round';
+  const used = [], near = [];
+  NODES.forEach(function (n) {
+    if (!seenN(n)) return; const q = m(n.x, n.y); if (q[0] < 0 || q[1] < 0 || q[0] > w || q[1] > hh) return; const town = n.t === 'town';
+    g.fillStyle = '#fff'; g.strokeStyle = '#3b2a14'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], town ? R : R - 1.5, 0, 7); g.fill(); g.stroke(); near.push([n, q]);
+  });
+  zeldaMarks(g, m, w, hh, 2);
+  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y), pl2 = 0.5 + 0.5 * Math.sin(S.t * 6); g.fillStyle = '#d62828'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 7 + pl2 * 3, 0, 7); g.fill(); g.stroke(); }
+  /* 마을 이름: 겹치지 않는 것만(가까운 마을 먼저) */
+  const my = m(p.x, p.y); near.sort(function (a, b) { return Math.hypot(a[1][0] - my[0], a[1][1] - my[1]) - Math.hypot(b[1][0] - my[0], b[1][1] - my[1]); });
+  near.forEach(function (e) {
+    const n = e[0], q = e[1]; if (n.t !== 'town' && !zm) return; const nm = n.n[S.era - 1].replace(/\(.*\)/, ''), tw = g.measureText(nm).width + 6, th = zm ? 18 : 15, x0 = q[0] - tw / 2, y0 = q[1] - R - th - 1;
+    for (let i = 0; i < used.length; i++) { const u = used[i]; if (x0 < u[0] + u[2] && x0 + tw > u[0] && y0 < u[1] + u[3] && y0 + th > u[1]) return; } used.push([x0, y0, tw, th]);
+    g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(nm, q[0], y0 + th / 2); g.fillStyle = '#2b1f12'; g.fillText(nm, q[0], y0 + th / 2);
+  });
+  S.players.forEach(function (o) { if (o.id === hs) return; const q = m(o.x, o.y); g.fillStyle = o.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
+  /* 내 위치: 반짝이는 고리 + 보는 방향 화살표 + 「나」 이름표 */
+  if (hs >= 0) {
+    const t = S.t || performance.now() / 1000, pu = (t * 1.6) % 1, q = m(p.x, p.y), f = mapFace(), r0 = zm ? 12 : 10;
+    g.strokeStyle = 'rgba(255,214,64,' + (1 - pu) + ')'; g.lineWidth = 4; g.beginPath(); g.arc(q[0], q[1], r0 + pu * 22, 0, 7); g.stroke();
+    g.fillStyle = '#ffd740'; g.strokeStyle = '#3b2a14'; g.lineWidth = 3; g.beginPath(); g.arc(q[0], q[1], r0, 0, 7); g.fill(); g.stroke();
+    if (f != null) { const a = Math.atan2(Math.cos(f), Math.sin(f)); g.fillStyle = '#d62828'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(q[0] + Math.cos(a) * (r0 + 9), q[1] + Math.sin(a) * (r0 + 9)); g.lineTo(q[0] + Math.cos(a + 2.5) * (r0 - 1), q[1] + Math.sin(a + 2.5) * (r0 - 1)); g.lineTo(q[0] + Math.cos(a - 2.5) * (r0 - 1), q[1] + Math.sin(a - 2.5) * (r0 - 1)); g.closePath(); g.fill(); g.stroke(); }
+    g.font = 'bold 14px sans-serif'; g.fillStyle = '#3b2a14'; g.fillText('나', q[0], q[1] + 0.5);
+    const lab = '📍 나 · ' + locOf(p), lw = g.measureText(lab).width + 12; let lx = clamp(q[0], lw / 2 + 3, w - lw / 2 - 3), ly = q[1] - r0 - 22; if (ly < 14) ly = q[1] + r0 + 22;
+    g.fillStyle = 'rgba(59,42,20,.92)'; g.beginPath(); g.roundRect ? g.roundRect(lx - lw / 2, ly - 11, lw, 22, 8) : g.rect(lx - lw / 2, ly - 11, lw, 22); g.fill(); g.fillStyle = '#fff'; g.fillText(lab, lx, ly + 0.5);
+  }
+  const el = $('mWhere'); if (el && hs >= 0) {
+    let best = null, bd = 1e9; NODES.forEach(function (n) { if (!seenN(n) || n.t !== 'town') return; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n; } });
+    el.innerHTML = '📍 <b>지금 위치: ' + esc(locOf(p)) + '</b>' + (best && bd > 90 ? ' · ' + esc(best.n[S.era - 1].replace(/\(.*\)/, '')) + '에서 ' + mapDir(p.x - best.x, p.y - best.y) + '쪽에 있어요' : '');
+  }
 }
 function drawMiniTo(c) {
   const g = c.getContext('2d'), w = c.width, hh = c.height; const sw = GW, sh = Math.round(sw * hh / w);
@@ -180,6 +227,54 @@ function drawMiniTo(c) {
   const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); g.fillStyle = '#d62828'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); }
   S.players.forEach(function (p) { const q = m(p.x, p.y); g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
 }
+
+
+/* ===================== 메뉴 · 설정 · 도움말 (태블릿 터치 기준, 키보드 있으면 단축키 안내) ===================== */
+const SET = (function () { let o = {}; try { o = JSON.parse(localStorage.getItem('dyc_set') || '{}') || {}; } catch (e) { } return Object.assign({ q: 'auto', pr: 0, diff: 1, sens: 1, fps: 1 }, o); })();
+function setSave() { try { localStorage.setItem('dyc_set', JSON.stringify(SET)); } catch (e) { } }
+function setApply() { const H = window.__menu3d; if (H) H.apply(SET); if (typeof CB !== 'undefined') CB.diff = SET.diff; }
+function seg(key, opts, cur) { return '<div class="seg">' + opts.map(function (o) { return '<button class="btn' + (String(o[0]) === String(cur) ? ' pri' : '') + '" data-sk="' + key + '" data-sv="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+function openMainMenu() {
+  const T = S.view === 'teacher', three = !!window.__menu3d;
+  const B = function (id, ic, t, sm) { return '<button class="btn big mnb" data-mn="' + id + '"><span class="mi">' + ic + '</span>' + t + (sm ? '<small>' + sm + '</small>' : '') + '</button>'; };
+  showModal(card('☰ 메뉴', '지금 하던 게임은 자동으로 저장돼요',
+    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') +
+    (three ? B('char', '🧑', '캐릭터 꾸미기', '이름·머리·피부색') : '') + B('set', '⚙️', '설정', '화질·난이도·조작') + B('help', '❓', '도움말', '조작법·게임 방법') + B('home', '🏠', '처음 화면으로', '저장·다시 시작') + '</div>' +
+    '<div class="row"><button class="btn pri" data-act="close">▶ 게임으로 돌아가기</button></div>'));
+}
+function openSettings() {
+  const three = !!window.__menu3d;
+  showModal(card('⚙️ 설정', '바꾸면 바로 적용되고 기기에 저장돼요',
+    (three ? '<h4>🖼️ 화질</h4><div class="ms">자동은 기기가 느리면 알아서 낮춰요. 태블릿이 끊기면 「낮음」을 써 보세요.</div>' + seg('q', [['auto', '자동'], ['low', '낮음'], ['mid', '보통'], ['high', '높음']], SET.q) +
+      '<h4>🔍 화면 선명도</h4><div class="ms">높을수록 또렷하지만 배터리와 속도를 더 써요. 화질이 「자동」이면 자동으로 맞춰요.</div>' + seg('pr', [[0, '자동'], [0.75, '부드럽게'], [1, '보통'], [1.5, '선명하게'], [2, '아주 선명']], SET.pr) : '') +
+    '<h4>🗡️ 난이도</h4><div class="ms">쉬움: 적 체력 낮음·큰 공격 약해짐 / 어려움: 적 체력 높음·맞은 뒤 무적 짧음</div>' + seg('diff', [[0, '🙂 쉬움'], [1, '😐 보통'], [2, '😤 어려움']], SET.diff) +
+    (three ? '<h4>🎥 카메라 민감도</h4><div class="ms">화면을 밀 때 카메라가 도는 빠르기예요.</div>' + seg('sens', [[0.6, '느리게'], [1, '보통'], [1.5, '빠르게'], [2.1, '아주 빠르게']], SET.sens) +
+      '<h4>📊 속도(FPS) 표시</h4>' + seg('fps', [[1, '보이기'], [0, '숨기기']], SET.fps) : '') +
+    '<div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
+}
+function openHelp() {
+  showModal(card('❓ 도움말', '터치 · 키보드',
+    '<h4>📱 터치 조작 (태블릿·휴대폰)</h4><ul class="hl"><li><b>걷기</b>: 화면 <b>왼쪽 아래</b>를 누르고 밀어요. 누른 자리에 조이스틱이 생겨요.</li><li><b>카메라</b>: 화면 <b>오른쪽</b>을 손가락으로 밀어요.</li><li>⚔️ <b>공격</b>: 칼을 휘둘러요. 나무·바위 앞에서는 도끼로 캐요.</li><li>🛡️ <b>막기</b>: 누르고 있으면 방패를 들어요. 적이 때리기 직전에 누르면 튕겨내요.</li><li>💨 <b>구르기</b>: 적 공격을 피해요. 아슬아슬하게 피하면 시간이 느려져요.</li><li>🏹 <b>활</b>: 활을 쏴요. 🎯 <b>고정</b>: 가까운 적을 바라봐요. 🪁 <b>점프</b>: 점프하고, 높은 데서는 활강해요.</li><li>🗺️ 오른쪽 위 <b>작은 지도</b>를 누르면 큰 지도가 열려요.</li></ul>' +
+    '<h4>⌨️ 키보드가 있을 때</h4><ul class="hl"><li><b>W A S D</b> 또는 방향키: 걷기 / <b>J · 스페이스</b>: 공격 / <b>K · Shift</b>: 구르기 / <b>L</b>: 막기</li><li><b>I</b>: 활 / <b>Z</b>: 적 고정 / <b>X</b>: 점프·활강 / <b>1 2 3</b>: 구운 고기·버섯·찌개 먹기 / <b>Esc</b>: 메뉴</li><li>마우스: 끌어서 카메라, 휠로 가까이·멀리</li></ul>' +
+    '<h4>🌏 게임 방법</h4><ul class="hl"><li>걸어 다니며 마을·유적을 찾아요. 걸어 본 곳은 지도에서 밝아져요.</li><li>🪓 나무와 🪨 바위를 캐서 <b>재료</b>를 모아요. 대장간에서 칼·도끼를 <b>고치고 강화</b>할 수 있어요(무기는 쓰면 닳아요).</li><li>🔥 봉화탑에 오르면 주변의 야영지와 유적이 지도에 나타나요.</li><li>하트(❤️)가 다 닳으면 기절해요. 구운 고기·버섯·찌개로 회복해요.</li><li>시대 사건을 해결하면 다음 시대로 가문이 이어져요.</li></ul>' +
+    '<div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
+}
+function openHome(step) {
+  if (!step) { showModal(card('🏠 처음 화면으로', null, '<div class="note">원하는 것을 골라요.</div><div class="grid2 mnu"><button class="btn big mnb" data-mn="reload"><span class="mi">💾</span>저장하고 다시 불러오기<small>하던 게임 그대로 이어서 해요</small></button><button class="btn big mnb" data-mn="reset1"><span class="mi">🔁</span>처음부터 다시 시작<small>직업 고르기·캐릭터 만들기부터</small></button></div><div class="row"><button class="btn" data-mn="menu">← 메뉴로</button></div>')); return; }
+  showModal(card('⚠️ 정말 처음부터 할까요?', null, '<div class="note bad">지금까지 모은 <b>가방·진행·지도 밝힌 곳이 모두 지워져요</b>. 되돌릴 수 없어요.</div><div class="row"><button class="btn" data-mn="menu">아니요, 돌아갈래요</button><button class="btn pri" style="background:#c0392b" data-mn="reset2">네, 지우고 처음부터</button></div>'));
+}
+function mnAct(id) {
+  const H = window.__menu3d, go = function (f) { closeModal(true); setTimeout(f, 30); };
+  if (id === 'bag') go(openBag); else if (id === 'quest') go(openQuests); else if (id === 'map') go(openMap); else if (id === 'chron') go(openChron);
+  else if (id === 'char') go(function () { H.char(); }); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
+  else if (id === 'reload') { GSM.saveNow(); location.reload(); } else if (id === 'reset1') openHome(1); else if (id === 'reset2') GSM.reset();
+}
+$('mc').addEventListener('click', function (e) {
+  const m = e.target.closest('[data-mn]'); if (m) { mnAct(m.getAttribute('data-mn')); return; }
+  const b = e.target.closest('[data-sk]'); if (!b) return; const k = b.getAttribute('data-sk'), v = parseFloat(b.getAttribute('data-sv')); SET[k] = k === 'q' ? b.getAttribute('data-sv') : v; setSave(); setApply();
+  b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('pri', x === b); });
+});
+window.__openMenu = openMainMenu; window.__SET = SET; window.__setApply = setApply;
 
 /* ---- 시작 · 시대 전환 · 사건 결과 · 엔딩 ---- */
 function jobPicker() { return '<div class="grid2">' + SKEYS.map(function (k) { return '<button class="btn big" data-act="job" data-j="' + k + '">' + JOBS[k].ic + ' ' + JOBS[k].n + '<small>' + STATS[k].n + '이(가) 높게 시작해요</small></button>'; }).join('') + '</div>'; }
@@ -462,7 +557,7 @@ const KCODE = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', ArrowUp: 
 function kn(e) { return KCODE[e.code] || e.key.toLowerCase(); }   /* 한글 입력 상태에서도 물리 키 위치로 읽어요 */
 function typingIn(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
 window.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') { closeModal(); return; }
+  if (e.key === 'Escape') { if (M.open) closeModal(); else if (S.view !== 'teacher' && window.__menu3d) openMainMenu(); return; }
   if (typingIn(e) || e.ctrlKey || e.metaKey || e.altKey) return;
   if ((kn(e) === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { doInteract(); return; }
   keys[kn(e)] = true; keyVec();

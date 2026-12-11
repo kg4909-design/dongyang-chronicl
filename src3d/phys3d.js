@@ -12,7 +12,10 @@ function phInit() {
 const PH_GEO = {}, PH_MAT = {};
 function phMesh(k) {
   if (!PH_GEO.stone) { PH_GEO.stone = new THREE.DodecahedronGeometry(0.2, 0); PH_GEO.ore = new THREE.OctahedronGeometry(0.22, 0); PH_MAT.stone = mkToon(0xa9aeb5, 0x15130f); PH_MAT.ore = mkToon(0xd89a52, 0x3a2208); }
-  const m = new THREE.Mesh(PH_GEO[k], PH_MAT[k]); world.add(m); return m;
+  let m; const tp = KK.tp && KK.tp[k];
+  if (tp) { m = new THREE.Mesh(tp.geometry, PH_MAT['k' + k] || (PH_MAT['k' + k] = new THREE.MeshToonMaterial({ map: tp.material.map, gradientMap: TG, emissive: 0x2a2622 }))); m.scale.setScalar(k === 'ore' ? 2.6 : 0.34); }
+  else m = new THREE.Mesh(PH_GEO[k], PH_MAT[k]);
+  world.add(m); return m;
 }
 function phStaticsAround(x, z) {   // 이 둘레의 큰 바위를 정지 구로 등록
   const C = window.CANNON, sp2 = 1.3, i0 = Math.floor(x / sp2) - 3, i1 = Math.floor(x / sp2) + 3, j0 = Math.floor(z / sp2) - 3, j1 = Math.floor(z / sp2) + 3;

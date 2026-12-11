@@ -2,7 +2,7 @@
    - 모델: public/models/kk_<이름>.glb (뼈대 포함), 동작은 kk_anims.glb 한 파일을 모두 같이 써요(같은 뼈대 이름)
    - 무기는 kk_w_*.glb 를 손 뼈(handslot.r / handslot.l)에 붙여요
    - 아직 못 불러왔거나 12명을 넘으면 예전 모델(주인공 복제)로 대신해요 */
-const KK = { tpl: {}, wp: {}, clips: {}, ready: false, n: 0, need: 0, done: 0, MAXN: 8 };
+const KK = { tpl: {}, wp: {}, tp: {}, clips: {}, ready: false, n: 0, need: 0, done: 0, MAXN: 8 };
 function kkParse(b64, cb, key) {
   const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   const _cib = window.createImageBitmap; window.createImageBitmap = undefined;   /* fetch가 막힌 환경에서도 그림을 읽도록 (나무와 같은 이유) */
@@ -11,9 +11,10 @@ function kkParse(b64, cb, key) {
 (function () {
   const M = window.__MODELS || {};
   Object.keys(M).forEach(function (k) {
-    if (k.indexOf('kk_') !== 0) return; KK.need++;
+    if (k.indexOf('kk_') !== 0 && k.indexOf('kt_') !== 0) return; KK.need++;
     kkParse(M[k], function (g) {
-      if (k === 'kk_anims') g.animations.forEach(function (c) { KK.clips[c.name] = c; });
+      if (k.indexOf('kt_') === 0) { g.scene.traverse(function (o) { if (o.isMesh && !KK.tp[k.slice(3)]) { kkTex(o.material.map); KK.tp[k.slice(3)] = o; } }); }
+      else if (k.indexOf('kk_anims') === 0) g.animations.forEach(function (c) { KK.clips[c.name] = c; });
       else if (k.indexOf('kk_w_') === 0) { g.scene.traverse(function (o) { if (o.isMesh && !KK.wp[k.slice(5)]) { kkTex(o.material.map); KK.wp[k.slice(5)] = o; } }); }
       else { const sc = g.scene; sc.traverse(function (o) { if (o.isMesh && o.material && o.material.map) kkTex(o.material.map); }); KK.tpl[k.slice(3)] = sc; }
       KK.done++; if (KK.done >= KK.need) KK.ready = !!(KK.clips.Idle_A && Object.keys(KK.tpl).length);

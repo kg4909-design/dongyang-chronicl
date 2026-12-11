@@ -60,9 +60,41 @@ function kkHeroSync() {
   }
   const h = KH.by.hips, J = HJ.hips; h.b.position.set(h.hp0.x + (J.position.x - h.px0.x) / KH.S, h.hp0.y + (J.position.y - h.px0.y) / KH.S, h.hp0.z + (J.position.z - h.px0.z) / KH.S);
 }
-function kkHeroUpdate() {
+/* ---- KayKit 동작(애니메이션)을 겹쳐 쓰기: 클립 → 뼈 → 예전 뼈(HJ) 회전으로 거꾸로 옮긴 뒤 보통 복사 ---- */
+const KH_ORDER = ['hips', 'spine', 'head', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'];
+function kkChainQ(b, out) { out.copy(b.quaternion); let p = b.parent; while (p && p !== KH.root.parent) { out.premultiply(p.quaternion); p = p.parent; } return out; }
+function kkHeroPlay(name, dur) {   /* dur: 이 동작을 보여 줄 시간(초) */
+  if (!KH.on || !KK.clips[name] || (KH.cur && KH.cur.pri && KH.cur.name !== name && KH.cur.t < KH.cur.dur * 0.5 && name !== 'Hit_B')) return; if (!KH.mixer) { KH.mixer = new THREE.AnimationMixer(KH.root); KH.acts = {}; }
+  if (KH.cur) KH.cur.a.stop(); const a = KH.acts[name] || (KH.acts[name] = KH.mixer.clipAction(KK.clips[name])); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveTimeScale(KK.clips[name].duration / dur); a.play();
+  KH.cur = { a: a, name: name, t: 0, dur: dur, pri: name === 'Hit_B' };
+}
+const KH_REL = {}, KH_QA = new THREE.Quaternion(), KH_QB = new THREE.Quaternion();
+function kkHeroClip(dt) {
+  const k = KH.cur; k.t += dt; if (k.t >= k.dur) { k.a.stop(); KH.cur = null; return; }
+  KH.mixer.update(dt); const w = Math.max(0, Math.min(1, k.t / 0.07, (k.dur - k.t) / 0.12));
+  for (let n = 0; n < KH_ORDER.length; n++) {
+    const pn = KH_ORDER[n], J = HJ[pn], e = KH.by[KH_MAP[pn]]; if (!J || !e) continue;
+    const rel = KH_REL[pn] || (KH_REL[pn] = new THREE.Quaternion()); kkChainQ(e.b, rel).multiply(KH_QA.copy(e.rw).invert());
+    const par = J.parent && J.parent !== HM.model ? Object.keys(KH_MAP).find(function (q) { return HJ[q] === J.parent; }) : null;
+    KH_QB.copy(par ? KH_REL[par] : KH_QA.set(0, 0, 0, 1)).invert().multiply(rel);
+    J.quaternion.slerp(KH_QB, w);
+  }
+  const h = KH.by.hips, bp = h.b.position, J = HJ.hips; J.position.x += (h.px0.x + (bp.x - h.hp0.x) * KH.S - J.position.x) * w; J.position.y += (h.px0.y + (bp.y - h.hp0.y) * KH.S - J.position.y) * w; J.position.z += (h.px0.z + (bp.z - h.hp0.z) * KH.S - J.position.z) * w;
+}
+let khSw = 0, khHurt = 0;
+function kkHeroEvents() {
+  const c = typeof cbc === 'function' ? cbc() : null; if (!c || !DY) return;
+  const hurt = DY.CBT.CB.hurt; if (hurt > 0.3 && khHurt <= 0.3 && c.stunT <= 0 && c.rollT <= 0) kkHeroPlay('Hit_B', 0.55); khHurt = hurt;
+  const sw = c.swing > 0 ? 1 : 0; if (sw && !khSw && !c.guard && c.rollT <= 0) {
+    const p = DY.human(), foe = DY.CBT.CB.foes.some(function (f) { return !f.dead && f.type !== 'dummy' && Math.hypot(f.x - p.x, f.y - p.y) < 96; });
+    const work = !foe && (nearestTree(2.2) || nearestRock(1.7));
+    kkHeroPlay(work ? 'Melee_1H_Attack_Chop' : (['Melee_1H_Attack_Slice_Diagonal', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Chop'][(c.combo || 1) - 1] || 'Melee_1H_Attack_Slice_Diagonal'), c.combo === 3 ? 0.46 : 0.38);
+  } khSw = sw;
+}
+function kkHeroUpdate(dt) {
   if (!KH.on) { if (!KH.tried && KK.tpl.mannequin && HM.glb && !/oldhero/.test(location.search)) kkHeroBuild(); return; }
-  kkHeroSync();
+  if (!/noclip/.test(location.search)) { kkHeroEvents(); if (KH.cur) kkHeroClip(dt || 0.016); }
+  KH.g.visible = HM.model.visible; kkHeroSync();
 }
 /* 옷·머리·피부 색 (a: charApply의 모습 정보, 없으면 기본) */
 function kkHeroStyle(a) {

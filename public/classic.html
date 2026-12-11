@@ -182,6 +182,16 @@ body.simmin #hudL{top:60px}
 @media (max-height:480px){.cbb.sm{width:40px;height:40px}.cbb.sm span{font-size:16px}}
 #cbtns{gap:9px}
 
+.mwhere{background:#fff3c4;border:2px solid #d9a93a;border-radius:10px;padding:8px 10px;font-size:15px;margin:4px 0 6px;line-height:1.4}
+.mtabs{display:flex;gap:8px;margin:4px 0}.mtabs .btn{flex:1;min-height:44px;font-size:15px}
+.mmbig{max-width:100%!important}
+.mlg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;font-weight:700;margin:4px 2px;align-items:center}.mlg span{display:inline-flex;align-items:center;gap:4px}
+.mlg i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #3b2a14}.mlg .me{background:#ffd740}.mlg .tw{background:#fff}.mlg .bc{background:#ff9a2a;border-radius:2px;transform:rotate(45deg) scale(.8)}.mlg .cp{background:#ff4a3a}.mlg .ru{background:#6fe0ff;border-radius:2px;transform:rotate(45deg) scale(.8)}.mlg .ev{background:#d62828;border-color:#fff}
+
+.mnu .mnb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:78px;font-size:17px}.mnu .mi{font-size:28px;line-height:1}.mnu small{font-size:12px;font-weight:600;opacity:.75}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.seg .btn{flex:1 1 70px;min-height:46px;font-size:15px}
+.hl{margin:4px 0 8px;padding-left:20px;line-height:1.55;font-size:14.5px}.note.bad{background:#ffe3e0;border-color:#c0392b}
+
 </style>
 </head>
 <body>
@@ -1259,7 +1269,7 @@ const GSM = {
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { wp: p.cb.wp, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
+function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { wp: p.cb.wp, wl: p.cb.wl, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -2158,7 +2168,7 @@ const FTYPE = {
 };
 const CB = { foes: [], camps: [], arrows: [], fx: [], barrels: [], parrows: [], apples: [], slowT: 0, stop: 0, frozen: false, jdFoe: null, era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
 function cbOf(p) {
-  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; }
+  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; }
   if (p.cb.hp < 0) p.cb.hp = pHpMax(p); return p.cb;
 }
 function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
@@ -2213,6 +2223,23 @@ function fxSpark(x, y, col) { for (let i = 0; i < 6; i++) { const a = Math.rando
 
 /* ---------- 무기 내구도 (칼·도끼): 맞힐 때마다 닳고, 0이면 부러져요. 마을에서 목재로 고쳐요 ---------- */
 const WPN = { sword: { n: '청동 칼', max: 40, ic: '🗡️' }, axe: { n: '돌도끼', max: 30, ic: '🪓' } };
+/* ---------- 무기 강화(스크래빌드): 대장간에서 재료를 더해 단계(+1~+3)를 올려요. 석기→청동기→철기 ---------- */
+const WLV = [null,
+  { n: '갈아 세운', need: { stone: 3, wood: 2 }, tip: '돌을 갈아 날을 세웠어요 (구석기·신석기)' },
+  { n: '청동으로 벼린', need: { ore: 3, wood: 2 }, tip: '광석을 녹여 청동을 입혔어요 (청동기)' },
+  { n: '철로 단련한', need: { ore: 6, wood: 4 }, tip: '철을 두드려 단련했어요 (철기)' }];
+const WCOL = [0xb9c0c8, 0xd8d2bd, 0xd89a52, 0x7fa8c9];
+function wlOf(c) { if (!c.wl) c.wl = { sword: 0, axe: 0 }; return c.wl; }
+function wMax(c, k) { return WPN[k].max + 12 * (wlOf(c)[k] || 0); }
+function wName(c, k) { const l = wlOf(c)[k] || 0; return (l ? WLV[l].n + ' ' : '') + WPN[k].n + (l ? ' +' + l : ''); }
+function wUpNeed(c, k) { const l = wlOf(c)[k] || 0; return l >= 3 ? null : WLV[l + 1].need; }
+function wUpHave(p, c, need) { return Object.keys(need).every(function (r) { return (r === 'wood' ? (c.wood || 0) : ((p.gather && p.gather[r]) || 0)) >= need[r]; }); }
+function wpUpgrade(p, k) {
+  const c = cbOf(p); wpOf(c); const need = wUpNeed(c, k); if (!need) { say(p, WPN[k].n + '는 더 강화할 수 없어요 (최고 단계)'); return false; }
+  if (!wUpHave(p, c, need)) { say(p, '재료가 모자라요: ' + Object.keys(need).map(function (r) { return (GKIND[r] ? GKIND[r].n : '목재') + ' ' + need[r]; }).join(' · ')); return false; }
+  Object.keys(need).forEach(function (r) { if (r === 'wood') c.wood -= need[r]; else p.gather[r] -= need[r]; });
+  const l = ++wlOf(c)[k]; wpOf(c)[k] = wMax(c, k); fxNum(p.x, p.y - 64, '⚒️ ' + wName(c, k) + '!', '#ffd24a'); CB.shake = Math.max(CB.shake, 5); say(p, WLV[l].tip + ' → ' + wName(c, k)); UI.emit('hud'); return true;
+}
 function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
 function wpPick(c, tree) { const w = wpOf(c); if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : null); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null); }
 function wpWear(p, c, key, n) {
@@ -2220,10 +2247,10 @@ function wpWear(p, c, key, n) {
   if (b > 0 && w[key] === 0) { fxNum(p.x, p.y - 64, '💥 ' + WPN[key].n + ' 부러짐!', '#ffb04a'); CB.shake = Math.max(CB.shake, 8); say(p, WPN[key].n + '가 부러졌어요! 마을에서 목재로 고칠 수 있어요'); }
   else if (b > 6 && w[key] <= 6) fxNum(p.x, p.y - 64, '⚠️ ' + WPN[key].n + ' 곧 부러져요', '#ffd24a');
 }
-function wpRepairCost(c) { const w = wpOf(c); let cost = 0; Object.keys(WPN).forEach(function (k) { if (w[k] < WPN[k].max) cost += w[k] <= 0 ? 3 : 1; }); return cost; }
+function wpRepairCost(c) { const w = wpOf(c); let cost = 0; Object.keys(WPN).forEach(function (k) { if (w[k] < wMax(c, k)) cost += w[k] <= 0 ? 3 : 1; }); return cost; }
 function wpRepair(p) {
   const c = cbOf(p), w = wpOf(c); let used = 0; const fixed = [];
-  Object.keys(WPN).forEach(function (k) { if (w[k] >= WPN[k].max) return; const cost = w[k] <= 0 ? 3 : 1; if (c.wood - used >= cost) { used += cost; w[k] = WPN[k].max; fixed.push(WPN[k].n); } });
+  Object.keys(WPN).forEach(function (k) { if (w[k] >= wMax(c, k)) return; const cost = w[k] <= 0 ? 3 : 1; if (c.wood - used >= cost) { used += cost; w[k] = wMax(c, k); fixed.push(wName(c, k)); } });
   if (!fixed.length) { say(p, '목재가 모자라요. 나무를 베어 모아 와요'); return false; }
   c.wood -= used; fxNum(p.x, p.y - 56, '🔨 수리 완료', '#9be37a'); say(p, fixed.join('·') + ' 수리 완료! (목재 ' + used + ')'); return true;
 }
@@ -2231,7 +2258,7 @@ function wpRepair(p) {
 function foeTier(x, y) { let d = 1e9; NODES.forEach(function (n) { const q = Math.hypot(n.x - x, n.y - y); if (q < d) d = q; }); const t = d / TS; return t < 38 ? 0 : t < 58 ? 1 : 2; }
 function foeScale(f, elite, nm) {
   if (f.type === 'dummy') return; const t = foeTier(f.hx != null ? f.hx : f.x, f.hy != null ? f.hy : f.y); f.tier = t;
-  const m = [1, 1.5, 2][t] * (elite ? 2.2 : 1); f.hp = f.hpMax = Math.round(f.hpMax * m); f.dm = elite ? 1 : 0;
+  const m = [1, 1.5, 2][t] * (elite ? 2.2 : 1) * [0.6, 1, 1.5][CB.diff == null ? 1 : CB.diff]; f.hp = f.hpMax = Math.round(f.hpMax * m); f.dm = elite ? 1 : 0;
   if (elite) { f.elite = 1; f.nm = nm; }
 }
 function campBuff(camp) {
@@ -2256,7 +2283,7 @@ function eatDish(p, k) {
 function cbAttack(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return; c.menu = 0;
   c.combo = c.comboT > 0 ? c.combo + 1 : 1; if (c.combo > 3) c.combo = 1; c.comboT = 0.7; c.atkT = c.combo === 3 ? 0.42 : 0.3; c.swing = c.atkT; c.fight = 7;
-  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
+  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 + (wk === 'sword' ? 0.5 * (wlOf(c).sword || 0) : 0) : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
   c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3, wk: wk };
   zeldaRush(p, c);
 }
@@ -2292,7 +2319,7 @@ function cbHurt(p, f, dmg, fx, fy, canParry) {
       fxNum(p.x, p.y - 56, '막았다', '#fff'); CB.shake = 3; c.inv = 0.25; return 'block';
     }
   }
-  c.hp = Math.max(0, c.hp - dmg); c.menu = 0; c.inv = 1.0; c.lastHit = 0; c.fight = 8; c.atkT = 0; c.pend = null; CB.hurt = 0.5; CB.shake = 7; fxNum(p.x, p.y - 56, '-' + dmg, '#ff6a6a');
+  const df = CB.diff == null ? 1 : CB.diff; if (df === 0 && dmg > 1) dmg -= 1; c.hp = Math.max(0, c.hp - dmg); c.menu = 0; c.inv = [1.4, 1.0, 0.7][df]; c.lastHit = 0; c.fight = 8; c.atkT = 0; c.pend = null; CB.hurt = 0.5; CB.shake = 7; fxNum(p.x, p.y - 56, '-' + dmg, '#ff6a6a');
   const dx = p.x - fx, dy = p.y - fy, d = Math.hypot(dx, dy) || 1, nx = p.x + dx / d * 30, ny = p.y + dy / d * 30; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
   UI.emit('hud'); if (c.hp <= 0) cbFaint(p, c); return 'hit';
 }
@@ -2678,7 +2705,7 @@ function zeldaScreen() {
 (function () {
   function bind(id, fn) { const b = document.getElementById(id); if (!b) return; b.addEventListener('pointerdown', function (e) { e.preventDefault(); fn(); }); b.addEventListener('contextmenu', function (e) { e.preventDefault(); }); }
   bind('bBow', function () { if (S.view !== 'teacher') zeldaBow(human()); });
-  bind('bMenu', function () { if (S.view !== 'teacher') { cbOf(human()).menu = 8; CB.vis = null; } });
+  bind('bMenu', function () { if (S.view !== 'teacher') { if (window.__menu3d) openMainMenu(); else { cbOf(human()).menu = 8; CB.vis = null; } } });
 })();
 
 /* ===================== 빈 땅 채우기: 야생 동물 · 채집 · 떠돌이 상인 · 폐가 이야기 =====================
@@ -3008,8 +3035,55 @@ function chronEntry(c, p) {
     (c.titles.length ? '<div class="chips">' + c.titles.map(function (t) { return '<span class="chip gold">🏅 ' + esc(t) + '</span>'; }).join('') + '</div>' : '') + c.deeds.map(function (d) { return '<div class="dd">• ' + esc(d) + '</div>'; }).join('') + '</div>';
 }
 function openChron() { const p = pl(); showModal(card('🏯 가문 연대기 · ' + p.fam + '가문', '시대가 바뀌면 후손이 이어받아요', chronHtml(p))); }
+const MAPV = { zoom: 0, timer: 0 };
+function mapFace() { try { const g = window.__G3 && window.__G3.G3; return g && g.face != null ? g.face : null; } catch (e) { return null; } }
 function openMap() {
-  const p = human ? human() : pl(); showModal(card('🗺️ 동아시아 지도', '걸어 본 곳만 밝아져요 · 탐험 ' + (S.view === 'teacher' ? '' : fogPct(p) + '%') , '<canvas id="mmBig" width="560" height="400" class="mmbig"></canvas>' + (S.view === 'teacher' ? '' : '<div class="note">탐험률 ' + fogPct(p) + '% · 🏅 10% · 25% · 50% · 75%에 칭호와 엽전을 받아요</div>'))); drawMiniTo($('mmBig'));
+  const p = human ? human() : pl(), T = S.view === 'teacher'; MAPV.zoom = 0;
+  const legend = '<div class="mlg"><span><i class="me"></i>나</span><span><i class="tw"></i>마을</span><span><i class="bc"></i>봉화</span><span><i class="cp"></i>야영지</span><span><i class="ru"></i>유적</span><span><i class="ev"></i>시대 사건</span></div>';
+  showModal(card('🗺️ 지도', '걸어 본 곳만 밝아져요' + (T ? '' : ' · 탐험 ' + fogPct(p) + '%'),
+    '<div class="mwhere" id="mWhere"></div><div class="mtabs"><button class="btn pri" id="mZ0">🌏 전체 보기</button><button class="btn" id="mZ1">📍 내 주변 크게</button></div>' +
+    '<canvas id="mmBig" width="720" height="460" class="mmbig"></canvas>' + legend + (T ? '' : '<div class="note">탐험률 ' + fogPct(p) + '% · 🏅 10% · 25% · 50% · 75%에 칭호와 엽전을 받아요</div>')));
+  const set = function (z) { MAPV.zoom = z; $('mZ0').classList.toggle('pri', !z); $('mZ1').classList.toggle('pri', !!z); drawBigMap(); };
+  $('mZ0').onclick = function () { set(0); }; $('mZ1').onclick = function () { set(1); };
+  drawBigMap(); clearInterval(MAPV.timer); MAPV.timer = setInterval(function () { if (!$('mmBig')) { clearInterval(MAPV.timer); return; } drawBigMap(); }, 140);
+}
+function mapDir(dx, dy) { const a = Math.atan2(dy, dx) / Math.PI * 4, n = ['동', '남동', '남', '남서', '서', '북서', '북', '북동']; return n[((Math.round(a) % 8) + 8) % 8]; }
+function drawBigMap() {
+  const c = $('mmBig'); if (!c) return; const g = c.getContext('2d'), w = c.width, hh = c.height, p = human ? human() : pl(), T = S.view === 'teacher';
+  const asp = hh / w; let sw = GW, sh = Math.round(sw * asp), sx = 0, sy = Math.max(0, Math.round((GH - sh) / 2));
+  if (MAPV.zoom && !T) { sw = 64; sh = Math.round(sw * asp); sx = clamp(Math.round(p.x / TS - sw / 2), 0, GW - sw); sy = clamp(Math.round(p.y / TS - sh / 2), 0, GH - sh); }
+  const m = drawMapTo(g, w, hh, sx, sy, sw, Math.min(sh, GH), true), hs = humanSlot();
+  const seenN = function (n) { const ix = Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC); return hs < 0 ? S.players.some(function (pp) { return fogOf(pp)[ix]; }) : fogOf(S.players[hs])[ix]; };
+  const zm = MAPV.zoom ? 1 : 0, R = zm ? 6 : 4.5; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold ' + (zm ? 15 : 12) + 'px sans-serif'; g.lineJoin = 'round';
+  const used = [], near = [];
+  NODES.forEach(function (n) {
+    if (!seenN(n)) return; const q = m(n.x, n.y); if (q[0] < 0 || q[1] < 0 || q[0] > w || q[1] > hh) return; const town = n.t === 'town';
+    g.fillStyle = '#fff'; g.strokeStyle = '#3b2a14'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], town ? R : R - 1.5, 0, 7); g.fill(); g.stroke(); near.push([n, q]);
+  });
+  zeldaMarks(g, m, w, hh, 2);
+  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y), pl2 = 0.5 + 0.5 * Math.sin(S.t * 6); g.fillStyle = '#d62828'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 7 + pl2 * 3, 0, 7); g.fill(); g.stroke(); }
+  /* 마을 이름: 겹치지 않는 것만(가까운 마을 먼저) */
+  const my = m(p.x, p.y); near.sort(function (a, b) { return Math.hypot(a[1][0] - my[0], a[1][1] - my[1]) - Math.hypot(b[1][0] - my[0], b[1][1] - my[1]); });
+  near.forEach(function (e) {
+    const n = e[0], q = e[1]; if (n.t !== 'town' && !zm) return; const nm = n.n[S.era - 1].replace(/\(.*\)/, ''), tw = g.measureText(nm).width + 6, th = zm ? 18 : 15, x0 = q[0] - tw / 2, y0 = q[1] - R - th - 1;
+    for (let i = 0; i < used.length; i++) { const u = used[i]; if (x0 < u[0] + u[2] && x0 + tw > u[0] && y0 < u[1] + u[3] && y0 + th > u[1]) return; } used.push([x0, y0, tw, th]);
+    g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.92)'; g.strokeText(nm, q[0], y0 + th / 2); g.fillStyle = '#2b1f12'; g.fillText(nm, q[0], y0 + th / 2);
+  });
+  S.players.forEach(function (o) { if (o.id === hs) return; const q = m(o.x, o.y); g.fillStyle = o.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
+  /* 내 위치: 반짝이는 고리 + 보는 방향 화살표 + 「나」 이름표 */
+  if (hs >= 0) {
+    const t = S.t || performance.now() / 1000, pu = (t * 1.6) % 1, q = m(p.x, p.y), f = mapFace(), r0 = zm ? 12 : 10;
+    g.strokeStyle = 'rgba(255,214,64,' + (1 - pu) + ')'; g.lineWidth = 4; g.beginPath(); g.arc(q[0], q[1], r0 + pu * 22, 0, 7); g.stroke();
+    g.fillStyle = '#ffd740'; g.strokeStyle = '#3b2a14'; g.lineWidth = 3; g.beginPath(); g.arc(q[0], q[1], r0, 0, 7); g.fill(); g.stroke();
+    if (f != null) { const a = Math.atan2(Math.cos(f), Math.sin(f)); g.fillStyle = '#d62828'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(q[0] + Math.cos(a) * (r0 + 9), q[1] + Math.sin(a) * (r0 + 9)); g.lineTo(q[0] + Math.cos(a + 2.5) * (r0 - 1), q[1] + Math.sin(a + 2.5) * (r0 - 1)); g.lineTo(q[0] + Math.cos(a - 2.5) * (r0 - 1), q[1] + Math.sin(a - 2.5) * (r0 - 1)); g.closePath(); g.fill(); g.stroke(); }
+    g.font = 'bold 14px sans-serif'; g.fillStyle = '#3b2a14'; g.fillText('나', q[0], q[1] + 0.5);
+    const lab = '📍 나 · ' + locOf(p), lw = g.measureText(lab).width + 12; let lx = clamp(q[0], lw / 2 + 3, w - lw / 2 - 3), ly = q[1] - r0 - 22; if (ly < 14) ly = q[1] + r0 + 22;
+    g.fillStyle = 'rgba(59,42,20,.92)'; g.beginPath(); g.roundRect ? g.roundRect(lx - lw / 2, ly - 11, lw, 22, 8) : g.rect(lx - lw / 2, ly - 11, lw, 22); g.fill(); g.fillStyle = '#fff'; g.fillText(lab, lx, ly + 0.5);
+  }
+  const el = $('mWhere'); if (el && hs >= 0) {
+    let best = null, bd = 1e9; NODES.forEach(function (n) { if (!seenN(n) || n.t !== 'town') return; const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n; } });
+    el.innerHTML = '📍 <b>지금 위치: ' + esc(locOf(p)) + '</b>' + (best && bd > 90 ? ' · ' + esc(best.n[S.era - 1].replace(/\(.*\)/, '')) + '에서 ' + mapDir(p.x - best.x, p.y - best.y) + '쪽에 있어요' : '');
+  }
 }
 function drawMiniTo(c) {
   const g = c.getContext('2d'), w = c.width, hh = c.height; const sw = GW, sh = Math.round(sw * hh / w);
@@ -3020,6 +3094,54 @@ function drawMiniTo(c) {
   const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); g.fillStyle = '#d62828'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); }
   S.players.forEach(function (p) { const q = m(p.x, p.y); g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
 }
+
+
+/* ===================== 메뉴 · 설정 · 도움말 (태블릿 터치 기준, 키보드 있으면 단축키 안내) ===================== */
+const SET = (function () { let o = {}; try { o = JSON.parse(localStorage.getItem('dyc_set') || '{}') || {}; } catch (e) { } return Object.assign({ q: 'auto', pr: 0, diff: 1, sens: 1, fps: 1 }, o); })();
+function setSave() { try { localStorage.setItem('dyc_set', JSON.stringify(SET)); } catch (e) { } }
+function setApply() { const H = window.__menu3d; if (H) H.apply(SET); if (typeof CB !== 'undefined') CB.diff = SET.diff; }
+function seg(key, opts, cur) { return '<div class="seg">' + opts.map(function (o) { return '<button class="btn' + (String(o[0]) === String(cur) ? ' pri' : '') + '" data-sk="' + key + '" data-sv="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+function openMainMenu() {
+  const T = S.view === 'teacher', three = !!window.__menu3d;
+  const B = function (id, ic, t, sm) { return '<button class="btn big mnb" data-mn="' + id + '"><span class="mi">' + ic + '</span>' + t + (sm ? '<small>' + sm + '</small>' : '') + '</button>'; };
+  showModal(card('☰ 메뉴', '지금 하던 게임은 자동으로 저장돼요',
+    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') +
+    (three ? B('char', '🧑', '캐릭터 꾸미기', '이름·머리·피부색') : '') + B('set', '⚙️', '설정', '화질·난이도·조작') + B('help', '❓', '도움말', '조작법·게임 방법') + B('home', '🏠', '처음 화면으로', '저장·다시 시작') + '</div>' +
+    '<div class="row"><button class="btn pri" data-act="close">▶ 게임으로 돌아가기</button></div>'));
+}
+function openSettings() {
+  const three = !!window.__menu3d;
+  showModal(card('⚙️ 설정', '바꾸면 바로 적용되고 기기에 저장돼요',
+    (three ? '<h4>🖼️ 화질</h4><div class="ms">자동은 기기가 느리면 알아서 낮춰요. 태블릿이 끊기면 「낮음」을 써 보세요.</div>' + seg('q', [['auto', '자동'], ['low', '낮음'], ['mid', '보통'], ['high', '높음']], SET.q) +
+      '<h4>🔍 화면 선명도</h4><div class="ms">높을수록 또렷하지만 배터리와 속도를 더 써요. 화질이 「자동」이면 자동으로 맞춰요.</div>' + seg('pr', [[0, '자동'], [0.75, '부드럽게'], [1, '보통'], [1.5, '선명하게'], [2, '아주 선명']], SET.pr) : '') +
+    '<h4>🗡️ 난이도</h4><div class="ms">쉬움: 적 체력 낮음·큰 공격 약해짐 / 어려움: 적 체력 높음·맞은 뒤 무적 짧음</div>' + seg('diff', [[0, '🙂 쉬움'], [1, '😐 보통'], [2, '😤 어려움']], SET.diff) +
+    (three ? '<h4>🎥 카메라 민감도</h4><div class="ms">화면을 밀 때 카메라가 도는 빠르기예요.</div>' + seg('sens', [[0.6, '느리게'], [1, '보통'], [1.5, '빠르게'], [2.1, '아주 빠르게']], SET.sens) +
+      '<h4>📊 속도(FPS) 표시</h4>' + seg('fps', [[1, '보이기'], [0, '숨기기']], SET.fps) : '') +
+    '<div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
+}
+function openHelp() {
+  showModal(card('❓ 도움말', '터치 · 키보드',
+    '<h4>📱 터치 조작 (태블릿·휴대폰)</h4><ul class="hl"><li><b>걷기</b>: 화면 <b>왼쪽 아래</b>를 누르고 밀어요. 누른 자리에 조이스틱이 생겨요.</li><li><b>카메라</b>: 화면 <b>오른쪽</b>을 손가락으로 밀어요.</li><li>⚔️ <b>공격</b>: 칼을 휘둘러요. 나무·바위 앞에서는 도끼로 캐요.</li><li>🛡️ <b>막기</b>: 누르고 있으면 방패를 들어요. 적이 때리기 직전에 누르면 튕겨내요.</li><li>💨 <b>구르기</b>: 적 공격을 피해요. 아슬아슬하게 피하면 시간이 느려져요.</li><li>🏹 <b>활</b>: 활을 쏴요. 🎯 <b>고정</b>: 가까운 적을 바라봐요. 🪁 <b>점프</b>: 점프하고, 높은 데서는 활강해요.</li><li>🗺️ 오른쪽 위 <b>작은 지도</b>를 누르면 큰 지도가 열려요.</li></ul>' +
+    '<h4>⌨️ 키보드가 있을 때</h4><ul class="hl"><li><b>W A S D</b> 또는 방향키: 걷기 / <b>J · 스페이스</b>: 공격 / <b>K · Shift</b>: 구르기 / <b>L</b>: 막기</li><li><b>I</b>: 활 / <b>Z</b>: 적 고정 / <b>X</b>: 점프·활강 / <b>1 2 3</b>: 구운 고기·버섯·찌개 먹기 / <b>Esc</b>: 메뉴</li><li>마우스: 끌어서 카메라, 휠로 가까이·멀리</li></ul>' +
+    '<h4>🌏 게임 방법</h4><ul class="hl"><li>걸어 다니며 마을·유적을 찾아요. 걸어 본 곳은 지도에서 밝아져요.</li><li>🪓 나무와 🪨 바위를 캐서 <b>재료</b>를 모아요. 대장간에서 칼·도끼를 <b>고치고 강화</b>할 수 있어요(무기는 쓰면 닳아요).</li><li>🔥 봉화탑에 오르면 주변의 야영지와 유적이 지도에 나타나요.</li><li>하트(❤️)가 다 닳으면 기절해요. 구운 고기·버섯·찌개로 회복해요.</li><li>시대 사건을 해결하면 다음 시대로 가문이 이어져요.</li></ul>' +
+    '<div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
+}
+function openHome(step) {
+  if (!step) { showModal(card('🏠 처음 화면으로', null, '<div class="note">원하는 것을 골라요.</div><div class="grid2 mnu"><button class="btn big mnb" data-mn="reload"><span class="mi">💾</span>저장하고 다시 불러오기<small>하던 게임 그대로 이어서 해요</small></button><button class="btn big mnb" data-mn="reset1"><span class="mi">🔁</span>처음부터 다시 시작<small>직업 고르기·캐릭터 만들기부터</small></button></div><div class="row"><button class="btn" data-mn="menu">← 메뉴로</button></div>')); return; }
+  showModal(card('⚠️ 정말 처음부터 할까요?', null, '<div class="note bad">지금까지 모은 <b>가방·진행·지도 밝힌 곳이 모두 지워져요</b>. 되돌릴 수 없어요.</div><div class="row"><button class="btn" data-mn="menu">아니요, 돌아갈래요</button><button class="btn pri" style="background:#c0392b" data-mn="reset2">네, 지우고 처음부터</button></div>'));
+}
+function mnAct(id) {
+  const H = window.__menu3d, go = function (f) { closeModal(true); setTimeout(f, 30); };
+  if (id === 'bag') go(openBag); else if (id === 'quest') go(openQuests); else if (id === 'map') go(openMap); else if (id === 'chron') go(openChron);
+  else if (id === 'char') go(function () { H.char(); }); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
+  else if (id === 'reload') { GSM.saveNow(); location.reload(); } else if (id === 'reset1') openHome(1); else if (id === 'reset2') GSM.reset();
+}
+$('mc').addEventListener('click', function (e) {
+  const m = e.target.closest('[data-mn]'); if (m) { mnAct(m.getAttribute('data-mn')); return; }
+  const b = e.target.closest('[data-sk]'); if (!b) return; const k = b.getAttribute('data-sk'), v = parseFloat(b.getAttribute('data-sv')); SET[k] = k === 'q' ? b.getAttribute('data-sv') : v; setSave(); setApply();
+  b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('pri', x === b); });
+});
+window.__openMenu = openMainMenu; window.__SET = SET; window.__setApply = setApply;
 
 /* ---- 시작 · 시대 전환 · 사건 결과 · 엔딩 ---- */
 function jobPicker() { return '<div class="grid2">' + SKEYS.map(function (k) { return '<button class="btn big" data-act="job" data-j="' + k + '">' + JOBS[k].ic + ' ' + JOBS[k].n + '<small>' + STATS[k].n + '이(가) 높게 시작해요</small></button>'; }).join('') + '</div>'; }
@@ -3298,12 +3420,18 @@ cv.addEventListener('pointerup', function (e) {
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
 })();
 const keys = {};
+const KCODE = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright' };
+function kn(e) { return KCODE[e.code] || e.key.toLowerCase(); }   /* 한글 입력 상태에서도 물리 키 위치로 읽어요 */
+function typingIn(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
 window.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') { closeModal(); return; }
-  if ((e.key === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { doInteract(); return; }
-  keys[e.key.toLowerCase()] = true; keyVec();
+  if (e.key === 'Escape') { if (M.open) closeModal(); else if (S.view !== 'teacher' && window.__menu3d) openMainMenu(); return; }
+  if (typingIn(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((kn(e) === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { doInteract(); return; }
+  keys[kn(e)] = true; keyVec();
 });
-window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; keyVec(); });
+window.addEventListener('keyup', function (e) { keys[kn(e)] = false; keyVec(); });
+function clearKeys2() { Object.keys(keys).forEach(function (k) { keys[k] = false; }); keyVec(); }
+window.addEventListener('blur', clearKeys2); window.addEventListener('contextmenu', clearKeys2);
 function keyVec() {
   if (S.view === 'teacher' || S.focus || M.open) return; const p = human();
   const x = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), y = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
@@ -3345,7 +3473,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ && !window.__NO2D) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
 
 // 탭을 닫거나 숨길 때도 저장(무기 내구도·목재·요리 보존)
 try { window.addEventListener('pagehide', function () { GSM.saveNow(); }); document.addEventListener('visibilitychange', function () { if (document.hidden) GSM.saveNow(); }); } catch (e) { }

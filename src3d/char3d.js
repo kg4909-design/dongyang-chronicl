@@ -16,7 +16,7 @@ function charApply(force) {
   HMESH.forEach(function (m) { if (!m.userData.role) return; const c = m.userData.role === 'hair' ? hc : sc; if (!m.userData.tm) m.userData.tm = new THREE.MeshToonMaterial({ gradientMap: TG, emissive: 0x2a2622 }); m.userData.tm.color.copy(c); m.material = m.userData.tm; });
   nameTag(); kkHeroStyle(a);
 }
-window.__charApply = charApply;
+window.__charApply = charApply; window.__ccOpen = function () { ccOpen(); };
 const HNAME = document.createElement('div'); HNAME.id = 'hname'; document.body.appendChild(HNAME); const HNV = new THREE.Vector3();
 function nameTag() { const a = (CC.open ? CC.app : appOf()); HNAME.textContent = a && a.nm ? a.nm : ''; }
 function nameUpdate() {

@@ -1,0 +1,18 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+    pg=b.new_page(viewport={'width':1024,'height':700}); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(9000)
+    pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2500)
+    pg.evaluate("()=>{__G3.G3.inv=9999;__G3.G3.intro=1}")
+    pg.click('#bMenu'); pg.wait_for_timeout(500); pg.screenshot(path='/tmp/m_menu.png')
+    pg.click('[data-mn=set]'); pg.wait_for_timeout(300); pg.click('[data-sk=q][data-sv=low]'); pg.click('[data-sk=diff][data-sv="2"]'); pg.click('[data-sk=sens][data-sv="2.1"]'); pg.wait_for_timeout(300)
+    print('q',pg.evaluate("()=>[__G3.G3.q,__G3.G3.sens,JSON.parse(localStorage.dyc_set).diff]")); pg.screenshot(path='/tmp/m_set.png')
+    pg.click('[data-mn=menu]'); pg.click('[data-mn=help]'); pg.wait_for_timeout(300); pg.screenshot(path='/tmp/m_help.png')
+    pg.click('[data-mn=menu]'); pg.click('[data-mn=map]'); pg.wait_for_timeout(800); pg.screenshot(path='/tmp/m_map.png')
+    pg.click('#mZ1'); pg.wait_for_timeout(500); pg.screenshot(path='/tmp/m_map2.png')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300); print('esc menu', pg.evaluate("()=>!!document.querySelector('[data-mn=home]')"))
+    pg.click('[data-mn=home]'); pg.click('[data-mn=reset1]'); pg.wait_for_timeout(300); pg.screenshot(path='/tmp/m_reset.png')
+    pg.click('[data-mn=menu]'); pg.click('[data-mn=char]'); pg.wait_for_timeout(800); print('cc open', pg.evaluate("()=>document.getElementById('ccui').style.display"))
+    print(errs[:5]); b.close()

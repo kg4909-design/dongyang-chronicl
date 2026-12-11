@@ -6,7 +6,7 @@ with sync_playwright() as p:
     pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(9000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2500)
     pg.evaluate("()=>{__G3.G3.inv=9999;__G3.G3.intro=1}")
-    pg.click('#chBtn'); pg.wait_for_timeout(500); pg.click('#ccok'); pg.wait_for_timeout(800)
+    pg.evaluate("()=>document.getElementById('chBtn').click()"); pg.wait_for_timeout(500); pg.click('#ccok'); pg.wait_for_timeout(800)
     def shot(n,yawoff=3.14,dist=3.4):
         pg.evaluate("([y,d])=>{const G=__G3.G3;G.dist=d;G.pitch=0.22;G.yaw=G.face+y}",[yawoff,dist]); pg.wait_for_timeout(700); pg.screenshot(path='/tmp/hk_%s.png'%n)
     for a,n in ((0.0,'a'),(0.7,'b'),(1.57,'c')):

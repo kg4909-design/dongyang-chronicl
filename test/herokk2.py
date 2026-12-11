@@ -6,6 +6,6 @@ with sync_playwright() as p:
     pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(9000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2500)
     pg.evaluate("()=>{__G3.G3.inv=9999;__G3.G3.intro=1}")
-    pg.click('#chBtn'); pg.wait_for_timeout(2500); pg.screenshot(path='/tmp/hk_cc1.png')
+    pg.evaluate("()=>document.getElementById('chBtn').click()"); pg.wait_for_timeout(2500); pg.screenshot(path='/tmp/hk_cc1.png')
     pg.click('button[data-g=f]'); pg.click('button[data-h=twin]'); pg.click('button[data-k=hc][data-i="5"]'); pg.wait_for_timeout(1500); pg.screenshot(path='/tmp/hk_cc2.png')
     print(errs[:5]); b.close()

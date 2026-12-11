@@ -215,5 +215,5 @@ function zeldaScreen() {
 (function () {
   function bind(id, fn) { const b = document.getElementById(id); if (!b) return; b.addEventListener('pointerdown', function (e) { e.preventDefault(); fn(); }); b.addEventListener('contextmenu', function (e) { e.preventDefault(); }); }
   bind('bBow', function () { if (S.view !== 'teacher') zeldaBow(human()); });
-  bind('bMenu', function () { if (S.view !== 'teacher') { cbOf(human()).menu = 8; CB.vis = null; } });
+  bind('bMenu', function () { if (S.view !== 'teacher') { if (window.__menu3d) openMainMenu(); else { cbOf(human()).menu = 8; CB.vis = null; } } });
 })();

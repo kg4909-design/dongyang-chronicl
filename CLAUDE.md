@@ -207,3 +207,14 @@
 - HJ 뼈 위치는 빌드할 때 KayKit 관절 위치로 옮겨 칼·방패가 손/허리를 따라간다. 옮기기 전에 `hero.updateMatrixWorld(true)` 필수(mdl만 갱신하면 부모 행렬이 낡아 좌표가 두 배로 튄다).
 - 옷색·피부·머리·눈은 `charApply → kkHeroStyle`. 머리 6종은 상자·구 조합. `?oldhero=1`이면 예전 몸.
 - [Lessons Learned] 노드 `updateMatrixWorld(true)`는 조상 행렬을 갱신하지 않는다 → 월드 좌표 비교 전 최상위(hero)부터 갱신. / 숨길 객체가 복제 원본이면 visible 대신 layers로 숨긴다. / GLTFLoader는 뼈 이름의 '.'를 지운다(upperarml).
+
+## 메뉴·설정·지도 (src/ui.js: openMainMenu/openSettings/openHelp/openHome, openMap/drawBigMap)
+- ☰ 메뉴(#bMenu)는 이제 모달 메뉴(가방·의뢰·지도·연대기·캐릭터·설정·도움말·처음 화면). Esc도 메뉴. 설정은 localStorage `dyc_set`(q·pr·diff·sens·fps)에 저장, 3D는 `window.__menu3d.apply`로 반영. 위쪽 왼쪽 「캐릭터」「화질」 버튼은 숨김(메뉴로 이동).
+- 난이도: CB.diff(0쉬움/1보통/2어려움) → 적 체력 ×0.6/1/1.5, 큰 피해(>1) -1(쉬움), 맞은 뒤 무적 1.4/1.0/0.7초.
+- 지도: 내 위치는 노란 고리+빨간 방향 화살표+「나·장소」이름표(140ms마다 다시 그림, 모달이 닫히면 타이머 종료), 「전체/내 주변」 전환, 겹치지 않는 마을 이름. 작은 지도를 누르면 지도가 열림.
+- [Lessons Learned] ☰ 동작을 바꾸면 ui3d 테스트의 `#bMenu→#bBag` 클릭 흐름이 깨진다(메뉴 모달 항목 data-mn으로 클릭). / 화면 구석 버튼을 늘리지 말고 메뉴로 옮겨 겹침을 피한다.
+
+## KayKit 동작·도구·버섯
+- 주인공 동작: `kkHeroPlay(clip, 시간)`이 클립을 재생해 뼈 월드 회전을 거꾸로 HJ 회전에 슬러프(블렌드)로 씌우고 평소 복사 경로를 그대로 쓴다. 칼·방패가 HJ에 붙어 있어서 따라온다. 쓰는 클립: Melee_1H_Attack_Slice_Diagonal/Horizontal/Chop(콤보·나무·바위), Hit_B(피격). KayKit의 Chop/Pickaxe 클립은 땅에 구부려 작업하는 동작이라 나무·바위에는 못 쓴다.
+- 도구/재료 모델: kt_axe·kt_pickaxe(바위 캘 때 곡괭이), kt_stone·kt_ore(드롭), kt_mush1(Quaternius 버섯). 로더는 kk3d.js의 `KK.tp`. 버섯은 나무 아래 풀밭(`mushAt`)에 놓이고 가까이 가면 자동 줍기(최대 9, 150초 뒤 재생).
+- [Lessons Learned] 클립 이름만 보고 고르지 말고 프레임을 그려 보고 고른다(Chop/Pickaxe는 작업대용). / 애니메이션 가중치는 믹서가 아니라 HJ 쿼터니언 slerp로 섞는다(원본 상태 복원 문제 회피).
