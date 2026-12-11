@@ -15,7 +15,16 @@ with sync_playwright() as p:
     print('before',g())
     for i in range(6):
         pg.evaluate("()=>__DYC.CBT.cbAttack(__DYC.human())"); pg.wait_for_timeout(800)
-    print('after 6 swings',g())
+    print('after 6 swings',g(), '엔진 조각', pg.evaluate("()=>__G3.PH.items.map(i=>[i.k,+i.b.position.y.toFixed(2),+i.b.velocity.y.toFixed(2)])"))
+    pg.wait_for_timeout(1800)
+    print('1.8초 뒤(굴러 정지?)', pg.evaluate("()=>__G3.PH.items.map(i=>[i.k,+i.b.position.y.toFixed(2),+i.b.velocity.length().toFixed(2)])"))
+    pg.screenshot(path='/tmp/u1.png')
+    # 주워 보기: 조각 위치로 이동
+    for _ in range(4):
+        pos=pg.evaluate("()=>{const it=__G3.PH.items[0];return it?[it.b.position.x,it.b.position.z]:null}")
+        if not pos: break
+        pg.evaluate("([x,z])=>{const g=__G3,G=g.G3;G.x=x;G.z=z;G.y=g.hgt(x,z)}",pos); pg.wait_for_timeout(900)
+    print('주운 뒤',g(),'남은 조각',pg.evaluate("()=>__G3.PH.items.length"))
     # 2) 강화: 재료 주고 칼 강화 3단계
     r=pg.evaluate("""()=>{const p=__DYC.human(),C=__DYC.CBT,c=C.cbOf(p);C.wpOf(c);p.gather=p.gather||{};const out=[];
       p.gather.stone=3;c.wood=2;out.push(C.wpUpgrade(p,'sword'),C.wName(c,'sword'),C.wMax(c,'sword'),c.wp.sword);

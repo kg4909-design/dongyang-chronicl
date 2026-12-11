@@ -194,3 +194,9 @@
 - 숲 팩(KayKit CC0): `python3 tools3d/import_forest.py <폴더>` → kf_g1/g2(풀)·kf_b1~3(덤불). 풀은 기존 4삼각 풀 대신 14삼각 풀(밀도 35% 줄임), 덤불은 새로 추가(충돌 없음).
 - [Lessons Learned] 재료·단계 같은 규칙은 데이터 표(WLV) 한 곳에 두고 UI·판정·저장이 모두 그 표를 읽게 할 것.
 - [Lessons Learned] 풀을 모델로 바꿀 땐 삼각형 수(개수×삼각형)부터 계산 — 44삼각 풀 9000개는 40만 삼각형이라 14삼각+밀도 감소로 선택.
+
+## 물리엔진(cannon-es)
+- vendor/cannon-lite.js(`tools/cannon_facade.js`를 esbuild IIFE로 번들), 사용처 src3d/phys3d.js. 바위를 깨면 돌·광석 조각이 물리로 튀고 구르며, 주인공 몸(움직이는 구)에 밀리고, 가까이 가면 줍는다. 땅은 hgt()로 접촉을 직접 풀고, 근처 큰 바위는 정지 구로 잠깐 등록.
+- 걷기·헤엄·절벽·활강은 기존의 타일+높이지도 판정을 그대로 씀(엔진으로 옮기지 않음: 상태가 많아 회귀 위험·태블릿 부담).
+- [Lessons Learned] three-lite는 필요한 도형을 facade에 export해야 쓸 수 있다(Dodecahedron/Octahedron 누락으로 예외가 조용히 삼켜짐) — 새 기능은 반드시 실행 시험으로 확인.
+- [Lessons Learned] 전역 객체(window.__G3)에 나중에 정의되는 const를 직접 넣으면 TDZ 오류 → getter로 노출.
