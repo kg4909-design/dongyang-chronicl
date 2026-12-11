@@ -5,6 +5,28 @@
 const TREE_HP = 6, REGROW = 200, FELL = [], THP = new Map(), CH = { prev: 0, t: -1, shake: [] };
 const M_LOG = new THREE.MeshToonMaterial({ color: 0x7a5230, gradientMap: TG }), M_STUMP = new THREE.MeshToonMaterial({ color: 0x9a6c3c, gradientMap: TG }), M_RING = new THREE.MeshToonMaterial({ color: 0xe0c48a, gradientMap: TG });
 const LOG_G = new THREE.CylinderGeometry(0.26, 0.3, 3.6, 7), STUMP_G = new THREE.CylinderGeometry(0.24, 0.3, 0.34, 7), RING_G = new THREE.CircleGeometry(0.22, 7);
+
+/* ---- 쓰러지는 나무 / 다시 자라는 나무 (실제 나무 모양 그대로) ---- */
+const ANIM = [], M_TREE = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f });
+function treeProp(o) {
+  const k = o.v === 1 ? 'pine' : 'oak', geo = STPL[k]; if (!geo) return null;
+  const x = o.x / TS, z = o.y / TS - 0.25, r = hash2(o.x, o.y, 3), sc = 0.5 + r * 0.4;
+  const g = new THREE.Group(), m = new THREE.Mesh(geo, M_TREE); m.scale.set(sc, sc * (0.9 + r * 0.4), sc); m.rotation.y = r * 6.28; g.add(m);
+  g.position.set(x, hgt(x, z) - 0.05, z); g.userData.tc = new THREE.Color(0.9 + r * 0.2, 0.92 + r * 0.16, 0.9 + r * 0.18); scene.add(g); return g;
+}
+function animUpdate(dt) {
+  for (let i = ANIM.length - 1; i >= 0; i--) {
+    const a = ANIM[i]; a.t += dt;
+    if (a.k === 'fall') {
+      const f = Math.min(1, a.t / 0.9), ang = (Math.PI / 2 - 0.1) * f * f + (a.t > 0.9 && a.t < 1.2 ? Math.sin((a.t - 0.9) / 0.3 * Math.PI) * 0.05 : 0);
+      a.g.quaternion.setFromAxisAngle(a.ax, ang);
+      if (a.t > a.life) { const f2 = Math.min(1, (a.t - a.life) / 2.5); a.g.scale.setScalar(1 - f2); a.g.position.y = a.y0 - f2 * 0.8; if (f2 >= 1) { scene.remove(a.g); ANIM.splice(i, 1); } }
+    } else if (a.k === 'grow') {
+      const f = Math.min(1, a.t / 4), e = 1 - Math.pow(1 - f, 3); a.g.scale.setScalar(0.08 + 0.92 * e);
+      if (f >= 1) { scene.remove(a.g); ANIM.splice(i, 1); a.done(); }
+    }
+  }
+}
 function fxTxt(x, y, txt, col) { if (DY) DY.CBT.CB.fx.push({ k: 'num', x: x, y: y, txt: txt, col: col || '#fff', t: 0 }); }
 function treeList() { return TREES; }
 function nearestTree(R) {
@@ -40,18 +62,25 @@ function fellTree(o, c, p) {
   const h0 = hgt(tx, tz), log = new THREE.Mesh(LOG_G, M_LOG), st = new THREE.Mesh(STUMP_G, M_STUMP), rg = new THREE.Mesh(RING_G, M_RING);
   log.rotation.set(Math.PI / 2, 0, 0); const lg = new THREE.Group(); lg.add(log); lg.rotation.y = Math.atan2(dx, dz); lg.position.set(tx + dx * 1.9, (rec.bridge.length ? 0.2 : h0 + 0.27), tz + dz * 1.9); if (!rec.bridge.length) lg.position.y = hgt(lg.position.x, lg.position.z) + 0.27;
   st.position.set(tx, h0 + 0.12, tz); rg.rotation.x = -Math.PI / 2; rg.position.set(tx, h0 + 0.3, tz);
-  rec.g.add(lg, st, rg); scene.add(rec.g); FELL.push(rec); treeKey = '';
+  if (rec.bridge.length) rec.g.add(lg); rec.g.add(st, rg); scene.add(rec.g); FELL.push(rec); treeKey = '';
+  if (!rec.bridge.length) { const tp = treeProp(o); if (tp) { ANIM.push({ k: 'fall', t: 0, g: tp, ax: new THREE.Vector3(dz, 0, -dx), life: 30, y0: tp.position.y }); } else rec.g.add(lg); }
   c.wood = (c.wood || 0) + 2; fxTxt(o.x, o.y - 80, '🪵 목재 +2', '#9be37a');
   if (rec.bridge.length) fxTxt(o.x, o.y - 100, '🌉 통나무 다리!', '#9be3ff');
   if (FELL.length > 24) regrow(FELL[0], true);
 }
 function regrow(r, force) {
+  if (r.growing) return false;
   const tx = r.o.x / TS, tz = r.o.y / TS;
   if (!force) { if (Math.hypot(G3.x - tx, G3.z - tz) < 3.5) return false; for (let i = 0; i < r.bridge.length; i++) { const id = r.bridge[i][0], bx = id % GW + 0.5, bz = Math.floor(id / GW) + 0.5; if (Math.hypot(G3.x - bx, G3.z - bz) < 2.2) return false; } }
-  const L = TCH.get(Math.floor(r.o.x / TS / CS) + ',' + Math.floor(r.o.y / TS / CS)); if (L && L.indexOf(r.o) < 0) L.push(r.o); if (TREES.indexOf(r.o) < 0) TREES.push(r.o); TREEN[r.id0]++;
-  if (r.freed) { blk[r.id0] = 1; if (DY && DY.blk) DY.blk[r.id0] = 1; }
-  r.bridge.forEach(function (b) { BRG.delete(b[0]); blk[b[0]] = b[1]; if (DY && DY.blk) DY.blk[b[0]] = b[1]; });
-  scene.remove(r.g); FELL.splice(FELL.indexOf(r), 1); treeKey = ''; return true;
+  const fin = function () {
+    const L = TCH.get(Math.floor(r.o.x / TS / CS) + ',' + Math.floor(r.o.y / TS / CS)); if (L && L.indexOf(r.o) < 0) L.push(r.o); if (TREES.indexOf(r.o) < 0) TREES.push(r.o); TREEN[r.id0]++;
+    if (r.freed) { blk[r.id0] = 1; if (DY && DY.blk) DY.blk[r.id0] = 1; }
+    r.bridge.forEach(function (b) { BRG.delete(b[0]); blk[b[0]] = b[1]; if (DY && DY.blk) DY.blk[b[0]] = b[1]; });
+    scene.remove(r.g); const i = FELL.indexOf(r); if (i >= 0) FELL.splice(i, 1); treeKey = '';
+  };
+  const tp = force || r.bridge.length ? null : treeProp(r.o);
+  if (tp) { r.growing = true; tp.scale.setScalar(0.08); scene.remove(r.g); r.g.visible = true; scene.add(r.g); ANIM.push({ k: 'grow', t: 0, g: tp, done: fin }); return true; }
+  fin(); return true;
 }
 /* ---- 무기 손에 든 모양: 칼 / 도끼 / 부러짐 ---- */
 let AXE = null;
@@ -73,7 +102,7 @@ function chopUpdate(dt) {
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
   wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + wBar(w.sword, W.sword.max) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + wBar(w.axe, W.axe.max) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
-  gearLook(c); qkUpdate(dt, c); campfireTick(dt); smithUpdate(dt);
+  gearLook(c); qkUpdate(dt, c); campfireTick(dt); smithUpdate(dt); animUpdate(dt);
   const sw = c.swing > 0 ? 1 : 0; if (sw && !CH.prev) CH.t = 0.13; CH.prev = sw;
   if (CH.t >= 0) { CH.t -= dt; if (CH.t < 0) { CH.t = -1; chopSwing(); } }
   FELL.slice().forEach(function (r) { r.t -= dt; if (r.t <= 0 && !regrow(r)) r.t = 15; });

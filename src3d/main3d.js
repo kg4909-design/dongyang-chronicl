@@ -48,7 +48,7 @@ function inView(x, z, near) {   // 카메라 뒤쪽·옆 멀리 있는 것은 �
 }
 const dm = new THREE.Object3D(), tc = new THREE.Color(); let treeKey = '';
 function refreshTrees(ccx, ccz, rad) {
-  const DYX = window.__DYC; const SEAS = DYX && DYX.clockInfo ? DYX.clockInfo().season : 0; const key = ccx + ',' + ccz + ',' + rad + ',' + Math.round(G3.yaw * 5) + ',' + SEAS; if (key === treeKey) return; viewUpdate(); treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const LC = { pine: 0, pine_lo: 0, oak: 0, oak_lo: 0, sakura: 0, sakura_lo: 0, maple: 0, maple_lo: 0 }, LD2 = (G3.lod || 26) * (G3.lod || 26); const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
+  const DYX = window.__DYC; const SEAS = DYX && DYX.clockInfo ? DYX.clockInfo().season : 0; const key = ccx + ',' + ccz + ',' + rad + ',' + Math.round(G3.yaw * 5) + ',' + SEAS + ',' + Math.round(G3.x / 4) + ',' + Math.round(G3.z / 4); if (key === treeKey) return; viewUpdate(); treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const LC = { pine: 0, pine_lo: 0, oak: 0, oak_lo: 0, sakura: 0, sakura_lo: 0, maple: 0, maple_lo: 0 }, LD2 = (G3.lod || 26) * (G3.lod || 26); const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
   const ord = []; for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) ord.push([dx, dz, dx * dx + dz * dz]); ord.sort(function (a, b) { return a[2] - b[2]; });
   for (let oi = 0; oi < ord.length; oi++) { const dx = ord[oi][0], dz = ord[oi][1]; const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
     const o = L[q], x = o.x / TS, z = o.y / TS - 0.25; if (!inView(x, z, 9)) continue; const h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
@@ -253,7 +253,7 @@ function swimPose() {   // 헤엄: 몸을 앞으로 눕히고 팔로 젓고 다�
 let curChunk = '';
 function wantLod(dx, dz) { return Math.max(Math.abs(dx), Math.abs(dz)) <= 1 ? 0 : 1; }
 function syncChunks(force) {
-  const ccx = Math.floor(G3.x / CS), ccz = Math.floor(G3.z / CS), key = ccx + ',' + ccz + ',' + G3.rad; if (key === curChunk && !force) return; curChunk = key; const need = new Set(), R = G3.rad;
+  const ccx = Math.floor(G3.x / CS), ccz = Math.floor(G3.z / CS), key = ccx + ',' + ccz + ',' + G3.rad; if (key === curChunk && !force) { refreshTrees(ccx, ccz, G3.treeRad); return; } curChunk = key; const need = new Set(), R = G3.rad;
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const cx = ccx + dx, cz = ccz + dz; if (cx < 0 || cz < 0 || cx >= NCX || cz >= NCZ) continue; need.add(cx + ',' + cz + ',' + wantLod(dx, dz)); }
   CHUNKS.forEach(function (m, k) { if (!need.has(k)) { world.remove(m); m.geometry.dispose(); CHUNKS.delete(k); } });
   need.forEach(function (k) { if (CHUNKS.has(k)) return; const a = k.split(','), m = new THREE.Mesh(buildChunk(+a[0], +a[1], +a[2]), mTerrain); world.add(m); CHUNKS.set(k, m); });
@@ -476,7 +476,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */
