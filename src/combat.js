@@ -41,7 +41,7 @@ const FTYPE = {
 };
 const CB = { foes: [], camps: [], arrows: [], fx: [], barrels: [], parrows: [], apples: [], slowT: 0, stop: 0, frozen: false, jdFoe: null, era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
 function cbOf(p) {
-  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; }
+  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; }
   if (p.cb.hp < 0) p.cb.hp = pHpMax(p); return p.cb;
 }
 function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
@@ -96,6 +96,23 @@ function fxSpark(x, y, col) { for (let i = 0; i < 6; i++) { const a = Math.rando
 
 /* ---------- 무기 내구도 (칼·도끼): 맞힐 때마다 닳고, 0이면 부러져요. 마을에서 목재로 고쳐요 ---------- */
 const WPN = { sword: { n: '청동 칼', max: 40, ic: '🗡️' }, axe: { n: '돌도끼', max: 30, ic: '🪓' } };
+/* ---------- 무기 강화(스크래빌드): 대장간에서 재료를 더해 단계(+1~+3)를 올려요. 석기→청동기→철기 ---------- */
+const WLV = [null,
+  { n: '갈아 세운', need: { stone: 3, wood: 2 }, tip: '돌을 갈아 날을 세웠어요 (구석기·신석기)' },
+  { n: '청동으로 벼린', need: { ore: 3, wood: 2 }, tip: '광석을 녹여 청동을 입혔어요 (청동기)' },
+  { n: '철로 단련한', need: { ore: 6, wood: 4 }, tip: '철을 두드려 단련했어요 (철기)' }];
+const WCOL = [0xb9c0c8, 0xd8d2bd, 0xd89a52, 0x7fa8c9];
+function wlOf(c) { if (!c.wl) c.wl = { sword: 0, axe: 0 }; return c.wl; }
+function wMax(c, k) { return WPN[k].max + 12 * (wlOf(c)[k] || 0); }
+function wName(c, k) { const l = wlOf(c)[k] || 0; return (l ? WLV[l].n + ' ' : '') + WPN[k].n + (l ? ' +' + l : ''); }
+function wUpNeed(c, k) { const l = wlOf(c)[k] || 0; return l >= 3 ? null : WLV[l + 1].need; }
+function wUpHave(p, c, need) { return Object.keys(need).every(function (r) { return (r === 'wood' ? (c.wood || 0) : ((p.gather && p.gather[r]) || 0)) >= need[r]; }); }
+function wpUpgrade(p, k) {
+  const c = cbOf(p); wpOf(c); const need = wUpNeed(c, k); if (!need) { say(p, WPN[k].n + '는 더 강화할 수 없어요 (최고 단계)'); return false; }
+  if (!wUpHave(p, c, need)) { say(p, '재료가 모자라요: ' + Object.keys(need).map(function (r) { return (GKIND[r] ? GKIND[r].n : '목재') + ' ' + need[r]; }).join(' · ')); return false; }
+  Object.keys(need).forEach(function (r) { if (r === 'wood') c.wood -= need[r]; else p.gather[r] -= need[r]; });
+  const l = ++wlOf(c)[k]; wpOf(c)[k] = wMax(c, k); fxNum(p.x, p.y - 64, '⚒️ ' + wName(c, k) + '!', '#ffd24a'); CB.shake = Math.max(CB.shake, 5); say(p, WLV[l].tip + ' → ' + wName(c, k)); UI.emit('hud'); return true;
+}
 function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
 function wpPick(c, tree) { const w = wpOf(c); if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : null); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null); }
 function wpWear(p, c, key, n) {
@@ -103,10 +120,10 @@ function wpWear(p, c, key, n) {
   if (b > 0 && w[key] === 0) { fxNum(p.x, p.y - 64, '💥 ' + WPN[key].n + ' 부러짐!', '#ffb04a'); CB.shake = Math.max(CB.shake, 8); say(p, WPN[key].n + '가 부러졌어요! 마을에서 목재로 고칠 수 있어요'); }
   else if (b > 6 && w[key] <= 6) fxNum(p.x, p.y - 64, '⚠️ ' + WPN[key].n + ' 곧 부러져요', '#ffd24a');
 }
-function wpRepairCost(c) { const w = wpOf(c); let cost = 0; Object.keys(WPN).forEach(function (k) { if (w[k] < WPN[k].max) cost += w[k] <= 0 ? 3 : 1; }); return cost; }
+function wpRepairCost(c) { const w = wpOf(c); let cost = 0; Object.keys(WPN).forEach(function (k) { if (w[k] < wMax(c, k)) cost += w[k] <= 0 ? 3 : 1; }); return cost; }
 function wpRepair(p) {
   const c = cbOf(p), w = wpOf(c); let used = 0; const fixed = [];
-  Object.keys(WPN).forEach(function (k) { if (w[k] >= WPN[k].max) return; const cost = w[k] <= 0 ? 3 : 1; if (c.wood - used >= cost) { used += cost; w[k] = WPN[k].max; fixed.push(WPN[k].n); } });
+  Object.keys(WPN).forEach(function (k) { if (w[k] >= wMax(c, k)) return; const cost = w[k] <= 0 ? 3 : 1; if (c.wood - used >= cost) { used += cost; w[k] = wMax(c, k); fixed.push(wName(c, k)); } });
   if (!fixed.length) { say(p, '목재가 모자라요. 나무를 베어 모아 와요'); return false; }
   c.wood -= used; fxNum(p.x, p.y - 56, '🔨 수리 완료', '#9be37a'); say(p, fixed.join('·') + ' 수리 완료! (목재 ' + used + ')'); return true;
 }
@@ -139,7 +156,7 @@ function eatDish(p, k) {
 function cbAttack(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return; c.menu = 0;
   c.combo = c.comboT > 0 ? c.combo + 1 : 1; if (c.combo > 3) c.combo = 1; c.comboT = 0.7; c.atkT = c.combo === 3 ? 0.42 : 0.3; c.swing = c.atkT; c.fight = 7;
-  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
+  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 + (wk === 'sword' ? 0.5 * (wlOf(c).sword || 0) : 0) : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
   c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3, wk: wk };
   zeldaRush(p, c);
 }

@@ -85,19 +85,23 @@ const grassG = (function () { const pos = [], col = [], dark = [0.5, 0.62, 0.4],
 const WIND = { value: 0 }, grassMat = new THREE.MeshToonMaterial({ gradientMap: TG, color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
 grassMat.onBeforeCompile = function (sh) { sh.uniforms.uT = WIND; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float sw = transformed.y * 1.6; transformed.x += sin(uT * 2.2 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5) * 0.28 * sw; transformed.z += cos(uT * 1.7 + instanceMatrix[3].z * 0.6) * 0.18 * sw;'); };
 const GMAX = 9000, grass = new THREE.InstancedMesh(grassG, grassMat, GMAX); grass.count = 0; grass.frustumCulled = false; world.add(grass); let grassAt = [1e9, 1e9], grassYaw = 99;
+const KG = { on: 0, m1: null, m2: null };   /* 숲 팩(KayKit) 풀 */
+function kgMat(geo) { const m = new THREE.MeshToonMaterial({ map: geo.userData.mats[0].map, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f }); m.onBeforeCompile = grassMat.onBeforeCompile; return m; }
 function refreshGrass(px, pz, R) {
-  const gy = Math.round(G3.yaw * 5); if (Math.hypot(px - grassAt[0], pz - grassAt[1]) < 3 && gy === grassYaw) return; grassAt = [px, pz]; grassYaw = gy; viewUpdate(); let n = 0; const sp = 0.46, i0 = Math.floor((px - R) / sp), i1 = Math.floor((px + R) / sp), j0 = Math.floor((pz - R) / sp), j1 = Math.floor((pz + R) / sp);
+  const gy = Math.round(G3.yaw * 5); if (Math.hypot(px - grassAt[0], pz - grassAt[1]) < 3 && gy === grassYaw) return; grassAt = [px, pz]; grassYaw = gy; viewUpdate(); let n = 0, n2 = 0; const sp = 0.46, i0 = Math.floor((px - R) / sp), i1 = Math.floor((px + R) / sp), j0 = Math.floor((pz - R) / sp), j1 = Math.floor((pz + R) / sp);
   for (let j = j0; j <= j1 && n < GMAX; j++) for (let i = i0; i <= i1 && n < GMAX; i++) {
-    const r = hash2(i, j, 41); if (r > 0.7) continue; const x = (i + hash2(i, j, 42)) * sp, z = (j + hash2(i, j, 43)) * sp; if (Math.hypot(x - px, z - pz) > R) continue;
+    const r = hash2(i, j, 41); if (r > (KG.on ? 0.45 : 0.7)) continue; const x = (i + hash2(i, j, 42)) * sp, z = (j + hash2(i, j, 43)) * sp; if (Math.hypot(x - px, z - pz) > R) continue;
     const tx = Math.floor(x), tz = Math.floor(z); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] > 0 && hash2(i, j, 44) < 0.7) continue; const h = hgt(x, z); if (h > 3 || h < 0.04) continue;
-    dm.position.set(x, h - 0.02, z); dm.rotation.set(0, hash2(i, j, 45) * 6.28, 0); const s = 0.8 + hash2(i, j, 46) * 0.7; dm.scale.set(s, s, s); dm.updateMatrix(); grass.setMatrixAt(n, dm.matrix); tc.setHSL(0.2 + hash2(i, j, 47) * 0.09, 0.5, 0.4 + hash2(i, j, 48) * 0.12); grass.setColorAt(n++, tc);
+    dm.position.set(x, h - 0.02, z); dm.rotation.set(0, hash2(i, j, 45) * 6.28, 0); const s = 0.8 + hash2(i, j, 46) * 0.7;
+    if (KG.on) { const sk = s * 0.55; dm.scale.set(sk, sk * (0.85 + hash2(i, j, 49) * 0.4), sk); dm.updateMatrix(); tc.setHSL(0.21 + hash2(i, j, 47) * 0.07, 0.55, 0.78 + hash2(i, j, 48) * 0.18); const B = hash2(i, j, 50) < 0.5, M = B ? KG.m2 : KG.m1, k = B ? n2 : n - n2; M.setMatrixAt(k, dm.matrix); M.setColorAt(k, tc); if (B) n2++; n++; continue; }
+    dm.scale.set(s, s, s); dm.updateMatrix(); grass.setMatrixAt(n, dm.matrix); tc.setHSL(0.2 + hash2(i, j, 47) * 0.09, 0.5, 0.4 + hash2(i, j, 48) * 0.12); grass.setColorAt(n++, tc);
   }
-  if (ST.on) { let nf = 0, nk = 0, nk2 = 0, nkl = 0; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
+  if (ST.on) { let nf = 0, nk = 0, nk2 = 0, nkl = 0; const nbu = [0, 0, 0]; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
     for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const r = hash2(i, j, 71); if (r > 0.5) continue; const x = (i + hash2(i, j, 72)) * sp2, z = (j + hash2(i, j, 73)) * sp2; if (Math.hypot(x - px, z - pz) > R || !inView(x, z, 6)) continue; const tx = Math.floor(x), tz = Math.floor(z); const tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(x, z); if (h < 0.02 || h > 6) continue;
       const big = r < 0.1; dm.position.set(x, h - 0.03, z); dm.rotation.set(0, hash2(i, j, 74) * 6.28, 0); const s = big ? 0.8 + hash2(i, j, 75) * 1.0 : 0.9 + hash2(i, j, 75) * 0.5; dm.scale.set(s, big ? s * 0.8 : s, s); dm.updateMatrix();
-      if (big && nk < 699) { if (Math.hypot(x - px, z - pz) > (G3.lod || 26) * 0.4) ST.rock_lo.setMatrixAt(nkl++, dm.matrix); else ST.rock.setMatrixAt(nk2++, dm.matrix); nk++; } else if (!big && tt === T.GRASS && nf < 1499 && TREEN[tz * GW + tx] === 0) { ST.flowers.setMatrixAt(nf++, dm.matrix); } }
-    ST.rock.count = nk2; ST.rock_lo.count = nkl; ST.rock_lo.instanceMatrix.needsUpdate = true; ST.flowers.count = nf; ST.rock.instanceMatrix.needsUpdate = true; ST.flowers.instanceMatrix.needsUpdate = true; }
-  grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+      if (big && nk < 699) { if (Math.hypot(x - px, z - pz) > (G3.lod || 26) * 0.4) ST.rock_lo.setMatrixAt(nkl++, dm.matrix); else ST.rock.setMatrixAt(nk2++, dm.matrix); nk++; } else if (!big && r < 0.17 && tt === T.GRASS && TREEN[tz * GW + tx] === 0 && ST.bush) { const bk = Math.floor(hash2(i, j, 76) * 3), bs = s * 1.7; if (nbu[bk] < 499) { dm.scale.set(bs, bs * (0.9 + hash2(i, j, 77) * 0.3), bs); dm.updateMatrix(); ST.bush[bk].setMatrixAt(nbu[bk]++, dm.matrix); } } else if (!big && tt === T.GRASS && nf < 1499 && TREEN[tz * GW + tx] === 0) { ST.flowers.setMatrixAt(nf++, dm.matrix); } }
+    ST.bush.forEach(function (m, q) { m.count = nbu[q]; m.instanceMatrix.needsUpdate = true; }); ST.rock.count = nk2; ST.rock_lo.count = nkl; ST.rock_lo.instanceMatrix.needsUpdate = true; ST.flowers.count = nf; ST.rock.instanceMatrix.needsUpdate = true; ST.flowers.instanceMatrix.needsUpdate = true; }
+  if (KG.on) { KG.m1.count = n - n2; KG.m2.count = n2; [KG.m1, KG.m2].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); } else { grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true; }
 }
 /* ---- 플레이어 ---- */
 const hero = new THREE.Group(), HM = {}, OLM = new THREE.MeshBasicMaterial({ color: 0x4a3a3c, side: THREE.BackSide });
@@ -210,7 +214,7 @@ function animalUpdate(dt) {
 }
 
 /* ---- 정적 모델(집·성문·나무): 같은 모델을 인스턴싱으로 한 번에 그린다 ---- */
-const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak', 'sakura', 'maple', 'rock', 'flowers', 'pine_lo', 'oak_lo', 'sakura_lo', 'maple_lo', 'rock_lo', 'giwa_lo', 'choga_lo', 'main_lo', 'gate_lo'], ST = {};
+const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak', 'sakura', 'maple', 'rock', 'flowers', 'pine_lo', 'oak_lo', 'sakura_lo', 'maple_lo', 'rock_lo', 'giwa_lo', 'choga_lo', 'main_lo', 'gate_lo', 'kf_g1', 'kf_g2', 'kf_b1', 'kf_b2', 'kf_b3'], ST = {};
 /* 무늬(텍스처)가 있는 모델(쿼터니우스 나무): 여러 조각을 한 지오메트리(그룹)로 합치고, 잎은 구멍(alphaTest)으로 오려내요 */
 function texModel(name, meshes) {
   const geos = [], mats = [], pmats = []; let nv = 0, ni = 0;
@@ -252,6 +256,8 @@ function buildCull() {   // 안개 너머·카메라 뒤쪽 건물은 그리지 
 }
 function staticReady() {
   if (!STATIC_NAMES.every(function (n) { return STPL[n]; }) || ST.on) return; ST.on = 1;
+  KG.on = 1; KG.m1 = new THREE.InstancedMesh(STPL.kf_g1, kgMat(STPL.kf_g1), GMAX); KG.m2 = new THREE.InstancedMesh(STPL.kf_g2, kgMat(STPL.kf_g2), GMAX); [KG.m1, KG.m2].forEach(function (m) { m.count = 0; m.frustumCulled = false; world.add(m); }); grass.visible = false; grassAt = [1e9, 1e9];
+  ST.bush = [STPL.kf_b1, STPL.kf_b2, STPL.kf_b3].map(function (g) { return mkInst(g, 500); });
   ST.pine = mkInst(STPL.pine, 1800); ST.oak = mkInst(STPL.oak, 1800); ST.sakura = mkInst(STPL.sakura, 400); ST.maple = mkInst(STPL.maple, 400); ST.rock = mkInst(STPL.rock, 700); ST.pine_lo = mkInst(STPL.pine_lo, 1800); ST.oak_lo = mkInst(STPL.oak_lo, 1800); ST.sakura_lo = mkInst(STPL.sakura_lo, 400); ST.maple_lo = mkInst(STPL.maple_lo, 400); ST.rock_lo = mkInst(STPL.rock_lo, 700); ST.flowers = mkInst(STPL.flowers, 1500); [pines, rounds, trunks].forEach(function (m) { m.visible = false; }); treeKey = '';
   oldBuild.forEach(function (m) { m.visible = false; });
   const kinds = { giwa: [], choga: [], main: [], gate: [] }; BUILD.forEach(function (b) { const r = hash2(b.x, b.y, 9); const k = b.k === 'main' ? 'main' : b.k === 'gate' ? 'gate' : (b.reg === 'kr' ? (r < 0.5 ? 'giwa' : 'choga') : 'giwa'); kinds[k].push(b); });
@@ -510,7 +516,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { rockHit: rockHit, walk3: walk3, HMESH: HMESH, OUTFIT: OUTFIT, setOutfit: setOutfit, HM: HM, STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { nearestRock: nearestRock, rockHit: rockHit, walk3: walk3, HMESH: HMESH, OUTFIT: OUTFIT, setOutfit: setOutfit, HM: HM, STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */

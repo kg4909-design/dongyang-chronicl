@@ -36,10 +36,33 @@ function nearestTree(R) {
     if (d < bd && (d < 0.8 || (ex * fx + ez * fz) / d > 0.3)) { bd = d; best = o; } } }
   return best;
 }
+/* ---- 바위 캐기: 큰 바위를 치면 돌이 나오고, 마을에서 멀수록 광석이 나와요 (바위는 쉬는 시간이 있어요) ---- */
+const ROCKHP = new Map(), ROCKCD = new Map();
+function nearestRock(R) {
+  const sp2 = 1.3, fx = Math.sin(G3.face), fz = Math.cos(G3.face); let best = null, bd = R; const i0 = Math.floor((G3.x - R) / sp2) - 1, i1 = Math.floor((G3.x + R) / sp2) + 1, j0 = Math.floor((G3.z - R) / sp2) - 1, j1 = Math.floor((G3.z + R) / sp2) + 1;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    if (hash2(i, j, 71) >= 0.1) continue; const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, tt = tileT(Math.floor(rx), Math.floor(rz)); if (tt !== T.GRASS && tt !== T.SAND) continue;
+    const h = hgt(rx, rz); if (h < 0.02 || h > 6) continue; const sc = 0.8 + hash2(i, j, 75) * 1.0, ex = rx - G3.x, ez = rz - G3.z, d = Math.hypot(ex, ez) - 0.66 * sc;
+    if (d < bd && (d < 0.5 || (ex * fx + ez * fz) / Math.hypot(ex, ez) > 0.3)) { bd = d; best = { i: i, j: j, x: rx, z: rz, sc: sc }; } }
+  return best;
+}
+function mineRock(rk, c, p) {
+  const CBt = DY.CBT, key = CBt.wpPick(c, true), px = rk.x * TS, py = rk.z * TS, id = rk.i + ',' + rk.j, now = G3.t;
+  if (!key) { fxTxt(px, py - 70, '무기가 부러져서 못 캐요', '#ffb04a'); return; }
+  if ((ROCKCD.get(id) || 0) > now) { fxTxt(px, py - 70, '바위가 단단해요 · 잠시 뒤에', '#cfd6dc'); return; }
+  const hp = (ROCKHP.has(id) ? ROCKHP.get(id) : 4) - (key === 'axe' ? 2 : 1); CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
+  fxTxt(px, py - 60, key === 'axe' ? '⛏️ 깡!' : '🗡️ 챙', '#e6ecf2'); CBt.CB.fx.push({ k: 'dust', x: px, y: py - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
+  if (hp > 0) { ROCKHP.set(id, hp); return; }
+  ROCKHP.delete(id); ROCKCD.set(id, now + 150);
+  const tier = CBt.foeTier(px, py), oreP = [0.12, 0.3, 0.5][tier]; p.gather = p.gather || {};
+  const st = 1 + (hash2(rk.i, rk.j, Math.floor(now)) < 0.4 ? 1 : 0), gotOre = Math.random() < oreP, add = function (k, n) { const have = p.gather[k] || 0, ok = Math.min(9 - have, n); if (ok > 0) p.gather[k] = have + ok; return ok; };
+  const a = add('stone', st), b = gotOre ? add('ore', 1) : 0;
+  fxTxt(px, py - 76, (a ? '🪨 돌 +' + a + ' ' : '') + (b ? '⛏️ 광석 +1' : ''), '#ffe9b0'); if (!a && !b) fxTxt(px, py - 76, '더 들 수 없어요 (최대 9개)', '#ffb04a'); DY.UI.emit('hud');
+}
 function chopSwing() {
   const c = cbc(); if (!c || !DY) return; const p = DY.human(), CBt = DY.CBT;
   if (CBt.CB.foes.some(function (f) { return !f.dead && f.type !== 'dummy' && Math.hypot(f.x - p.x, f.y - p.y) < 96; })) return;   // 적이 가까우면 싸움이 먼저
-  const t = nearestTree(2.2); if (!t) return;
+  const t = nearestTree(2.2); if (!t) { const rk = nearestRock(1.7); if (rk) mineRock(rk, c, p); return; }
   const key = CBt.wpPick(c, true); if (!key) { fxTxt(t.x, t.y - 70, '무기가 부러져서 못 베요', '#ffb04a'); return; }
   const k = t.x + ',' + t.y, hp = (THP.has(k) ? THP.get(k) : TREE_HP) - (key === 'axe' ? 3 : 1);
   CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
@@ -91,6 +114,7 @@ function gearLook(c) {
     const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M_WOOD); hh.position.y = 0.4; AXE.add(hh, hb); swordG.add(AXE);
   }
   const w = DY.CBT.wpOf(c), key = c.wuse && w[c.wuse] > 0 ? c.wuse : (w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null)), ch = swordG.children;
+  const lv = key ? (DY.CBT.wlOf(c)[key] || 0) : 0; if (CH.lv !== lv + ':' + key) { CH.lv = lv + ':' + key; const col = DY.CBT.WCOL[lv]; try { ch[0].material.color.setHex(col); ch[1].material.color.setHex(col); AXE.children[1].material.color.setHex(col); } catch (e) { } }
   AXE.visible = key === 'axe'; const bl = ch[0], tip = ch[1], gd = ch[2], gr = ch[3];
   const sw = key === 'sword'; bl.visible = true; tip.visible = sw; gd.visible = key !== 'axe'; gr.visible = key !== 'axe';
   bl.scale.y = sw ? 1 : (key === null ? 0.3 : 0.001); bl.position.y = sw ? 0.4 : 0.2; if (key === 'axe') bl.visible = false;
@@ -101,7 +125,7 @@ function wBar(v, m) { const n = Math.ceil(5 * v / m); let s = ''; for (let i = 0
 function chopUpdate(dt) {
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
-  wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + wBar(w.sword, W.sword.max) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + wBar(w.axe, W.axe.max) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
+  wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + (DY.CBT.wlOf(c).sword ? '+' + DY.CBT.wlOf(c).sword : '') + wBar(w.sword, DY.CBT.wMax(c, 'sword')) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + (DY.CBT.wlOf(c).axe ? '+' + DY.CBT.wlOf(c).axe : '') + wBar(w.axe, DY.CBT.wMax(c, 'axe')) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
   gearLook(c); qkUpdate(dt, c); campfireTick(dt); smithUpdate(dt); animUpdate(dt);
   const sw = c.swing > 0 ? 1 : 0; if (sw && !CH.prev) CH.t = 0.13; CH.prev = sw;
   if (CH.t >= 0) { CH.t -= dt; if (CH.t < 0) { CH.t = -1; chopSwing(); } }
@@ -111,6 +135,12 @@ function chopUpdate(dt) {
 function repairPrompt(nt) {
   const c = cbc(); if (!c || !DY || INS.on) return null; const cost = DY.CBT.wpRepairCost(c); if (cost <= 0 || (c.wood || 0) < 1) return null;
   return smithNear() ? { cost: cost } : null;   // 무기 수리는 대장간 곁에서만
+}
+/* 무기 강화: 대장간 곁에서 재료가 되면 칼→도끼 순서로 제안 */
+function upgradePrompt() {
+  const c = cbc(); if (!c || !DY || INS.on || !smithNear()) return null; const CBt = DY.CBT, p = DY.human(); DY.CBT.wpOf(c);
+  const ks = ['sword', 'axe']; for (let i = 0; i < ks.length; i++) { const k = ks[i], need = CBt.wUpNeed(c, k); if (need && CBt.wUpHave(p, c, need)) return { k: k, label: '⚒️ ' + CBt.WPN[k].ic + ' 강화 (' + Object.keys(need).map(function (r) { return (r === 'wood' ? '🪵' : DY.GKIND ? DY.GKIND[r].ic : r) + need[r]; }).join(' ') + ')', fn: function () { CBt.wpUpgrade(p, k); } }; }
+  return null;
 }
 /* ---- 대장간: 마을마다 하나. 풀무·모루·굴뚝 연기. 곁(3.5타일)에서 무기를 고쳐요 ---- */
 const SMITH = [], SM_REACH = 3.5; let smInit = false;
