@@ -57,7 +57,20 @@ const KK_NPC = { npc_tavern: 'rogue_hooded', npc_train: 'mage', npc_market: 'ran
 function mkNpcKK(key, body) {
   let name = KK_NPC[key]; if (!name) { let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0; name = ['rogue_hooded', 'ranger', 'barbarian', 'mage'][h % 4]; }
   const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(body || '#d8c9a0').multiplyScalar(1.5), 0.3);
-  const o = kkMake(name, { tint: tint, weapon: key === 'npc_train' ? 'staff' : null, h: 1.55 + (((function () { let q = 0; for (let i = 0; i < key.length; i++) q = (q * 17 + key.charCodeAt(i)) >>> 0; return q % 7; })()) - 3) * 0.05, npc: true }); if (o) o.idle = Math.random() * 6; return o;
+  const o = kkMake(name, { tint: tint, weapon: key === 'npc_train' ? 'staff' : null, h: 1.55 + (((function () { let q = 0; for (let i = 0; i < key.length; i++) q = (q * 17 + key.charCodeAt(i)) >>> 0; return q % 7; })()) - 3) * 0.05, npc: true }); if (o) { o.idle = Math.random() * 6; kkNpcLook(o, key); } return o;
+}
+/* NPC 모습 다양화: 이름 해시로 머리 장식(갓·삿갓·두건·머리띠·없음)과 수염, 체형을 정한다. 뼈대는 그대로라 동작은 같다 */
+function kkNpcLook(o, key) {
+  const head = o.B && o.B.head; if (!head) return; let h = 7; for (let i = 0; i < key.length; i++) h = (h * 37 + key.charCodeAt(i)) >>> 0;
+  const Y = 1.241, tm = function (col) { return new THREE.MeshToonMaterial({ gradientMap: TG, color: col, emissive: 0x15110d }); }, G = new THREE.Group();
+  const bx = function (w, hh, d, x, y, z, m) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); q.position.set(x, y - Y, z); G.add(q); };
+  const hat = ['gat', 'satgat', 'duru', 'band', 'none', 'gat', 'duru'][h % 7], beard = ((h >> 3) % 3) === 0;
+  if (hat === 'gat') { const m = tm(0x1f1a24), br = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 14), m); br.position.set(0, 2.27 - Y, 0); const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.5, 10), m); cr.position.set(0, 2.52 - Y, 0); G.add(br, cr); }
+  else if (hat === 'satgat') { const co = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.42, 14), tm(0xcdb27a)); co.position.set(0, 2.42 - Y, 0); G.add(co); }
+  else if (hat === 'duru') { bx(1.0, 0.34, 1.1, 0, 2.2, 0.02, tm(0xe9e4d6)); bx(0.18, 0.4, 0.14, 0, 1.98, -0.62, tm(0xe9e4d6)); }
+  else if (hat === 'band') bx(1.0, 0.11, 1.1, 0, 2.12, 0.02, tm(0xc0392b));
+  if (beard) { const m = tm(0xdcdcdc); bx(0.56, 0.16, 0.1, 0, 1.2, 0.52, m); bx(0.34, 0.26, 0.1, 0, 1.03, 0.5, m); }
+  if (G.children.length) head.add(G);
 }
 const KK_UP = new THREE.Quaternion(), KK_E = new THREE.Euler();
 function kkPose(o, f, dt) {

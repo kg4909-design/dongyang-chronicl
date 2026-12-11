@@ -8,4 +8,4 @@ with sync_playwright() as p:
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2500)
     pg.evaluate("()=>{const g=__G3,G=g.G3,N=g.NODES;G.inv=9999;let n=N[2];G.x=n.x/32+3;G.z=n.y/32+6;G.y=g.hgt(G.x,G.z);G.yaw=3.14;G.intro=1;G.dist=6}"); pg.wait_for_timeout(5000)
     print('스킨 메시', pg.evaluate("()=>{let k=0;__G3.scene.traverse(o=>{if(o.isSkinnedMesh)k++});return k}"), 'KK.n', pg.evaluate("()=>__KK.n"), e[:3])
-    pg.screenshot(path='/tmp/n1.png'); b.close()
+    print('hats',pg.evaluate("()=>{let k=0;__G3.scene.traverse(o=>{if(o.isGroup&&o.parent&&o.parent.name==='head'&&o.children.length)k++});return k}")); pg.screenshot(path='/tmp/n1.png'); b.close()
