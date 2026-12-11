@@ -48,7 +48,7 @@ function nearestRock(R) {
 }
 function mineRock(rk, c, p) {
   CH.mineT = 0.9; const CBt = DY.CBT, key = CBt.wpPick(c, true), px = rk.x * TS, py = rk.z * TS, id = rk.i + ',' + rk.j, now = G3.t;
-  if (!key) { fxTxt(px, py - 70, '무기가 부러져서 못 캐요', '#ffb04a'); return; }
+  if (!key) { fxTxt(px, py - 70, '무기가 부러져서 못 캐요 · 나무를 쳐서 가지를 구해요', '#ffb04a'); return; }
   if ((ROCKCD.get(id) || 0) > now) { fxTxt(px, py - 70, '바위가 단단해요 · 잠시 뒤에', '#cfd6dc'); return; }
   const hp = (ROCKHP.has(id) ? ROCKHP.get(id) : 4) - (key === 'axe' ? 2 : 1); CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
   fxTxt(px, py - 60, key === 'axe' ? '⛏️ 깡!' : '🗡️ 챙', '#e6ecf2'); CBt.CB.fx.push({ k: 'dust', x: px, y: py - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
@@ -66,10 +66,10 @@ function chopSwing() {
   const c = cbc(); if (!c || !DY) return; const p = DY.human(), CBt = DY.CBT;
   if (CBt.CB.foes.some(function (f) { return !f.dead && f.type !== 'dummy' && Math.hypot(f.x - p.x, f.y - p.y) < 96; })) return;   // 적이 가까우면 싸움이 먼저
   const t = nearestTree(2.2); if (!t) { const rk = nearestRock(1.7); if (rk) mineRock(rk, c, p); return; }
-  const key = CBt.wpPick(c, true); if (!key) { fxTxt(t.x, t.y - 70, '무기가 부러져서 못 베요', '#ffb04a'); return; }
+  const key = CBt.wpPick(c, true); if (!key) { if (DY.stickGive(p, c)) { fxTxt(t.x, t.y - 70, '🌿 가지가 툭!', '#cfe8a0'); CH.shake.push({ o: t, t: 0 }); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); } return; }
   const k = t.x + ',' + t.y, hp = (THP.has(k) ? THP.get(k) : TREE_HP) - (key === 'axe' ? 3 : 1);
   CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
-  fxTxt(t.x, t.y - 60, key === 'axe' ? '🪓 쿵!' : '🗡️ 탁', '#ffe9b0'); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
+  fxTxt(t.x, t.y - 60, key === 'axe' ? '🪓 쿵!' : key === 'stick' ? '🌿 툭' : '🗡️ 탁', '#ffe9b0'); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
   CH.shake.push({ o: t, t: 0 });
   if (hp <= 0) { THP.delete(k); fellTree(t, c, p); } else THP.set(k, hp);
 }
@@ -109,19 +109,21 @@ function regrow(r, force) {
   fin(); return true;
 }
 /* ---- 무기 손에 든 모양: 칼 / 도끼 / 부러짐 ---- */
-let PICK = null, AXE = null;
+let PICK = null, AXE = null, STICK = null;
 function gearLook(c) {
   if (!swordG || !DY) return; if (!AXE) {
     AXE = new THREE.Group(); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), M_WOOD); hd.position.y = 0.4; hd.scale.y = 7;
     const hb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.05), mkToon(0xb9c0c8, 0x30343a)); hb.position.set(0.12, 0.66, 0); hb.scale.set(1, 1, 1);
     const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M_WOOD); hh.position.y = 0.4; AXE.add(hh, hb); swordG.add(AXE);
   }
-  const w = DY.CBT.wpOf(c), key = c.wuse && w[c.wuse] > 0 ? c.wuse : (w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null)), ch = swordG.children;
+  const w = DY.CBT.wpOf(c), key = c.wuse === 'stick' && c.stick > 0 ? 'stick' : (c.wuse && w[c.wuse] > 0 ? c.wuse : (w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : (c.stick > 0 ? 'stick' : null)))), ch = swordG.children;
+  if (!STICK) { STICK = new THREE.Group(); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.72, 6), M_WOOD); br.position.y = 0.34; const kn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), M_WOOD); kn.position.set(0.04, 0.5, 0); STICK.add(br, kn); swordG.add(STICK); STICK.visible = false; }
+  { const fk = c.fz || ''; if (STICK.userData.fz !== fk) { STICK.userData.fz = fk; if (STICK.userData.tip) { STICK.remove(STICK.userData.tip); STICK.userData.tip = null; } const tp = fk && KK.tp[fk === 'ore' ? 'ore' : 'stone']; if (tp) { const m = new THREE.Mesh(tp.geometry, new THREE.MeshToonMaterial({ map: tp.material.map, gradientMap: TG, emissive: 0x2a2622 })); m.scale.setScalar(fk === 'ore' ? 3.2 : 0.3); m.position.y = 0.74; STICK.add(m); STICK.userData.tip = m; } } STICK.visible = key === 'stick'; }
   if (KK.tp.axe && !AXE.userData.kt) { AXE.userData.kt = 1; while (AXE.children.length) AXE.remove(AXE.children[0]); const mk = function (nm, sc, y, ry) { const o = new THREE.Mesh(KK.tp[nm].geometry, new THREE.MeshToonMaterial({ map: KK.tp[nm].material.map, gradientMap: TG, emissive: 0x2a2622 })); o.scale.setScalar(sc); o.position.y = y; o.rotation.y = ry; return o; }; AXE.userData.tm = mk('axe', 0.62, 0.0, Math.PI); AXE.add(AXE.userData.tm); if (KK.tp.pickaxe) { PICK = new THREE.Group(); PICK.userData.tm = mk('pickaxe', 0.5, 0.05, 0); PICK.add(PICK.userData.tm); swordG.add(PICK); PICK.visible = false; } }
   const lv = key ? (DY.CBT.wlOf(c)[key] || 0) : 0; if (CH.lv !== lv + ':' + key) { CH.lv = lv + ':' + key; const col = DY.CBT.WCOL[lv]; try { ch[0].material.color.setHex(col); ch[1].material.color.setHex(col); if (AXE.userData.tm) { const cc = lv ? col : 0xffffff; AXE.userData.tm.material.color.setHex(cc); if (PICK) PICK.userData.tm.material.color.setHex(cc); } else AXE.children[1].material.color.setHex(col); } catch (e) { } }
   const mining = CH.mineT > 0 && PICK; if (PICK) PICK.visible = !!mining; AXE.visible = key === 'axe' && !mining; const bl = ch[0], tip = ch[1], gd = ch[2], gr = ch[3];
   const sw = key === 'sword'; bl.visible = true; tip.visible = sw; gd.visible = key !== 'axe'; gr.visible = key !== 'axe';
-  bl.scale.y = sw ? 1 : (key === null ? 0.3 : 0.001); bl.position.y = sw ? 0.4 : 0.2; if (key === 'axe' || mining) bl.visible = false; if (mining) { tip.visible = false; gd.visible = false; gr.visible = false; }
+  bl.scale.y = sw ? 1 : (key === null ? 0.3 : 0.001); bl.position.y = sw ? 0.4 : 0.2; if (key === 'axe' || key === 'stick' || mining) bl.visible = false; if (key === 'stick' && !mining) { tip.visible = false; gd.visible = false; gr.visible = false; if (PICK) PICK.visible = false; } if (mining) { tip.visible = false; gd.visible = false; gr.visible = false; }
 }
 /* ---- HUD: 내구도 막대 + 목재 ---- */
 let wEl = null, wAcc = 0;
@@ -129,7 +131,7 @@ function wBar(v, m) { const n = Math.ceil(5 * v / m); let s = ''; for (let i = 0
 function chopUpdate(dt) {
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
-  wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + (DY.CBT.wlOf(c).sword ? '+' + DY.CBT.wlOf(c).sword : '') + wBar(w.sword, DY.CBT.wMax(c, 'sword')) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + (DY.CBT.wlOf(c).axe ? '+' + DY.CBT.wlOf(c).axe : '') + wBar(w.axe, DY.CBT.wMax(c, 'axe')) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
+  wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + (DY.CBT.wlOf(c).sword ? '+' + DY.CBT.wlOf(c).sword : '') + wBar(w.sword, DY.CBT.wMax(c, 'sword')) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + (DY.CBT.wlOf(c).axe ? '+' + DY.CBT.wlOf(c).axe : '') + wBar(w.axe, DY.CBT.wMax(c, 'axe')) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0) + (c.stick > 0 ? ' 🌿' + wBar(c.stick, 18) + (c.fz ? '+' : '') : ''); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
   if (CH.mineT > 0) CH.mineT -= dt; phUpdate(dt); gearLook(c); qkUpdate(dt, c); campfireTick(dt); smithUpdate(dt); animUpdate(dt);
   const sw = c.swing > 0 ? 1 : 0; if (sw && !CH.prev) CH.t = 0.13; CH.prev = sw;
   if (CH.t >= 0) { CH.t -= dt; if (CH.t < 0) { CH.t = -1; chopSwing(); } }

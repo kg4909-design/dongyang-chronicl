@@ -5,6 +5,7 @@
    - 주소 뒤에 ?oldhero=1 을 붙이면 예전 몸을 써요(비교·문제 확인용). */
 const KH = { on: false, tried: false, g: null, root: null, L: [], mats: {}, hairG: null, eyeG: null, S: 0.42, hairKey: '' };
 const KH_MAP = { hips: 'hips', spine: 'spine', head: 'head', armL: 'upperarml', elbowL: 'lowerarml', legL: 'upperlegl', kneeL: 'lowerlegl', ankleL: 'footl', armR: 'upperarmr', elbowR: 'lowerarmr', legR: 'upperlegr', kneeR: 'lowerlegr', ankleR: 'footr' };
+const CLOTH_COLS = [0xf4f0e6, 0xe8a0ae, 0x7c9bd0, 0x8fc08a, 0xe0b45c, 0xb06ab0];
 const KH_Q = new THREE.Quaternion(), KH_Q2 = new THREE.Quaternion(), KH_V = new THREE.Vector3();
 function kkHeroOld(on) {   /* 예전 몸을 그리기에서 뺐다 넣었다(복제할 때만 잠깐 켬) */
   HMESH.forEach(function (m) { m.layers.set(on ? 0 : 1); m.children.forEach(function (c) { c.layers.set(on ? 0 : 1); }); });
@@ -65,7 +66,8 @@ const KH_ORDER = ['hips', 'spine', 'head', 'armL', 'armR', 'elbowL', 'elbowR', '
 function kkChainQ(b, out) { out.copy(b.quaternion); let p = b.parent; while (p && p !== KH.root.parent) { out.premultiply(p.quaternion); p = p.parent; } return out; }
 function kkHeroPlay(name, dur) {   /* dur: 이 동작을 보여 줄 시간(초) */
   if (!KH.on || !KK.clips[name] || (KH.cur && KH.cur.pri && KH.cur.name !== name && KH.cur.t < KH.cur.dur * 0.5 && name !== 'Hit_B')) return; if (!KH.mixer) { KH.mixer = new THREE.AnimationMixer(KH.root); KH.acts = {}; }
-  if (KH.cur) KH.cur.a.stop(); const a = KH.acts[name] || (KH.acts[name] = KH.mixer.clipAction(KK.clips[name])); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveTimeScale(KK.clips[name].duration / dur); a.play();
+  if (KH.cur) KH.cur.a.stop(); if (!KH.clips) KH.clips = {}; if (!KH.clips[name]) { const cl = KK.clips[name].clone(); cl.tracks = cl.tracks.filter(function (t) { return !!KH.root.getObjectByName(t.name.split('.')[0]); }); KH.clips[name] = cl; }   /* 마네킹엔 손 슬롯 뼈가 없어서 그 트랙은 뺀다(콘솔 경고 방지) */
+  const a = KH.acts[name] || (KH.acts[name] = KH.mixer.clipAction(KH.clips[name])); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveTimeScale(KK.clips[name].duration / dur); a.play();
   KH.cur = { a: a, name: name, t: 0, dur: dur, pri: name === 'Hit_B' };
 }
 const KH_REL = {}, KH_QA = new THREE.Quaternion(), KH_QB = new THREE.Quaternion();
@@ -99,9 +101,10 @@ function kkHeroUpdate(dt) {
 /* 옷·머리·피부 색 (a: charApply의 모습 정보, 없으면 기본) */
 function kkHeroStyle(a) {
   if (!KH.on) return; a = a || { g: 'm', hair: 'sangtu_black', hc: 0, sc: 1 };
-  const f = a.g === 'f', hc = new THREE.Color(HAIR_COLS[a.hc] || HAIR_COLS[0]).multiplyScalar(1.15), sc = new THREE.Color(SKIN_COLS[a.sc] || SKIN_COLS[1]).multiplyScalar(1.1);
-  KH.mats.skin.color.copy(sc); KH.mats.top.color.set(f ? 0xe8a0ae : 0xf4f0e6); KH.mats.bottom.color.set(f ? 0x7c9bd0 : 0xe9e4d6);
-  const key = a.hair + '|' + a.hc; if (key !== KH.hairKey) {
+  const f = a.g === 'f', cl = a.cl != null ? a.cl : (f ? 1 : 0), hat = a.hat || 'none', bear = a.bear ? 1 : 0, bd = a.bd != null ? a.bd : 1, hc = new THREE.Color(HAIR_COLS[a.hc] || HAIR_COLS[0]).multiplyScalar(1.15), sc = new THREE.Color(SKIN_COLS[a.sc] || SKIN_COLS[1]).multiplyScalar(1.1);
+  KH.mats.skin.color.copy(sc); KH.mats.top.color.set(CLOTH_COLS[cl] || CLOTH_COLS[0]); KH.mats.bottom.color.set(f ? 0x7c9bd0 : 0xe9e4d6);
+  if (HM.model) { const bs = [0.8, 1, 1.12][bd] || 1; HM.model.scale.setScalar(1.18 * bs); }
+  const key = a.hair + '|' + a.hc + '|' + hat + '|' + bear + '|' + cl; if (key !== KH.hairKey) {
     KH.hairKey = key; const head = KH.by.head.b; if (KH.hairG) { head.remove(KH.hairG); KH.hairG.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
     const G = new THREE.Group(), hm = new THREE.MeshToonMaterial({ gradientMap: TG, color: hc, emissive: 0x1a1612 }), Y = 1.241;
     const bx = function (w, h, d, x, y, z, m) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || hm); o.position.set(x, y - Y, z); G.add(o); return o; };
@@ -116,6 +119,16 @@ function kkHeroStyle(a) {
       case 'twin': fr(); bx(0.2, 0.6, 0.2, 0.55, 1.62, -0.1); bx(0.2, 0.6, 0.2, -0.55, 1.62, -0.1); break;
       default: sp(0.17, 0, 2.42, 0); bx(0.5, 0.06, 0.5, 0, 2.28, 0, new THREE.MeshToonMaterial({ gradientMap: TG, color: 0xc0392b }));   /* 상투 */
     }
+    const tm = function (c) { return new THREE.MeshToonMaterial({ gradientMap: TG, color: c, emissive: 0x15110d }); };
+    if (hat !== 'none') {
+      G.children.slice().forEach(function (o) { if (hat !== 'band' && hat !== 'duru' && o.position.y + Y > 2.25) G.remove(o); });   /* 상투·쪽머리는 모자 아래로 */
+      if (hat === 'gat') { const m = tm(0x1f1a24), br = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 14), m); br.position.set(0, 2.27 - Y, 0); const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.5, 10), m); cr.position.set(0, 2.52 - Y, 0); G.add(br, cr); }
+      else if (hat === 'satgat') { const co = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.42, 14), tm(0xcdb27a)); co.position.set(0, 2.42 - Y, 0); G.add(co); }
+      else if (hat === 'band') bx(1.0, 0.11, 1.1, 0, 2.12, 0.02, tm(0xc0392b));
+      else if (hat === 'duru') { bx(1.0, 0.34, 1.1, 0, 2.2, 0.02, tm(0xe9e4d6)); bx(0.18, 0.4, 0.14, 0, 1.98, -0.62, tm(0xe9e4d6)); }
+      else if (hat === 'gwanmo') { bx(0.62, 0.42, 0.6, 0, 2.46, -0.02, tm(0x1f1a24)); bx(0.1, 0.2, 0.34, 0.4, 2.58, -0.1, tm(0x1f1a24)); bx(0.1, 0.2, 0.34, -0.4, 2.58, -0.1, tm(0x1f1a24)); }
+    }
+    if (bear) { bx(0.56, 0.16, 0.1, 0, 1.2, 0.52, hm); bx(0.34, 0.26, 0.1, 0, 1.03, 0.5, hm); }
     const em = new THREE.MeshBasicMaterial({ color: 0x2a1a14 }); [-1, 1].forEach(function (s) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.04), em); o.position.set(s * 0.19, 1.67 - Y, 0.545); G.add(o); });
     head.add(G); KH.hairG = G;
   } else KH.hairG.children.forEach(function (o) { if (o.material && o.material.emissive && o.material.emissive.r === 0x1a / 255) o.material.color.copy(hc); });

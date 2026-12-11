@@ -4,10 +4,13 @@
    - 주소 뒤에 ?nocc=1 을 붙이면 만들기 창을 건너뛰어요(테스트용). */
 const HAIRS = [['sangtu_black', '상투'], ['short', '짧은 머리'], ['tied', '묶음 머리'], ['braid', '땋은 머리'], ['bun', '쪽 머리'], ['twin', '양갈래']];
 const HAIR_COLS = ['#1f1a24', '#4a3226', '#8a5a2e', '#c9a46a', '#8f9096', '#b8433f', '#3d5fa8'];
+const HATS = [['none', '없음'], ['gat', '갓'], ['satgat', '삿갓'], ['band', '머리띠'], ['duru', '두건'], ['gwanmo', '관모']];
+const CL_COLS = ['#f4f0e6', '#e8a0ae', '#7c9bd0', '#8fc08a', '#e0b45c', '#b06ab0'];
+const BODIES = [['어린이', 0], ['보통', 1], ['큰 체형', 2]];
 const SKIN_COLS = ['#fbe0cb', '#f6cba5', '#e5aa7c', '#c68a5c', '#a06a44'];
 const CC = { open: 0, app: null, saved: null, key: '' };
 function appOf() { const p = DY && DY.human(); if (!p) return null; return p.app || null; }
-function defApp(g) { return { g: g || 'm', hair: g === 'f' ? 'braid' : 'sangtu_black', hc: 0, sc: 1, nm: '' }; }
+function defApp(g) { return { g: g || 'm', hair: g === 'f' ? 'braid' : 'sangtu_black', hc: 0, sc: 1, nm: '', hat: 'none', cl: g === 'f' ? 1 : 0, bd: 1, bear: 0 }; }
 function charApply(force) {
   const a = (CC.open ? CC.app : appOf()) || defApp('m'), key = JSON.stringify(a); if (!force && key === CC.key) return; if (!HM.glb) return; CC.key = key;
   OUTFIT.top = a.g === 'f' ? 'hanbok_rose' : 'hanbok_white'; OUTFIT.bottom = a.g === 'f' ? 'chima_blue' : 'hanbok_white'; OUTFIT.hair = a.hair;
@@ -32,6 +35,9 @@ function ccRender() {
   CCUI.innerHTML = '<div class="ccbox"><h3>🧑 캐릭터 만들기</h3>' +
     '<div class="ccrow"><button class="ccb' + (a.g === 'm' ? ' on' : '') + '" data-g="m">👦 남자</button><button class="ccb' + (a.g === 'f' ? ' on' : '') + '" data-g="f">👧 여자</button></div>' +
     '<div class="cclab">머리 모양</div><div class="ccrow wrap">' + HAIRS.map(function (h) { return '<button class="ccb sm' + (a.hair === h[0] ? ' on' : '') + '" data-h="' + h[0] + '">' + h[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="cclab">머리 장식</div><div class="ccrow wrap">' + HATS.map(function (h) { return '<button class="ccb sm' + ((a.hat || 'none') === h[0] ? ' on' : '') + '" data-hat="' + h[0] + '">' + h[1] + '</button>'; }).join('') + '<button class="ccb sm' + (a.bear ? ' on' : '') + '" data-bear="1">🧔 수염</button></div>' +
+    '<div class="cclab">옷 색</div><div class="ccrow">' + sw(CL_COLS, a.cl != null ? a.cl : (a.g === 'f' ? 1 : 0), 'cl') + '</div>' +
+    '<div class="cclab">체형</div><div class="ccrow">' + BODIES.map(function (b2) { return '<button class="ccb sm' + ((a.bd != null ? a.bd : 1) === b2[1] ? ' on' : '') + '" data-bd="' + b2[1] + '">' + b2[0] + '</button>'; }).join('') + '</div>' +
     '<div class="cclab">머리 색</div><div class="ccrow">' + sw(HAIR_COLS, a.hc, 'hc') + '</div>' +
     '<div class="cclab">피부 색</div><div class="ccrow">' + sw(SKIN_COLS, a.sc, 'sc') + '</div>' +
     '<div class="cclab">이름 (최대 8글자)</div><input id="ccname" maxlength="8" placeholder="이름을 지어 주세요" value="' + (a.nm || '').replace(/"/g, '') + '">' +
@@ -48,6 +54,7 @@ function ccClose(save) {
 CCUI.addEventListener('click', function (e) {
   const t = e.target.closest('button'); if (!t) return; const a = CC.app, nm = document.getElementById('ccname'); if (nm) a.nm = nm.value;
   if (t.dataset.g) { if (a.g !== t.dataset.g) { a.g = t.dataset.g; a.hair = a.g === 'f' ? 'braid' : 'sangtu_black'; } }
+  else if (t.dataset.hat) a.hat = t.dataset.hat; else if (t.dataset.bear) a.bear = a.bear ? 0 : 1; else if (t.dataset.bd) a.bd = +t.dataset.bd;
   else if (t.dataset.h) a.hair = t.dataset.h; else if (t.dataset.k) a[t.dataset.k] = +t.dataset.i; else if (t.id === 'ccok') { ccClose(true); return; }
   ccRender(); charApply(true);
 });

@@ -218,3 +218,10 @@
 - 주인공 동작: `kkHeroPlay(clip, 시간)`이 클립을 재생해 뼈 월드 회전을 거꾸로 HJ 회전에 슬러프(블렌드)로 씌우고 평소 복사 경로를 그대로 쓴다. 칼·방패가 HJ에 붙어 있어서 따라온다. 쓰는 클립: Melee_1H_Attack_Slice_Diagonal/Horizontal/Chop(콤보·나무·바위), Hit_B(피격). KayKit의 Chop/Pickaxe 클립은 땅에 구부려 작업하는 동작이라 나무·바위에는 못 쓴다.
 - 도구/재료 모델: kt_axe·kt_pickaxe(바위 캘 때 곡괭이), kt_stone·kt_ore(드롭), kt_mush1(Quaternius 버섯). 로더는 kk3d.js의 `KK.tp`. 버섯은 나무 아래 풀밭(`mushAt`)에 놓이고 가까이 가면 자동 줍기(최대 9, 150초 뒤 재생).
 - [Lessons Learned] 클립 이름만 보고 고르지 말고 프레임을 그려 보고 고른다(Chop/Pickaxe는 작업대용). / 애니메이션 가중치는 믹서가 아니라 HJ 쿼터니언 slerp로 섞는다(원본 상태 복원 문제 회피).
+
+## 나뭇가지 몽둥이·즉석 합성·캐릭터 꾸미기 (2026-12-11)
+- 무기(청동 칼·돌도끼)가 다 부러지면 나무를 쳐서 `c.stick`(내구 8)을 얻는다(`stickGive`, chop3d). `wpPick`은 마지막 순위로 'stick'을 돌려주고 `wpWear`는 stick을 `c.stick`에서 깎는다. 저장은 `cbs.stk/fz`.
+- ☰ 메뉴 → 🔧 즉석 합성: 돌(+1 공격, 내구 +6)·광석(+1.5, +9) 중 한 가지만 붙일 수 있다(`wpFuse`, `FUZ`). 손에 든 몽둥이 끝에 `KK.tp.stone/ore` 모델이 붙는다(chop3d `STICK`).
+- 캐릭터 꾸미기(`p.app`): `hat`(none/gat/satgat/band/duru/gwanmo), `bear`, `cl`(옷 색 6), `bd`(0/1/2 체형). 장식은 `kkHeroStyle`에서 머리뼈 로컬 좌표(Y=1.241)로 만든다. NPC는 이름 해시로 키만 조금 다르게.
+- [Lessons Learned] 다른 리그의 애니메이션 클립을 쓸 땐 대상에 없는 뼈 트랙을 clone 후 걸러 낸다(THREE.PropertyBinding 경고 방지).
+- [Lessons Learned] 파이썬 문자열 치환은 조용히 실패하므로 치환 뒤 grep으로 반영 여부를 확인한다.

@@ -5661,7 +5661,7 @@ const GSM = {
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { wp: p.cb.wp, wl: p.cb.wl, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
+function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { stk: p.cb.stick, fz: p.cb.fz, wp: p.cb.wp, wl: p.cb.wl, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -6560,7 +6560,7 @@ const FTYPE = {
 };
 const CB = { foes: [], camps: [], arrows: [], fx: [], barrels: [], parrows: [], apples: [], slowT: 0, stop: 0, frozen: false, jdFoe: null, era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
 function cbOf(p) {
-  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; }
+  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; if (q.stk != null) p.cb.stick = q.stk; if (q.fz) p.cb.fz = q.fz; }
   if (p.cb.hp < 0) p.cb.hp = pHpMax(p); return p.cb;
 }
 function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
@@ -6633,9 +6633,21 @@ function wpUpgrade(p, k) {
   const l = ++wlOf(c)[k]; wpOf(c)[k] = wMax(c, k); fxNum(p.x, p.y - 64, '⚒️ ' + wName(c, k) + '!', '#ffd24a'); CB.shake = Math.max(CB.shake, 5); say(p, WLV[l].tip + ' → ' + wName(c, k)); UI.emit('hud'); return true;
 }
 function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
-function wpPick(c, tree) { const w = wpOf(c); if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : null); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null); }
+function wpPick(c, tree) { const w = wpOf(c), st = (c.stick || 0) > 0 ? 'stick' : null; if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : st); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : st); }
+/* ---- 나뭇가지 몽둥이 + 즉석 합성(스크래빌드): 무기가 다 부러져도 나무에서 가지를 구해 싸울 수 있어요 ---- */
+const FUZ = { stone: { n: '돌', ic: '🪨', dur: 6, atk: 1, tag: '돌' }, ore: { n: '광석', ic: '⛏️', dur: 9, atk: 1.5, tag: '청동' } };
+function stickName(c) { return (c.fz && FUZ[c.fz] ? FUZ[c.fz].tag + ' ' : '') + '나뭇가지 몽둥이'; }
+function stickGive(p, c) { if ((c.stick || 0) > 0) return false; c.stick = 8; c.fz = ''; fxNum(p.x, p.y - 64, '🌿 나뭇가지를 주웠어요!', '#cfe8a0'); say(p, '나뭇가지 몽둥이를 얻었어요. 돌·광석을 붙여(☰ 메뉴 → 합성) 더 강하게 만들 수 있어요'); return true; }
+function wpFuse(p, k) {
+  const c = cbOf(p), f = FUZ[k]; p.gather = p.gather || {}; if (!f) return false;
+  if ((c.stick || 0) <= 0) { say(p, '먼저 나뭇가지 몽둥이가 있어야 해요. 무기가 부러졌을 때 나무를 쳐 보세요'); return false; }
+  if (c.fz) { say(p, '이미 ' + FUZ[c.fz].n + '이(가) 붙어 있어요'); return false; }
+  if ((p.gather[k] || 0) < 1) { say(p, f.n + '이(가) 1개 필요해요'); return false; }
+  p.gather[k]--; c.fz = k; c.stick = Math.min(18, c.stick + f.dur); fxNum(p.x, p.y - 64, '🔧 ' + stickName(c) + '!', '#ffe9b0'); GSM.saveNow(); UI.emit('hud'); return true;
+}
 function wpWear(p, c, key, n) {
-  if (!key) return; const w = wpOf(c), b = w[key]; w[key] = Math.max(0, b - n); c.wuse = key;
+  if (!key) return;
+  if (key === 'stick') { const b = c.stick || 0; c.stick = Math.max(0, b - n); c.wuse = key; if (b > 0 && c.stick === 0) { fxNum(p.x, p.y - 64, '💥 몽둥이 부러짐!', '#ffb04a'); c.fz = ''; CB.shake = Math.max(CB.shake, 6); say(p, '나뭇가지가 부러졌어요. 나무를 치면 또 구할 수 있어요'); } return; } const w = wpOf(c), b = w[key]; w[key] = Math.max(0, b - n); c.wuse = key;
   if (b > 0 && w[key] === 0) { fxNum(p.x, p.y - 64, '💥 ' + WPN[key].n + ' 부러짐!', '#ffb04a'); CB.shake = Math.max(CB.shake, 8); say(p, WPN[key].n + '가 부러졌어요! 마을에서 목재로 고칠 수 있어요'); }
   else if (b > 6 && w[key] <= 6) fxNum(p.x, p.y - 64, '⚠️ ' + WPN[key].n + ' 곧 부러져요', '#ffd24a');
 }
@@ -6675,7 +6687,7 @@ function eatDish(p, k) {
 function cbAttack(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return; c.menu = 0;
   c.combo = c.comboT > 0 ? c.combo + 1 : 1; if (c.combo > 3) c.combo = 1; c.comboT = 0.7; c.atkT = c.combo === 3 ? 0.42 : 0.3; c.swing = c.atkT; c.fight = 7;
-  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 + (wk === 'sword' ? 0.5 * (wlOf(c).sword || 0) : 0) : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
+  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 + (wk === 'sword' ? 0.5 * (wlOf(c).sword || 0) : 0) + (wk === 'stick' ? 0.3 + (c.fz && FUZ[c.fz] ? FUZ[c.fz].atk : 0) : 0) : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
   c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3, wk: wk };
   zeldaRush(p, c);
 }
@@ -7497,7 +7509,7 @@ function openMainMenu() {
   const T = S.view === 'teacher', three = !!window.__menu3d;
   const B = function (id, ic, t, sm) { return '<button class="btn big mnb" data-mn="' + id + '"><span class="mi">' + ic + '</span>' + t + (sm ? '<small>' + sm + '</small>' : '') + '</button>'; };
   showModal(card('☰ 메뉴', '지금 하던 게임은 자동으로 저장돼요',
-    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') +
+    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
     (three ? B('char', '🧑', '캐릭터 꾸미기', '이름·머리·피부색') : '') + B('set', '⚙️', '설정', '화질·난이도·조작') + B('help', '❓', '도움말', '조작법·게임 방법') + B('home', '🏠', '처음 화면으로', '저장·다시 시작') + '</div>' +
     '<div class="row"><button class="btn pri" data-act="close">▶ 게임으로 돌아가기</button></div>'));
 }
@@ -7510,6 +7522,13 @@ function openSettings() {
     (three ? '<h4>🎥 카메라 민감도</h4><div class="ms">화면을 밀 때 카메라가 도는 빠르기예요.</div>' + seg('sens', [[0.6, '느리게'], [1, '보통'], [1.5, '빠르게'], [2.1, '아주 빠르게']], SET.sens) +
       '<h4>📊 속도(FPS) 표시</h4>' + seg('fps', [[1, '보이기'], [0, '숨기기']], SET.fps) : '') +
     '<div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
+}
+function openFuse() {
+  const p = pl(), c = cbOf(p); p.gather = p.gather || {}; const st = c.stick || 0, has = function (k) { return p.gather[k] || 0; };
+  showModal(card('🔧 즉석 합성', '무기가 부러져도 주변 재료로 싸워요',
+    '<div class="note">' + (st > 0 ? '🌿 <b>' + stickName(c) + '</b> · 내구도 ' + st + '/18' : '🌿 몽둥이가 없어요. <b>무기가 다 부러진 뒤</b> 나무를 치면 나뭇가지를 주워요.') + '</div>' +
+    '<div class="grid2 mnu"><button class="btn big mnb' + (st > 0 && !c.fz && has('stone') ? '' : ' dis') + '" data-fz="stone"><span class="mi">🪨</span>돌 붙이기<small>돌 ' + has('stone') + '개 · 공격 +1 · 내구 +6</small></button><button class="btn big mnb' + (st > 0 && !c.fz && has('ore') ? '' : ' dis') + '" data-fz="ore"><span class="mi">⛏️</span>광석 붙이기<small>광석 ' + has('ore') + '개 · 공격 +1.5 · 내구 +9</small></button></div>' +
+    '<div class="ms">바위를 곡괭이로 캐면 돌과 광석이 나와요. 몽둥이는 한 번에 한 가지 재료만 붙일 수 있어요.</div><div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
 }
 function openHelp() {
   showModal(card('❓ 도움말', '터치 · 키보드',
@@ -7525,10 +7544,11 @@ function openHome(step) {
 function mnAct(id) {
   const H = window.__menu3d, go = function (f) { closeModal(true); setTimeout(f, 30); };
   if (id === 'bag') go(openBag); else if (id === 'quest') go(openQuests); else if (id === 'map') go(openMap); else if (id === 'chron') go(openChron);
-  else if (id === 'char') go(function () { H.char(); }); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
+  else if (id === 'char') go(function () { H.char(); }); else if (id === 'fuse') openFuse(); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
   else if (id === 'reload') { GSM.saveNow(); location.reload(); } else if (id === 'reset1') openHome(1); else if (id === 'reset2') GSM.reset();
 }
 $('mc').addEventListener('click', function (e) {
+  const fz = e.target.closest('[data-fz]'); if (fz) { if (wpFuse(pl(), fz.getAttribute('data-fz'))) openFuse(); return; }
   const m = e.target.closest('[data-mn]'); if (m) { mnAct(m.getAttribute('data-mn')); return; }
   const b = e.target.closest('[data-sk]'); if (!b) return; const k = b.getAttribute('data-sk'), v = parseFloat(b.getAttribute('data-sv')); SET[k] = k === 'q' ? b.getAttribute('data-sv') : v; setSave(); setApply();
   b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('pri', x === b); });
@@ -7865,7 +7885,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ && !window.__NO2D) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { wpFuse: wpFuse, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
 
 // 탭을 닫거나 숨길 때도 저장(무기 내구도·목재·요리 보존)
 try { window.addEventListener('pagehide', function () { GSM.saveNow(); }); document.addEventListener('visibilitychange', function () { if (document.hidden) GSM.saveNow(); }); } catch (e) { }
@@ -9528,7 +9548,7 @@ const KK_NPC = { npc_tavern: 'rogue_hooded', npc_train: 'mage', npc_market: 'ran
 function mkNpcKK(key, body) {
   let name = KK_NPC[key]; if (!name) { let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0; name = ['rogue_hooded', 'ranger', 'barbarian', 'mage'][h % 4]; }
   const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(body || '#d8c9a0').multiplyScalar(1.5), 0.3);
-  const o = kkMake(name, { tint: tint, weapon: key === 'npc_train' ? 'staff' : null, h: 1.55, npc: true }); if (o) o.idle = Math.random() * 6; return o;
+  const o = kkMake(name, { tint: tint, weapon: key === 'npc_train' ? 'staff' : null, h: 1.55 + (((function () { let q = 0; for (let i = 0; i < key.length; i++) q = (q * 17 + key.charCodeAt(i)) >>> 0; return q % 7; })()) - 3) * 0.05, npc: true }); if (o) o.idle = Math.random() * 6; return o;
 }
 const KK_UP = new THREE.Quaternion(), KK_E = new THREE.Euler();
 function kkPose(o, f, dt) {
@@ -9554,6 +9574,7 @@ window.__KK = KK; KK.make = kkMake; KK.play = kkPlay;
    - 주소 뒤에 ?oldhero=1 을 붙이면 예전 몸을 써요(비교·문제 확인용). */
 const KH = { on: false, tried: false, g: null, root: null, L: [], mats: {}, hairG: null, eyeG: null, S: 0.42, hairKey: '' };
 const KH_MAP = { hips: 'hips', spine: 'spine', head: 'head', armL: 'upperarml', elbowL: 'lowerarml', legL: 'upperlegl', kneeL: 'lowerlegl', ankleL: 'footl', armR: 'upperarmr', elbowR: 'lowerarmr', legR: 'upperlegr', kneeR: 'lowerlegr', ankleR: 'footr' };
+const CLOTH_COLS = [0xf4f0e6, 0xe8a0ae, 0x7c9bd0, 0x8fc08a, 0xe0b45c, 0xb06ab0];
 const KH_Q = new THREE.Quaternion(), KH_Q2 = new THREE.Quaternion(), KH_V = new THREE.Vector3();
 function kkHeroOld(on) {   /* 예전 몸을 그리기에서 뺐다 넣었다(복제할 때만 잠깐 켬) */
   HMESH.forEach(function (m) { m.layers.set(on ? 0 : 1); m.children.forEach(function (c) { c.layers.set(on ? 0 : 1); }); });
@@ -9614,7 +9635,8 @@ const KH_ORDER = ['hips', 'spine', 'head', 'armL', 'armR', 'elbowL', 'elbowR', '
 function kkChainQ(b, out) { out.copy(b.quaternion); let p = b.parent; while (p && p !== KH.root.parent) { out.premultiply(p.quaternion); p = p.parent; } return out; }
 function kkHeroPlay(name, dur) {   /* dur: 이 동작을 보여 줄 시간(초) */
   if (!KH.on || !KK.clips[name] || (KH.cur && KH.cur.pri && KH.cur.name !== name && KH.cur.t < KH.cur.dur * 0.5 && name !== 'Hit_B')) return; if (!KH.mixer) { KH.mixer = new THREE.AnimationMixer(KH.root); KH.acts = {}; }
-  if (KH.cur) KH.cur.a.stop(); const a = KH.acts[name] || (KH.acts[name] = KH.mixer.clipAction(KK.clips[name])); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveTimeScale(KK.clips[name].duration / dur); a.play();
+  if (KH.cur) KH.cur.a.stop(); if (!KH.clips) KH.clips = {}; if (!KH.clips[name]) { const cl = KK.clips[name].clone(); cl.tracks = cl.tracks.filter(function (t) { return !!KH.root.getObjectByName(t.name.split('.')[0]); }); KH.clips[name] = cl; }   /* 마네킹엔 손 슬롯 뼈가 없어서 그 트랙은 뺀다(콘솔 경고 방지) */
+  const a = KH.acts[name] || (KH.acts[name] = KH.mixer.clipAction(KH.clips[name])); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveTimeScale(KK.clips[name].duration / dur); a.play();
   KH.cur = { a: a, name: name, t: 0, dur: dur, pri: name === 'Hit_B' };
 }
 const KH_REL = {}, KH_QA = new THREE.Quaternion(), KH_QB = new THREE.Quaternion();
@@ -9648,9 +9670,10 @@ function kkHeroUpdate(dt) {
 /* 옷·머리·피부 색 (a: charApply의 모습 정보, 없으면 기본) */
 function kkHeroStyle(a) {
   if (!KH.on) return; a = a || { g: 'm', hair: 'sangtu_black', hc: 0, sc: 1 };
-  const f = a.g === 'f', hc = new THREE.Color(HAIR_COLS[a.hc] || HAIR_COLS[0]).multiplyScalar(1.15), sc = new THREE.Color(SKIN_COLS[a.sc] || SKIN_COLS[1]).multiplyScalar(1.1);
-  KH.mats.skin.color.copy(sc); KH.mats.top.color.set(f ? 0xe8a0ae : 0xf4f0e6); KH.mats.bottom.color.set(f ? 0x7c9bd0 : 0xe9e4d6);
-  const key = a.hair + '|' + a.hc; if (key !== KH.hairKey) {
+  const f = a.g === 'f', cl = a.cl != null ? a.cl : (f ? 1 : 0), hat = a.hat || 'none', bear = a.bear ? 1 : 0, bd = a.bd != null ? a.bd : 1, hc = new THREE.Color(HAIR_COLS[a.hc] || HAIR_COLS[0]).multiplyScalar(1.15), sc = new THREE.Color(SKIN_COLS[a.sc] || SKIN_COLS[1]).multiplyScalar(1.1);
+  KH.mats.skin.color.copy(sc); KH.mats.top.color.set(CLOTH_COLS[cl] || CLOTH_COLS[0]); KH.mats.bottom.color.set(f ? 0x7c9bd0 : 0xe9e4d6);
+  if (HM.model) { const bs = [0.8, 1, 1.12][bd] || 1; HM.model.scale.setScalar(1.18 * bs); }
+  const key = a.hair + '|' + a.hc + '|' + hat + '|' + bear + '|' + cl; if (key !== KH.hairKey) {
     KH.hairKey = key; const head = KH.by.head.b; if (KH.hairG) { head.remove(KH.hairG); KH.hairG.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
     const G = new THREE.Group(), hm = new THREE.MeshToonMaterial({ gradientMap: TG, color: hc, emissive: 0x1a1612 }), Y = 1.241;
     const bx = function (w, h, d, x, y, z, m) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || hm); o.position.set(x, y - Y, z); G.add(o); return o; };
@@ -9665,6 +9688,16 @@ function kkHeroStyle(a) {
       case 'twin': fr(); bx(0.2, 0.6, 0.2, 0.55, 1.62, -0.1); bx(0.2, 0.6, 0.2, -0.55, 1.62, -0.1); break;
       default: sp(0.17, 0, 2.42, 0); bx(0.5, 0.06, 0.5, 0, 2.28, 0, new THREE.MeshToonMaterial({ gradientMap: TG, color: 0xc0392b }));   /* 상투 */
     }
+    const tm = function (c) { return new THREE.MeshToonMaterial({ gradientMap: TG, color: c, emissive: 0x15110d }); };
+    if (hat !== 'none') {
+      G.children.slice().forEach(function (o) { if (hat !== 'band' && hat !== 'duru' && o.position.y + Y > 2.25) G.remove(o); });   /* 상투·쪽머리는 모자 아래로 */
+      if (hat === 'gat') { const m = tm(0x1f1a24), br = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 14), m); br.position.set(0, 2.27 - Y, 0); const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.5, 10), m); cr.position.set(0, 2.52 - Y, 0); G.add(br, cr); }
+      else if (hat === 'satgat') { const co = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.42, 14), tm(0xcdb27a)); co.position.set(0, 2.42 - Y, 0); G.add(co); }
+      else if (hat === 'band') bx(1.0, 0.11, 1.1, 0, 2.12, 0.02, tm(0xc0392b));
+      else if (hat === 'duru') { bx(1.0, 0.34, 1.1, 0, 2.2, 0.02, tm(0xe9e4d6)); bx(0.18, 0.4, 0.14, 0, 1.98, -0.62, tm(0xe9e4d6)); }
+      else if (hat === 'gwanmo') { bx(0.62, 0.42, 0.6, 0, 2.46, -0.02, tm(0x1f1a24)); bx(0.1, 0.2, 0.34, 0.4, 2.58, -0.1, tm(0x1f1a24)); bx(0.1, 0.2, 0.34, -0.4, 2.58, -0.1, tm(0x1f1a24)); }
+    }
+    if (bear) { bx(0.56, 0.16, 0.1, 0, 1.2, 0.52, hm); bx(0.34, 0.26, 0.1, 0, 1.03, 0.5, hm); }
     const em = new THREE.MeshBasicMaterial({ color: 0x2a1a14 }); [-1, 1].forEach(function (s) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.04), em); o.position.set(s * 0.19, 1.67 - Y, 0.545); G.add(o); });
     head.add(G); KH.hairG = G;
   } else KH.hairG.children.forEach(function (o) { if (o.material && o.material.emissive && o.material.emissive.r === 0x1a / 255) o.material.color.copy(hc); });
@@ -10103,7 +10136,7 @@ function nearestRock(R) {
 }
 function mineRock(rk, c, p) {
   CH.mineT = 0.9; const CBt = DY.CBT, key = CBt.wpPick(c, true), px = rk.x * TS, py = rk.z * TS, id = rk.i + ',' + rk.j, now = G3.t;
-  if (!key) { fxTxt(px, py - 70, '무기가 부러져서 못 캐요', '#ffb04a'); return; }
+  if (!key) { fxTxt(px, py - 70, '무기가 부러져서 못 캐요 · 나무를 쳐서 가지를 구해요', '#ffb04a'); return; }
   if ((ROCKCD.get(id) || 0) > now) { fxTxt(px, py - 70, '바위가 단단해요 · 잠시 뒤에', '#cfd6dc'); return; }
   const hp = (ROCKHP.has(id) ? ROCKHP.get(id) : 4) - (key === 'axe' ? 2 : 1); CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
   fxTxt(px, py - 60, key === 'axe' ? '⛏️ 깡!' : '🗡️ 챙', '#e6ecf2'); CBt.CB.fx.push({ k: 'dust', x: px, y: py - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
@@ -10121,10 +10154,10 @@ function chopSwing() {
   const c = cbc(); if (!c || !DY) return; const p = DY.human(), CBt = DY.CBT;
   if (CBt.CB.foes.some(function (f) { return !f.dead && f.type !== 'dummy' && Math.hypot(f.x - p.x, f.y - p.y) < 96; })) return;   // 적이 가까우면 싸움이 먼저
   const t = nearestTree(2.2); if (!t) { const rk = nearestRock(1.7); if (rk) mineRock(rk, c, p); return; }
-  const key = CBt.wpPick(c, true); if (!key) { fxTxt(t.x, t.y - 70, '무기가 부러져서 못 베요', '#ffb04a'); return; }
+  const key = CBt.wpPick(c, true); if (!key) { if (DY.stickGive(p, c)) { fxTxt(t.x, t.y - 70, '🌿 가지가 툭!', '#cfe8a0'); CH.shake.push({ o: t, t: 0 }); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); } return; }
   const k = t.x + ',' + t.y, hp = (THP.has(k) ? THP.get(k) : TREE_HP) - (key === 'axe' ? 3 : 1);
   CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
-  fxTxt(t.x, t.y - 60, key === 'axe' ? '🪓 쿵!' : '🗡️ 탁', '#ffe9b0'); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
+  fxTxt(t.x, t.y - 60, key === 'axe' ? '🪓 쿵!' : key === 'stick' ? '🌿 툭' : '🗡️ 탁', '#ffe9b0'); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
   CH.shake.push({ o: t, t: 0 });
   if (hp <= 0) { THP.delete(k); fellTree(t, c, p); } else THP.set(k, hp);
 }
@@ -10164,19 +10197,21 @@ function regrow(r, force) {
   fin(); return true;
 }
 /* ---- 무기 손에 든 모양: 칼 / 도끼 / 부러짐 ---- */
-let PICK = null, AXE = null;
+let PICK = null, AXE = null, STICK = null;
 function gearLook(c) {
   if (!swordG || !DY) return; if (!AXE) {
     AXE = new THREE.Group(); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), M_WOOD); hd.position.y = 0.4; hd.scale.y = 7;
     const hb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.05), mkToon(0xb9c0c8, 0x30343a)); hb.position.set(0.12, 0.66, 0); hb.scale.set(1, 1, 1);
     const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.72, 6), M_WOOD); hh.position.y = 0.4; AXE.add(hh, hb); swordG.add(AXE);
   }
-  const w = DY.CBT.wpOf(c), key = c.wuse && w[c.wuse] > 0 ? c.wuse : (w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null)), ch = swordG.children;
+  const w = DY.CBT.wpOf(c), key = c.wuse === 'stick' && c.stick > 0 ? 'stick' : (c.wuse && w[c.wuse] > 0 ? c.wuse : (w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : (c.stick > 0 ? 'stick' : null)))), ch = swordG.children;
+  if (!STICK) { STICK = new THREE.Group(); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.72, 6), M_WOOD); br.position.y = 0.34; const kn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), M_WOOD); kn.position.set(0.04, 0.5, 0); STICK.add(br, kn); swordG.add(STICK); STICK.visible = false; }
+  { const fk = c.fz || ''; if (STICK.userData.fz !== fk) { STICK.userData.fz = fk; if (STICK.userData.tip) { STICK.remove(STICK.userData.tip); STICK.userData.tip = null; } const tp = fk && KK.tp[fk === 'ore' ? 'ore' : 'stone']; if (tp) { const m = new THREE.Mesh(tp.geometry, new THREE.MeshToonMaterial({ map: tp.material.map, gradientMap: TG, emissive: 0x2a2622 })); m.scale.setScalar(fk === 'ore' ? 3.2 : 0.3); m.position.y = 0.74; STICK.add(m); STICK.userData.tip = m; } } STICK.visible = key === 'stick'; }
   if (KK.tp.axe && !AXE.userData.kt) { AXE.userData.kt = 1; while (AXE.children.length) AXE.remove(AXE.children[0]); const mk = function (nm, sc, y, ry) { const o = new THREE.Mesh(KK.tp[nm].geometry, new THREE.MeshToonMaterial({ map: KK.tp[nm].material.map, gradientMap: TG, emissive: 0x2a2622 })); o.scale.setScalar(sc); o.position.y = y; o.rotation.y = ry; return o; }; AXE.userData.tm = mk('axe', 0.62, 0.0, Math.PI); AXE.add(AXE.userData.tm); if (KK.tp.pickaxe) { PICK = new THREE.Group(); PICK.userData.tm = mk('pickaxe', 0.5, 0.05, 0); PICK.add(PICK.userData.tm); swordG.add(PICK); PICK.visible = false; } }
   const lv = key ? (DY.CBT.wlOf(c)[key] || 0) : 0; if (CH.lv !== lv + ':' + key) { CH.lv = lv + ':' + key; const col = DY.CBT.WCOL[lv]; try { ch[0].material.color.setHex(col); ch[1].material.color.setHex(col); if (AXE.userData.tm) { const cc = lv ? col : 0xffffff; AXE.userData.tm.material.color.setHex(cc); if (PICK) PICK.userData.tm.material.color.setHex(cc); } else AXE.children[1].material.color.setHex(col); } catch (e) { } }
   const mining = CH.mineT > 0 && PICK; if (PICK) PICK.visible = !!mining; AXE.visible = key === 'axe' && !mining; const bl = ch[0], tip = ch[1], gd = ch[2], gr = ch[3];
   const sw = key === 'sword'; bl.visible = true; tip.visible = sw; gd.visible = key !== 'axe'; gr.visible = key !== 'axe';
-  bl.scale.y = sw ? 1 : (key === null ? 0.3 : 0.001); bl.position.y = sw ? 0.4 : 0.2; if (key === 'axe' || mining) bl.visible = false; if (mining) { tip.visible = false; gd.visible = false; gr.visible = false; }
+  bl.scale.y = sw ? 1 : (key === null ? 0.3 : 0.001); bl.position.y = sw ? 0.4 : 0.2; if (key === 'axe' || key === 'stick' || mining) bl.visible = false; if (key === 'stick' && !mining) { tip.visible = false; gd.visible = false; gr.visible = false; if (PICK) PICK.visible = false; } if (mining) { tip.visible = false; gd.visible = false; gr.visible = false; }
 }
 /* ---- HUD: 내구도 막대 + 목재 ---- */
 let wEl = null, wAcc = 0;
@@ -10184,7 +10219,7 @@ function wBar(v, m) { const n = Math.ceil(5 * v / m); let s = ''; for (let i = 0
 function chopUpdate(dt) {
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
-  wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + (DY.CBT.wlOf(c).sword ? '+' + DY.CBT.wlOf(c).sword : '') + wBar(w.sword, DY.CBT.wMax(c, 'sword')) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + (DY.CBT.wlOf(c).axe ? '+' + DY.CBT.wlOf(c).axe : '') + wBar(w.axe, DY.CBT.wMax(c, 'axe')) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
+  wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + (DY.CBT.wlOf(c).sword ? '+' + DY.CBT.wlOf(c).sword : '') + wBar(w.sword, DY.CBT.wMax(c, 'sword')) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + (DY.CBT.wlOf(c).axe ? '+' + DY.CBT.wlOf(c).axe : '') + wBar(w.axe, DY.CBT.wMax(c, 'axe')) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0) + (c.stick > 0 ? ' 🌿' + wBar(c.stick, 18) + (c.fz ? '+' : '') : ''); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
   if (CH.mineT > 0) CH.mineT -= dt; phUpdate(dt); gearLook(c); qkUpdate(dt, c); campfireTick(dt); smithUpdate(dt); animUpdate(dt);
   const sw = c.swing > 0 ? 1 : 0; if (sw && !CH.prev) CH.t = 0.13; CH.prev = sw;
   if (CH.t >= 0) { CH.t -= dt; if (CH.t < 0) { CH.t = -1; chopSwing(); } }
@@ -10345,10 +10380,13 @@ function trialQuizDone() {   // 훈련 퀴즈 창이 닫히면, 방금 푼 문�
    - 주소 뒤에 ?nocc=1 을 붙이면 만들기 창을 건너뛰어요(테스트용). */
 const HAIRS = [['sangtu_black', '상투'], ['short', '짧은 머리'], ['tied', '묶음 머리'], ['braid', '땋은 머리'], ['bun', '쪽 머리'], ['twin', '양갈래']];
 const HAIR_COLS = ['#1f1a24', '#4a3226', '#8a5a2e', '#c9a46a', '#8f9096', '#b8433f', '#3d5fa8'];
+const HATS = [['none', '없음'], ['gat', '갓'], ['satgat', '삿갓'], ['band', '머리띠'], ['duru', '두건'], ['gwanmo', '관모']];
+const CL_COLS = ['#f4f0e6', '#e8a0ae', '#7c9bd0', '#8fc08a', '#e0b45c', '#b06ab0'];
+const BODIES = [['어린이', 0], ['보통', 1], ['큰 체형', 2]];
 const SKIN_COLS = ['#fbe0cb', '#f6cba5', '#e5aa7c', '#c68a5c', '#a06a44'];
 const CC = { open: 0, app: null, saved: null, key: '' };
 function appOf() { const p = DY && DY.human(); if (!p) return null; return p.app || null; }
-function defApp(g) { return { g: g || 'm', hair: g === 'f' ? 'braid' : 'sangtu_black', hc: 0, sc: 1, nm: '' }; }
+function defApp(g) { return { g: g || 'm', hair: g === 'f' ? 'braid' : 'sangtu_black', hc: 0, sc: 1, nm: '', hat: 'none', cl: g === 'f' ? 1 : 0, bd: 1, bear: 0 }; }
 function charApply(force) {
   const a = (CC.open ? CC.app : appOf()) || defApp('m'), key = JSON.stringify(a); if (!force && key === CC.key) return; if (!HM.glb) return; CC.key = key;
   OUTFIT.top = a.g === 'f' ? 'hanbok_rose' : 'hanbok_white'; OUTFIT.bottom = a.g === 'f' ? 'chima_blue' : 'hanbok_white'; OUTFIT.hair = a.hair;
@@ -10373,6 +10411,9 @@ function ccRender() {
   CCUI.innerHTML = '<div class="ccbox"><h3>🧑 캐릭터 만들기</h3>' +
     '<div class="ccrow"><button class="ccb' + (a.g === 'm' ? ' on' : '') + '" data-g="m">👦 남자</button><button class="ccb' + (a.g === 'f' ? ' on' : '') + '" data-g="f">👧 여자</button></div>' +
     '<div class="cclab">머리 모양</div><div class="ccrow wrap">' + HAIRS.map(function (h) { return '<button class="ccb sm' + (a.hair === h[0] ? ' on' : '') + '" data-h="' + h[0] + '">' + h[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="cclab">머리 장식</div><div class="ccrow wrap">' + HATS.map(function (h) { return '<button class="ccb sm' + ((a.hat || 'none') === h[0] ? ' on' : '') + '" data-hat="' + h[0] + '">' + h[1] + '</button>'; }).join('') + '<button class="ccb sm' + (a.bear ? ' on' : '') + '" data-bear="1">🧔 수염</button></div>' +
+    '<div class="cclab">옷 색</div><div class="ccrow">' + sw(CL_COLS, a.cl != null ? a.cl : (a.g === 'f' ? 1 : 0), 'cl') + '</div>' +
+    '<div class="cclab">체형</div><div class="ccrow">' + BODIES.map(function (b2) { return '<button class="ccb sm' + ((a.bd != null ? a.bd : 1) === b2[1] ? ' on' : '') + '" data-bd="' + b2[1] + '">' + b2[0] + '</button>'; }).join('') + '</div>' +
     '<div class="cclab">머리 색</div><div class="ccrow">' + sw(HAIR_COLS, a.hc, 'hc') + '</div>' +
     '<div class="cclab">피부 색</div><div class="ccrow">' + sw(SKIN_COLS, a.sc, 'sc') + '</div>' +
     '<div class="cclab">이름 (최대 8글자)</div><input id="ccname" maxlength="8" placeholder="이름을 지어 주세요" value="' + (a.nm || '').replace(/"/g, '') + '">' +
@@ -10389,6 +10430,7 @@ function ccClose(save) {
 CCUI.addEventListener('click', function (e) {
   const t = e.target.closest('button'); if (!t) return; const a = CC.app, nm = document.getElementById('ccname'); if (nm) a.nm = nm.value;
   if (t.dataset.g) { if (a.g !== t.dataset.g) { a.g = t.dataset.g; a.hair = a.g === 'f' ? 'braid' : 'sangtu_black'; } }
+  else if (t.dataset.hat) a.hat = t.dataset.hat; else if (t.dataset.bear) a.bear = a.bear ? 0 : 1; else if (t.dataset.bd) a.bd = +t.dataset.bd;
   else if (t.dataset.h) a.hair = t.dataset.h; else if (t.dataset.k) a[t.dataset.k] = +t.dataset.i; else if (t.id === 'ccok') { ccClose(true); return; }
   ccRender(); charApply(true);
 });

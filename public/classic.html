@@ -1269,7 +1269,7 @@ const GSM = {
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { wp: p.cb.wp, wl: p.cb.wl, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
+function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { stk: p.cb.stick, fz: p.cb.fz, wp: p.cb.wp, wl: p.cb.wl, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;
@@ -2168,7 +2168,7 @@ const FTYPE = {
 };
 const CB = { foes: [], camps: [], arrows: [], fx: [], barrels: [], parrows: [], apples: [], slowT: 0, stop: 0, frozen: false, jdFoe: null, era: 0, shake: 0, hurt: 0, hint: 0, vis: false };
 function cbOf(p) {
-  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; }
+  if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; if (q.stk != null) p.cb.stick = q.stk; if (q.fz) p.cb.fz = q.fz; }
   if (p.cb.hp < 0) p.cb.hp = pHpMax(p); return p.cb;
 }
 function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
@@ -2241,9 +2241,21 @@ function wpUpgrade(p, k) {
   const l = ++wlOf(c)[k]; wpOf(c)[k] = wMax(c, k); fxNum(p.x, p.y - 64, '⚒️ ' + wName(c, k) + '!', '#ffd24a'); CB.shake = Math.max(CB.shake, 5); say(p, WLV[l].tip + ' → ' + wName(c, k)); UI.emit('hud'); return true;
 }
 function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
-function wpPick(c, tree) { const w = wpOf(c); if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : null); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null); }
+function wpPick(c, tree) { const w = wpOf(c), st = (c.stick || 0) > 0 ? 'stick' : null; if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : st); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : st); }
+/* ---- 나뭇가지 몽둥이 + 즉석 합성(스크래빌드): 무기가 다 부러져도 나무에서 가지를 구해 싸울 수 있어요 ---- */
+const FUZ = { stone: { n: '돌', ic: '🪨', dur: 6, atk: 1, tag: '돌' }, ore: { n: '광석', ic: '⛏️', dur: 9, atk: 1.5, tag: '청동' } };
+function stickName(c) { return (c.fz && FUZ[c.fz] ? FUZ[c.fz].tag + ' ' : '') + '나뭇가지 몽둥이'; }
+function stickGive(p, c) { if ((c.stick || 0) > 0) return false; c.stick = 8; c.fz = ''; fxNum(p.x, p.y - 64, '🌿 나뭇가지를 주웠어요!', '#cfe8a0'); say(p, '나뭇가지 몽둥이를 얻었어요. 돌·광석을 붙여(☰ 메뉴 → 합성) 더 강하게 만들 수 있어요'); return true; }
+function wpFuse(p, k) {
+  const c = cbOf(p), f = FUZ[k]; p.gather = p.gather || {}; if (!f) return false;
+  if ((c.stick || 0) <= 0) { say(p, '먼저 나뭇가지 몽둥이가 있어야 해요. 무기가 부러졌을 때 나무를 쳐 보세요'); return false; }
+  if (c.fz) { say(p, '이미 ' + FUZ[c.fz].n + '이(가) 붙어 있어요'); return false; }
+  if ((p.gather[k] || 0) < 1) { say(p, f.n + '이(가) 1개 필요해요'); return false; }
+  p.gather[k]--; c.fz = k; c.stick = Math.min(18, c.stick + f.dur); fxNum(p.x, p.y - 64, '🔧 ' + stickName(c) + '!', '#ffe9b0'); GSM.saveNow(); UI.emit('hud'); return true;
+}
 function wpWear(p, c, key, n) {
-  if (!key) return; const w = wpOf(c), b = w[key]; w[key] = Math.max(0, b - n); c.wuse = key;
+  if (!key) return;
+  if (key === 'stick') { const b = c.stick || 0; c.stick = Math.max(0, b - n); c.wuse = key; if (b > 0 && c.stick === 0) { fxNum(p.x, p.y - 64, '💥 몽둥이 부러짐!', '#ffb04a'); c.fz = ''; CB.shake = Math.max(CB.shake, 6); say(p, '나뭇가지가 부러졌어요. 나무를 치면 또 구할 수 있어요'); } return; } const w = wpOf(c), b = w[key]; w[key] = Math.max(0, b - n); c.wuse = key;
   if (b > 0 && w[key] === 0) { fxNum(p.x, p.y - 64, '💥 ' + WPN[key].n + ' 부러짐!', '#ffb04a'); CB.shake = Math.max(CB.shake, 8); say(p, WPN[key].n + '가 부러졌어요! 마을에서 목재로 고칠 수 있어요'); }
   else if (b > 6 && w[key] <= 6) fxNum(p.x, p.y - 64, '⚠️ ' + WPN[key].n + ' 곧 부러져요', '#ffd24a');
 }
@@ -2283,7 +2295,7 @@ function eatDish(p, k) {
 function cbAttack(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return; c.menu = 0;
   c.combo = c.comboT > 0 ? c.combo + 1 : 1; if (c.combo > 3) c.combo = 1; c.comboT = 0.7; c.atkT = c.combo === 3 ? 0.42 : 0.3; c.swing = c.atkT; c.fight = 7;
-  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 + (wk === 'sword' ? 0.5 * (wlOf(c).sword || 0) : 0) : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
+  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 + (wk === 'sword' ? 0.5 * (wlOf(c).sword || 0) : 0) + (wk === 'stick' ? 0.3 + (c.fz && FUZ[c.fz] ? FUZ[c.fz].atk : 0) : 0) : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
   c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3, wk: wk };
   zeldaRush(p, c);
 }
@@ -3105,7 +3117,7 @@ function openMainMenu() {
   const T = S.view === 'teacher', three = !!window.__menu3d;
   const B = function (id, ic, t, sm) { return '<button class="btn big mnb" data-mn="' + id + '"><span class="mi">' + ic + '</span>' + t + (sm ? '<small>' + sm + '</small>' : '') + '</button>'; };
   showModal(card('☰ 메뉴', '지금 하던 게임은 자동으로 저장돼요',
-    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') +
+    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
     (three ? B('char', '🧑', '캐릭터 꾸미기', '이름·머리·피부색') : '') + B('set', '⚙️', '설정', '화질·난이도·조작') + B('help', '❓', '도움말', '조작법·게임 방법') + B('home', '🏠', '처음 화면으로', '저장·다시 시작') + '</div>' +
     '<div class="row"><button class="btn pri" data-act="close">▶ 게임으로 돌아가기</button></div>'));
 }
@@ -3118,6 +3130,13 @@ function openSettings() {
     (three ? '<h4>🎥 카메라 민감도</h4><div class="ms">화면을 밀 때 카메라가 도는 빠르기예요.</div>' + seg('sens', [[0.6, '느리게'], [1, '보통'], [1.5, '빠르게'], [2.1, '아주 빠르게']], SET.sens) +
       '<h4>📊 속도(FPS) 표시</h4>' + seg('fps', [[1, '보이기'], [0, '숨기기']], SET.fps) : '') +
     '<div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
+}
+function openFuse() {
+  const p = pl(), c = cbOf(p); p.gather = p.gather || {}; const st = c.stick || 0, has = function (k) { return p.gather[k] || 0; };
+  showModal(card('🔧 즉석 합성', '무기가 부러져도 주변 재료로 싸워요',
+    '<div class="note">' + (st > 0 ? '🌿 <b>' + stickName(c) + '</b> · 내구도 ' + st + '/18' : '🌿 몽둥이가 없어요. <b>무기가 다 부러진 뒤</b> 나무를 치면 나뭇가지를 주워요.') + '</div>' +
+    '<div class="grid2 mnu"><button class="btn big mnb' + (st > 0 && !c.fz && has('stone') ? '' : ' dis') + '" data-fz="stone"><span class="mi">🪨</span>돌 붙이기<small>돌 ' + has('stone') + '개 · 공격 +1 · 내구 +6</small></button><button class="btn big mnb' + (st > 0 && !c.fz && has('ore') ? '' : ' dis') + '" data-fz="ore"><span class="mi">⛏️</span>광석 붙이기<small>광석 ' + has('ore') + '개 · 공격 +1.5 · 내구 +9</small></button></div>' +
+    '<div class="ms">바위를 곡괭이로 캐면 돌과 광석이 나와요. 몽둥이는 한 번에 한 가지 재료만 붙일 수 있어요.</div><div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
 }
 function openHelp() {
   showModal(card('❓ 도움말', '터치 · 키보드',
@@ -3133,10 +3152,11 @@ function openHome(step) {
 function mnAct(id) {
   const H = window.__menu3d, go = function (f) { closeModal(true); setTimeout(f, 30); };
   if (id === 'bag') go(openBag); else if (id === 'quest') go(openQuests); else if (id === 'map') go(openMap); else if (id === 'chron') go(openChron);
-  else if (id === 'char') go(function () { H.char(); }); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
+  else if (id === 'char') go(function () { H.char(); }); else if (id === 'fuse') openFuse(); else if (id === 'set') openSettings(); else if (id === 'help') openHelp(); else if (id === 'home') openHome(0); else if (id === 'menu') openMainMenu();
   else if (id === 'reload') { GSM.saveNow(); location.reload(); } else if (id === 'reset1') openHome(1); else if (id === 'reset2') GSM.reset();
 }
 $('mc').addEventListener('click', function (e) {
+  const fz = e.target.closest('[data-fz]'); if (fz) { if (wpFuse(pl(), fz.getAttribute('data-fz'))) openFuse(); return; }
   const m = e.target.closest('[data-mn]'); if (m) { mnAct(m.getAttribute('data-mn')); return; }
   const b = e.target.closest('[data-sk]'); if (!b) return; const k = b.getAttribute('data-sk'), v = parseFloat(b.getAttribute('data-sv')); SET[k] = k === 'q' ? b.getAttribute('data-sv') : v; setSave(); setApply();
   b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('pri', x === b); });
@@ -3473,7 +3493,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ && !window.__NO2D) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { wpFuse: wpFuse, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
 
 // 탭을 닫거나 숨길 때도 저장(무기 내구도·목재·요리 보존)
 try { window.addEventListener('pagehide', function () { GSM.saveNow(); }); document.addEventListener('visibilitychange', function () { if (document.hidden) GSM.saveNow(); }); } catch (e) { }

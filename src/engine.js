@@ -99,7 +99,7 @@ const GSM = {
     }
   }
 };
-function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { wp: p.cb.wp, wl: p.cb.wl, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
+function slim(p) { const o = Object.assign({}, p); if (o.fog) o.fog = fogPack(o.fog); delete o.fogAt; delete o.fogN; delete o.dest; delete o.arrive; delete o.joy; delete o.path; delete o.pathFor; delete o.gt; delete o.petPos; if (p.cb) o.cbs = { stk: p.cb.stick, fz: p.cb.fz, wp: p.cb.wp, wl: p.cb.wl, wood: p.cb.wood, dish: p.cb.dish, ammo: p.cb.ammo }; delete o.cb; return o; }
 
 function emote(p, k) {
   const e = EMOTES.find(function (x) { return x.k === k; }); if (!e) return;

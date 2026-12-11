@@ -57,7 +57,7 @@ const KK_NPC = { npc_tavern: 'rogue_hooded', npc_train: 'mage', npc_market: 'ran
 function mkNpcKK(key, body) {
   let name = KK_NPC[key]; if (!name) { let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0; name = ['rogue_hooded', 'ranger', 'barbarian', 'mage'][h % 4]; }
   const tint = new THREE.Color(1, 1, 1).lerp(new THREE.Color(body || '#d8c9a0').multiplyScalar(1.5), 0.3);
-  const o = kkMake(name, { tint: tint, weapon: key === 'npc_train' ? 'staff' : null, h: 1.55, npc: true }); if (o) o.idle = Math.random() * 6; return o;
+  const o = kkMake(name, { tint: tint, weapon: key === 'npc_train' ? 'staff' : null, h: 1.55 + (((function () { let q = 0; for (let i = 0; i < key.length; i++) q = (q * 17 + key.charCodeAt(i)) >>> 0; return q % 7; })()) - 3) * 0.05, npc: true }); if (o) o.idle = Math.random() * 6; return o;
 }
 const KK_UP = new THREE.Quaternion(), KK_E = new THREE.Euler();
 function kkPose(o, f, dt) {
