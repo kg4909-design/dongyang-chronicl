@@ -67,12 +67,14 @@ function buildRoom(role, seed) {
 
 /* ---------- NPC 만들기 ---------- */
 function mkNPC(key, body, hat, hk, hatless) {
+  if (KK.ready) { const k = mkNpcKK(key, body); if (k) return k; }
   FACS3[key] = { n: '', body: body, hat: hat, acc: '#c9a24a', hk: hk };
   const o = mkFoeHuman({ fk: key, type: 'npc', x: 0, y: 0 }); if (!o) return null;
   const el = o.J.elbowR; if (el && el.children.length) { const last = el.children[el.children.length - 1]; if (last.isGroup) el.remove(last); }   // 칼 없음
   o.idle = Math.random() * 6; return o;
 }
 function npcIdle(o, dt, tx, tz, px, pz) {
+  if (o.kind === 'kk') { kkNpcIdle(o, dt, tx, tz, px, pz); return; }
   o.idle += dt; const J = o.J, s = Math.sin(o.idle * 1.6);
   if (J.armL) { J.armL.rotation.x = 0.04 + 0.03 * s; J.armR.rotation.x = 0.04 - 0.03 * s; J.elbowL.rotation.x = -0.25; J.elbowR.rotation.x = -0.25; J.spine.rotation.x = 0.02 * s; }
   if (J.hips) J.hips.position.y = o.y0 + 0.008 * s;
@@ -185,7 +187,7 @@ function outsideFrame(dt) {
   let best = null, bd = 2.3;
   for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i]; if (b.k === 'gate') continue; const bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - G3.x) > 5 || Math.abs(bz - G3.z) > 6) continue; const dz = bz + (b.k === 'main' ? 3.3 : 2.2), d = Math.hypot(G3.x - bx, G3.z - dz); if (d < bd) { bd = d; best = b; } }
   const nt = nearTown(), npcs = (nt.n && nt.d < 14) ? townNpcs(nt.n) : []; let tn = null, td = 2.4;
-  npcs.forEach(function (q) { const d = Math.hypot(G3.x - q.x, G3.z - q.z); if (d < 40 && !q.o) { q.o = mkNPC('npc_v' + q.i + nt.n.id, q.keys[0], q.keys[1], q.keys[2]); if (q.o) { scene.add(q.o.g); q.o.g.rotation.y = Math.random() * 6; } } if (q.o) { q.o.g.visible = d < 40; q.o.g.position.set(q.x, hgt(q.x, q.z), q.z); if (d < 40) npcIdle(q.o, dt, q.x, q.z, G3.x, G3.z); } if (d < td) { td = d; tn = q; } });
+  npcs.forEach(function (q) { const d = Math.hypot(G3.x - q.x, G3.z - q.z); if (d < 22 && !q.o) { q.o = mkNPC('npc_v' + q.i + nt.n.id, q.keys[0], q.keys[1], q.keys[2]); if (q.o) { scene.add(q.o.g); q.o.g.rotation.y = Math.random() * 6; } } if (q.o) { q.o.g.visible = d < 40; q.o.g.position.set(q.x, hgt(q.x, q.z), q.z); if (d < 40) npcIdle(q.o, dt, q.x, q.z, G3.x, G3.z); } if (d < td) { td = d; tn = q; } });
   let label = '', fn = null;
   if (!best && tn && !(DY && DY.M.open) && !G3.dead) { label = '대화'; fn = function () { talkTo('home', tn.name, nt.n, nt.n.d); }; showTag(tn.x, hgt(tn.x, tn.z) + 2.15, tn.z, tn.name); }
   else if (best && !(DY && DY.M.open) && !G3.dead && G3.intro >= 1) { const rl = roleOf(best); label = ROLEDEF[rl].title + ' 들어가기'; fn = function () { enterBuilding(best); }; NTAG.style.display = 'none'; }

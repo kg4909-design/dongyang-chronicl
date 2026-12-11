@@ -458,12 +458,18 @@ cv.addEventListener('pointerup', function (e) {
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
 })();
 const keys = {};
+const KCODE = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright' };
+function kn(e) { return KCODE[e.code] || e.key.toLowerCase(); }   /* 한글 입력 상태에서도 물리 키 위치로 읽어요 */
+function typingIn(e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') { closeModal(); return; }
-  if ((e.key === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { doInteract(); return; }
-  keys[e.key.toLowerCase()] = true; keyVec();
+  if (typingIn(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((kn(e) === 'e' || e.key === 'Enter') && !M.open && S.view !== 'teacher') { doInteract(); return; }
+  keys[kn(e)] = true; keyVec();
 });
-window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; keyVec(); });
+window.addEventListener('keyup', function (e) { keys[kn(e)] = false; keyVec(); });
+function clearKeys2() { Object.keys(keys).forEach(function (k) { keys[k] = false; }); keyVec(); }
+window.addEventListener('blur', clearKeys2); window.addEventListener('contextmenu', clearKeys2);
 function keyVec() {
   if (S.view === 'teacher' || S.focus || M.open) return; const p = human();
   const x = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), y = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);

@@ -22,5 +22,5 @@ function glideVisual(dt) {
   const b = document.createElement('button'); b.className = 'cbb'; b.id = 'bJump'; b.setAttribute('aria-label', '점프'); b.innerHTML = '<span>🪁</span>점프';
   const bow = document.getElementById('bBow'); bar.insertBefore(b, bow || null);
   b.addEventListener('pointerdown', function (e) { e.preventDefault(); G3.jumpEdge = true; });
-  addEventListener('keydown', function (e) { if (e.key.toLowerCase() === 'x' && !e.repeat) G3.jumpEdge = true; });
+  addEventListener('keydown', function (e) { if ((e.code === 'KeyX' || e.key.toLowerCase() === 'x') && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) G3.jumpEdge = true; });
 })();

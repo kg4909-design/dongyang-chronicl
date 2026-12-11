@@ -174,3 +174,12 @@
 - [Lessons Learned] glb 안의 그림(bufferView)은 GLTFLoader가 blob: 주소로 읽는데, 미리보기 창 같은 환경은 이를 막아 "Couldn't load texture blob:" 오류가 난다 → import_nature.py가 그림을 data: 주소로 glb에 직접 넣는다. 테스트: /tmp처럼 URL.createObjectURL(image)를 막고 오류 0건 확인(test/blobblock 방식). 텍스처는 잎 256px·껍질 128px면 충분.
 - [Lessons Learned] 미리보기 환경은 fetch()로 data:/blob: 을 막는다(CSP connect-src). GLTFLoader가 ImageBitmapLoader(fetch)를 쓰면 그림 로딩 실패 → loadStatic에서 parse 동안 createImageBitmap을 꺼서 <img> 방식으로 읽게 한다. test/blobblock.py가 fetch 차단 환경을 흉내(수정 전 오류·나무 0, 수정 후 오류 0). "차단 환경 시뮬레이션이 실제 실패를 재현하는지" 먼저 확인할 것.
 - 바위(Rock_Medium_2, 244삼각형)·꽃(Flower_3_Single, 285삼각형)도 쿼터니우스로 교체(import_nature.py PROPS). rock_lo는 rock 복사. 풀 잎은 아직 코드 생성 그대로, KayKit은 미적용.
+
+## KayKit 캐릭터(적 병사·NPC) / 키 입력 / three-lite
+- `tools3d/import_kaykit.py <압축푼폴더>` → `public/models/kk_*.glb`(캐릭터 5종·무기 5종·애니 7클립). `src3d/kk3d.js`가 로드·복제(SkeletonUtils)·툰 재질·외곽선·무기 부착·애니 재생. 적은 `KK.n < MAXN(8)`까지만 KayKit, 넘으면 옛 영웅 리그. NPC는 마을 근처 22 이내에서만 생성, 수는 세지 않음.
+- three-lite 재빌드: `/home/claude/b3d`에서 `npx esbuild facade.js --bundle --minify --format=iife --global-name=THREE --outfile=three-lite.js` 후 **vendor/three-lite.js로 복사**(facade는 tools/three_facade.js).
+- 입력: 키는 `e.code`(물리 키)로 읽는다(한글 IME에서도 WASD 동작). blur·visibilitychange·contextmenu 때 눌림 상태 비우기, 입력칸 타이핑 중엔 무시. 시험: test/keys.py.
+- [Lessons Learned] GLTFLoader는 뼈 이름의 '.'을 지운다(`handslot.r`→`handslotr`) — 뼈 이름은 점 없이 찾을 것.
+- [Lessons Learned] 키 입력에 `e.key` 금지(한글 자모로 들어옴) — `e.code` 사용, 포커스 잃을 때 눌림 초기화.
+- [Lessons Learned] 스킨드메시 캐릭터는 수가 곧 비용 — 동시 상한(MAXN)을 두고 초과분은 가벼운 리그 사용.
+- [Lessons Learned] 무기 팔 들기(wind)는 upperarmr 로컬 X축 −2.4 회전(눈으로 확인함).

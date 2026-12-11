@@ -23,7 +23,8 @@ function mkDummy() {
   return { g: g, m: m, kind: 'dummy', v: 0, ph: 0, face: 0, px: 0, pz: 0, mats: [] };
 }
 /* ---------- 사람 적: 주인공 모델을 복제해 옷 색을 입혀요 ---------- */
-function mkFoeHuman(f) {
+function mkFoeHuman(f, old) {
+  if (!old && KK.ready && KK.n < KK.MAXN) { const k = mkFoeKK(f); if (k) return k; }
   if (!HM.model) return null;
   const F = FACS3[f.fk] || FACS3.bandit || { body: '#6b4a2a', hat: '#3a2a1a', acc: '#c0392b' }, big = f.type === 'brute';
   const sv = []; HM.model.traverse(function (o) { if (o.userData && o.userData.olFor) { sv.push([o, o.userData.olFor]); delete o.userData.olFor; } });   // 복제 시 순환 참조 방지
@@ -54,7 +55,7 @@ function mkFoeBeast(f) {
   return { g: g, J: o.J, mats: mats, kind: 'beast', sp: f.type, v: 0, ph: 0, face: 0, px: f.x, pz: f.y };
 }
 function mkFoeRider(f) {   // 북방 기마병: 말 + 위에 탄 병사
-  const hs = mkAnimal('horse'); if (!hs) return null; scene.remove(hs.g); const hu = mkFoeHuman(f); if (!hu) return null;
+  const hs = mkAnimal('horse'); if (!hs) return null; scene.remove(hs.g); const hu = mkFoeHuman(f, true); if (!hu) return null;
   const g = hs.g; g.scale.setScalar(1.0); hu.g.scale.setScalar(0.72); hu.g.position.set(0, 1.0, -0.05); g.add(hu.g);
   const mats = []; g.traverse(function (n) { if (n.isMesh && n.material && n.material.side !== THREE.BackSide && hu.mats.indexOf(n.material) < 0) { n.material = n.material.clone(); mats.push(n.material); } });
   hu.J.legL && (hu.J.legL.rotation.x = -1.2, hu.J.legR.rotation.x = -1.2);
@@ -69,12 +70,13 @@ function mkTele(f, o) {
   grp.visible = false; cbRoot.add(grp); o.tele = grp; o.teleM = m;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bangTex, transparent: true, depthTest: false })); sp.scale.set(0.7, 0.7, 1); sp.visible = false; sp.renderOrder = 20; o.g.add(sp); o.bang = sp;
 }
-function disposeFoe(o) { cbRoot.remove(o.g); scene.remove(o.g); if (o.tele) cbRoot.remove(o.tele); o.mats.forEach(function (mt) { mt.dispose(); }); }
+function disposeFoe(o) { if (o.kkn) KK.n--; cbRoot.remove(o.g); scene.remove(o.g); if (o.tele) cbRoot.remove(o.tele); o.mats.forEach(function (mt) { mt.dispose(); }); }
 function foeFlash(o, on) { if (o.fl === on) return; o.fl = on; o.mats.forEach(function (mt) { if (mt.emissive) mt.emissive.setHex(on ? 0xffffff : (o.kind === 'human' ? 0x2a2622 : 0x1a1a1a)); }); }
 
 function foePose(o, f, dt) {
   const T0 = FTYPEv(f), v = o.v, W = Math.min(1, v / 1.5), st = f.st;
   o.ph += dt * v * 2.4;
+  if (o.kind === 'kk') { kkPose(o, f, dt); return; }
   if (o.kind === 'human') {
     const J = o.J, s = Math.sin(o.ph), c = Math.cos(o.ph);
     J.legL.rotation.x = -0.75 * s * W; J.legR.rotation.x = 0.75 * s * W; J.kneeL.rotation.x = (0.1 + 0.7 * Math.pow(Math.max(0, Math.cos(o.ph)), 1.3)) * W; J.kneeR.rotation.x = (0.1 + 0.7 * Math.pow(Math.max(0, -Math.cos(o.ph)), 1.3)) * W;
@@ -107,7 +109,7 @@ function foesUpdate(dt) {
     foePose(o, f, dt); foeFlash(o, f.flash > 0);
     if (o.rider) { const R = o.rider.J, k = f.st === 'wind' ? Math.min(1, f.t / (FTYPEv(f).wind || 0.5)) : 0; if (R.armR) { R.armR.rotation.x = -0.6 - 1.9 * k; R.elbowR.rotation.x = -0.5; R.armL.rotation.x = -0.5; R.spine.rotation.x = 0.12 + 0.2 * k; } }
     // 쓰러짐
-    const body = o.kind === 'human' ? o.m : o.g; if (f.dead > 0) { const k = Math.min(1, (1.1 - f.dead) / 0.25); body.rotation.x = -1.45 * k; o.g.position.y = gy + (o.kind === 'human' ? 0.1 * k : 0); } else body.rotation.x = 0;
+    const body = o.kind === 'human' ? o.m : o.g; if (o.kind === 'kk') { body.rotation.x = 0; } else if (f.dead > 0) { const k = Math.min(1, (1.1 - f.dead) / 0.25); body.rotation.x = -1.45 * k; o.g.position.y = gy + (o.kind === 'human' ? 0.1 * k : 0); } else body.rotation.x = 0;
     // 예고 표시(빨간 부채꼴/원) · 느낌표
     if (o.tele) { const on = f.st === 'wind'; o.tele.visible = on; if (on) { o.tele.position.set(x, gy, z); o.tele.rotation.y = f.type === 'brute' ? 0 : -Math.atan2(f.aim.y, f.aim.x); o.teleM.material.opacity = 0.18 + 0.4 * Math.min(1, f.t / (FTYPEv(f).wind || 0.5)); } }
     if (o.bang) { o.bang.visible = f.bang > 0; o.bang.position.set(0, (o.kind === 'beast' ? 1.5 : 2.2), 0); }

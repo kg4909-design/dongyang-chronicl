@@ -306,7 +306,12 @@ $('qBtn').addEventListener('click', function () { const o = ['auto', 'low', 'mid
   canvas.addEventListener('pointermove', function (e) { if (e.pointerId === jid) { mv(e); return; } if (e.pointerId !== cid) return; rot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; });
   const cu = function (e) { if (e.pointerId === cid) cid = null; if (e.pointerId === jid) up(e); }; canvas.addEventListener('pointerup', cu); canvas.addEventListener('pointercancel', cu);
   canvas.addEventListener('wheel', function (e) { G3.dist = Math.max(4, Math.min(14, G3.dist + e.deltaY * 0.01)); e.preventDefault(); }, { passive: false });
-  addEventListener('keydown', function (e) { G3.kd[e.key.toLowerCase()] = 1; }); addEventListener('keyup', function (e) { G3.kd[e.key.toLowerCase()] = 0; });
+  /* 키 입력: 한글 입력 상태(ㅈㅁㄴㅇ)에서도 되도록 e.code(물리 키 위치)로 읽고, 창이 포커스를 잃거나 우클릭 메뉴가 뜨면 눌린 키를 모두 놓은 것으로 처리해요(안 그러면 계속 달려요) */
+  const KC = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyQ: 'q', KeyE: 'e', KeyZ: 'z', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright' };
+  const kname = function (e) { return KC[e.code] || e.key.toLowerCase(); }, typing = function (e) { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+  const clearKeys = function () { Object.keys(G3.kd).forEach(function (k) { G3.kd[k] = 0; }); };
+  addEventListener('keydown', function (e) { if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; G3.kd[kname(e)] = 1; }); addEventListener('keyup', function (e) { G3.kd[kname(e)] = 0; });
+  addEventListener('blur', clearKeys); document.addEventListener('visibilitychange', clearKeys); addEventListener('contextmenu', function (e) { clearKeys(); if (e.target === canvas) e.preventDefault(); });
 })();
 /* ---- 미니맵 ---- */
 const mmBase = (function () { const c = document.createElement('canvas'); c.width = GW; c.height = GH; const g = c.getContext('2d'), im = g.createImageData(GW, GH); for (let i = 0; i < GW * GH; i++) { const t = terr[i], k = TCOL[t] || TCOL[T.GRASS], w = isWater(t), o = i * 4, dk = TREEN[i] ? 0.8 : 1; im.data[o] = (w ? 0.29 : k[0] * dk) * 255; im.data[o + 1] = (w ? (t === T.DEEP ? 0.5 : 0.62) : k[1] * dk) * 255; im.data[o + 2] = (w ? 0.82 : k[2] * dk) * 255; im.data[o + 3] = 255; } g.putImageData(im, 0, 0); return c; })();
@@ -364,7 +369,7 @@ function lockUpdate(dt) {
   LKV.set(f.x / TS, hgt(f.x / TS, f.y / TS) + 2.4, f.y / TS).project(camera); if (LKV.z > 1) { LKM.style.display = 'none'; return; }
   LKM.style.display = 'block'; LKM.style.left = ((LKV.x * 0.5 + 0.5) * innerWidth) + 'px'; LKM.style.top = ((-LKV.y * 0.5 + 0.5) * innerHeight) + 'px';
 }
-addEventListener('keydown', function (e) { if (e.key.toLowerCase() === 'z' && !e.repeat) lockToggle(); });
+addEventListener('keydown', function (e) { if ((e.code === 'KeyZ' || e.key.toLowerCase() === 'z') && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) lockToggle(); });
 (function () { const bar = document.getElementById('cbtns'); if (!bar) return; const b = document.createElement('button'); b.className = 'cbb'; b.id = 'bLock'; b.setAttribute('aria-label', '적 고정'); b.innerHTML = '<span>🎯</span>고정'; bar.insertBefore(b, document.getElementById('bBow') || null); b.addEventListener('pointerdown', function (e) { e.preventDefault(); lockToggle(); }); })();
 
 function depthAt(x, z) { return Math.max(0, WATER_Y - hgt(x, z)); }
