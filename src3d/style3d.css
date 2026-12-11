@@ -97,3 +97,5 @@ body.ins #hint{display:none!important}
 #qk .qkb b{font-size:11px}#qk .qkb.has{opacity:1;background:rgba(40,110,70,.8)}#qk.vig .qkb{box-shadow:0 0 8px #9be37a}
 
 #joy.fl{background:rgba(255,248,230,.28);width:150px;height:150px}
+
+#lockm{position:fixed;display:none;transform:translate(-50%,-50%);font-size:26px;pointer-events:none;z-index:6;filter:drop-shadow(0 0 3px #000);animation:lkp .8s ease-in-out infinite alternate}@keyframes lkp{to{transform:translate(-50%,-62%)}}

@@ -281,7 +281,7 @@ $('qBtn').addEventListener('click', function () { const o = ['auto', 'low', 'mid
   function mv(e) { let dx = e.clientX - jc[0], dy = e.clientY - jc[1]; const JR = JRf(), d = Math.hypot(dx, dy); if (d > JR) { dx = dx / d * JR; dy = dy / d * JR; } knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; G3.jx = dx / JR; G3.jz = dy / JR; }
   joy.addEventListener('pointermove', function (e) { if (e.pointerId === jid) mv(e); });
   const up = function (e) { if (e.pointerId !== jid) return; jid = null; G3.jx = G3.jz = 0; knob.style.transform = ''; joy.style.left = joy.style.top = joy.style.bottom = ''; joy.classList.remove('fl'); }; joy.addEventListener('pointerup', up); joy.addEventListener('pointercancel', up);
-  let cid = null, lx = 0, ly = 0; const rot = function (dx, dy) { G3.yaw -= dx * 0.0055; G3.pitch = Math.max(0.08, Math.min(1.1, G3.pitch + dy * 0.004)); };
+  let cid = null, lx = 0, ly = 0; const rot = function (dx, dy) { G3.dragT = performance.now(); G3.yaw -= dx * 0.0055; G3.pitch = Math.max(0.08, Math.min(1.1, G3.pitch + dy * 0.004)); };
   canvas.addEventListener('pointerdown', function (e) {   // 터치: 화면 왼쪽 절반을 누르면 그 자리에 조이스틱이 생겨요(태블릿에서 엄지 위치가 제각각이라)
     if (e.pointerType === 'touch' && jid === null && e.clientX < innerWidth * 0.5 && e.clientY > innerHeight * 0.18) { e.preventDefault(); const w = joy.offsetWidth; joy.style.left = Math.max(4, e.clientX - w / 2) + 'px'; joy.style.top = Math.max(4, Math.min(innerHeight - w - 4, e.clientY - w / 2)) + 'px'; joy.style.bottom = 'auto'; joy.classList.add('fl'); jid = e.pointerId; jc = [e.clientX, e.clientY]; try { canvas.setPointerCapture(e.pointerId); } catch (_) { } mv(e); $('hint').style.opacity = 0; return; }
     if (cid !== null) return; cid = e.pointerId; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); $('hint').style.opacity = 0; });
@@ -297,6 +297,7 @@ function drawMini() {
   const W = 264, s = 3, g = mmc; g.fillStyle = '#4aa8d8'; g.fillRect(0, 0, W, W); g.save(); g.translate(W / 2, W / 2); g.rotate(G3.yaw); g.imageSmoothingEnabled = false; g.drawImage(mmBase, -G3.x * s, -G3.z * s, GW * s, GH * s);
   if (typeof VISTA !== 'undefined') { const H = DY.human(); function mk(x, z, f) { let dx = (x - G3.x) * s, dz = (z - G3.z) * s; const d = Math.hypot(dx, dz), R = 118; if (d > R) { dx = dx / d * R; dz = dz / d * R; } f(dx, dz, d > R); }
     VISTA.towers.forEach(function (t) { const lit = H.beacons.indexOf(t.b.id) >= 0; mk(t.x, t.z, function (dx, dz, edge) { g.save(); g.translate(dx, dz); g.rotate(-G3.yaw); g.fillStyle = lit ? '#ffd24a' : '#f59e0b'; g.strokeStyle = '#4a2a08'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 4); g.lineTo(-5, 4); g.closePath(); g.fill(); g.stroke(); g.restore(); }); });
+    if (window.__G3 && window.__G3.trialGet) { const T = window.__G3.trialGet(); if (T) T.sites.forEach(function (st) { if ((H.trialH || []).indexOf(DY.S.era + st.id) >= 0) return; mk(st.x, st.z, function (dx, dz) { g.save(); g.translate(dx, dz); g.rotate(-G3.yaw); g.fillStyle = '#c9a0ff'; g.strokeStyle = '#3d1a6b'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, 4.5, 0, 7); g.fill(); g.stroke(); g.restore(); }); }); }
     VISTA.ruinBeams.forEach(function (b) { if (H.ruins.indexOf(DY.S.era + b.r.id) >= 0) return; mk(b.r.x / TS, b.r.y / TS, function (dx, dz) { g.save(); g.translate(dx, dz); g.rotate(-G3.yaw); g.fillStyle = '#9be8ff'; g.strokeStyle = '#0d4a5c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -6); g.lineTo(5, 0); g.lineTo(0, 6); g.lineTo(-5, 0); g.closePath(); g.fill(); g.stroke(); g.restore(); }); }); }
   g.fillStyle = '#fff'; g.strokeStyle = '#7a3a10'; g.lineWidth = 1.5; NODES.forEach(function (n) { const x = (n.x / TS - G3.x) * s, z = (n.y / TS - G3.z) * s; if (x * x + z * z > 140 * 140) return; g.beginPath(); g.arc(x, z, 4, 0, 7); g.fill(); g.stroke(); }); g.restore();
 }
@@ -323,11 +324,30 @@ function syncEngine() {   // 3D 위치 ↔ 2D 엔진. 엔진이 주인공을 밀
   const c = p.cb; if (c && window.__DYC.CBT) {   // 조준: 보는 방향, 가까운 적이 앞에 있으면 그쪽(자동 조준)
     let ax = Math.sin(G3.face), az = Math.cos(G3.face), best = null, bd = 1e9; const fighting = c.atkT > 0 || c.pend || c.guard || c.fight > 5;
     window.__DYC.CBT.CB.foes.forEach(function (f) { if (f.dead) return; const dx = f.x - nx, dy = f.y - ny, d = Math.hypot(dx, dy); if (d > 150 || d < 1) return; const da = Math.abs(Math.atan2(ax * dy - az * dx, ax * dx + az * dy)); if (da < 1.2 && d < bd) { bd = d; best = [dx / d, dy / d]; } });
+    const LK = G3.lock; if (LK && (LK.dead || Math.hypot(LK.x - nx, LK.y - ny) > 460)) G3.lock = null;
+    if (G3.lock) { const dx = G3.lock.x - nx, dy = G3.lock.y - ny, d = Math.hypot(dx, dy) || 1; best = [dx / d, dy / d]; if (G3.spd < 3) { const tf = Math.atan2(best[0], best[1]); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * 0.25; } }
     if (best) { ax = best[0]; az = best[1]; if (fighting && G3.spd < 1) { const tf = Math.atan2(ax, az); let df = tf - G3.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; G3.face += df * 0.35; } }
     c.aim = { x: ax, y: az };
   }
   lastPX = p.x; lastPY = p.y;
 }
+/* ---- 적 고정(락온): Z 키 또는 🎯 버튼. 가까운 적을 고르고, 카메라가 천천히 그쪽을 본다 ---- */
+function lockToggle() {
+  if (G3.lock) { G3.lock = null; return; } const CBT = window.__DYC && window.__DYC.CBT; if (!CBT) return; const nx = G3.x * TS, ny = G3.z * TS; let best = null, bs = 1e9;
+  const fx = -Math.sin(G3.yaw), fz = -Math.cos(G3.yaw);
+  CBT.CB.foes.forEach(function (f) { if (f.dead) return; const dx = f.x - nx, dy = f.y - ny, d = Math.hypot(dx, dy); if (d > 420 || d < 1) return; const sc = d * (1.6 - Math.max(0, (dx * fx + dy * fz) / d)); if (sc < bs) { bs = sc; best = f; } });
+  G3.lock = best;
+}
+const LKM = document.createElement('div'); LKM.id = 'lockm'; LKM.textContent = '🎯'; document.body.appendChild(LKM); const LKV = new THREE.Vector3();
+function lockUpdate(dt) {
+  const f = G3.lock; if (!f) { LKM.style.display = 'none'; return; }
+  const dx = f.x / TS - G3.x, dz = f.y / TS - G3.z; if (performance.now() - (G3.dragT || 0) > 600) { const ty = Math.atan2(-dx, -dz); let dy = ty - G3.yaw; while (dy > Math.PI) dy -= 6.283; while (dy < -Math.PI) dy += 6.283; G3.yaw += dy * Math.min(1, dt * 3); }
+  LKV.set(f.x / TS, hgt(f.x / TS, f.y / TS) + 2.4, f.y / TS).project(camera); if (LKV.z > 1) { LKM.style.display = 'none'; return; }
+  LKM.style.display = 'block'; LKM.style.left = ((LKV.x * 0.5 + 0.5) * innerWidth) + 'px'; LKM.style.top = ((-LKV.y * 0.5 + 0.5) * innerHeight) + 'px';
+}
+addEventListener('keydown', function (e) { if (e.key.toLowerCase() === 'z' && !e.repeat) lockToggle(); });
+(function () { const bar = document.getElementById('cbtns'); if (!bar) return; const b = document.createElement('button'); b.className = 'cbb'; b.id = 'bLock'; b.setAttribute('aria-label', '적 고정'); b.innerHTML = '<span>🎯</span>고정'; bar.insertBefore(b, document.getElementById('bBow') || null); b.addEventListener('pointerdown', function (e) { e.preventDefault(); lockToggle(); }); })();
+
 function depthAt(x, z) { return Math.max(0, WATER_Y - hgt(x, z)); }
 function setHearts() { }   // 하트 표시는 combat3d.hudCombat 이 엔진 체력으로 그려요
 function flash(el, a) { G3.dmgA = a; }
@@ -435,7 +455,7 @@ function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = 
 let last = performance.now(), mmT = 0;
 function frame(now) { try { frame0(now); } catch (e) { showErr('프레임 오류: ' + (e && e.message) + ' | ' + String(e && e.stack).split('\n').slice(0, 2).join(' / ').slice(0, 220)); requestAnimationFrame(frame); } }
 function frame0(now) {
-  const rd = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rd); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { const ns = Math.max(1, Math.ceil(rd / 0.04)); for (let i = 0; i < ns; i++) step(rd / ns); outsideFrame(dt); buildCull(); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); trialUpdate(dt); trialQuizDone(); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const rd = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rd); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { const ns = Math.max(1, Math.ceil(rd / 0.04)); for (let i = 0; i < ns; i++) step(rd / ns); outsideFrame(dt); lockUpdate(dt); buildCull(); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); trialUpdate(dt); trialQuizDone(); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }

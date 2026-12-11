@@ -138,3 +138,9 @@
 - LOD 모델은 `tools3d/make_lod.py`(Decimate)로 `public/models/*_lo.glb` 생성 → `STATIC_NAMES`에 `_lo` 등록. 나무는 `G3.lod`(low16/mid26/high38) 밖, 바위는 lod*0.4 밖, 건물은 lod*1.6 밖에서 단순 모델.
 - 측정: `python3 test/perf.py [low|mid|high]` (SwiftShader는 FPS 무의미 → 삼각형·호출 수로 비교). 546k→약 190k tris(mid).
 - [Lessons Learned] 새 `_lo` 모델은 build3d가 models 폴더를 glob해 자동 포함. 건물 LOD는 `ST.bl[].imLo`를 같이 갱신해야 함. SwiftShader FPS를 성능 근거로 쓰지 말 것. 실제 태블릿 FPS는 사용자 측정 필요.
+
+## 저장·락온·성장
+- 저장: `slim()`이 `p.cb`를 지우되 `p.cbs={wp,wood,dish,ammo}`로 보존 → `cbOf`가 생성 시 복원. 30초 자동저장 + `pagehide/visibilitychange` 저장. 체력·기절 타이머·활력(vigor)은 저장 안 함. 테스트: `test/save.py`.
+- 락온: `G3.lock`(적 객체). Z키/🎯 고정 버튼(`#bLock`, `#cbtns` 안). 460px 밖·쓰러짐이면 자동 해제. 카메라는 드래그 후 0.6초 뒤부터 적 쪽으로 천천히 회전. 테스트: `test/lock.py`.
+- 성장: `pHpMax`에 수수께끼 도전 3번마다 하트+1(최대+2, 총 최대 10). 미니맵에 미완료 도전 터(보라 점) 표시.
+- [Lessons Learned] 새 전투 버튼은 `#cbtns`에 넣으면 레이아웃이 자동 처리(별도 고정 위치 금지). 저장 대상 추가 시 slim/복원 양쪽을 함께 고칠 것. 스태미나 최대치는 100 하드코딩이라 확장하려면 `sta` 전반 리팩터링 필요.
