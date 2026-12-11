@@ -130,18 +130,18 @@ function loadHero(buf) {
     g.traverse(function (o) {
       if (['hips', 'spine', 'head', 'armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].indexOf(o.name) >= 0) HJ[o.name] = o;
       if (!o.isMesh) return; const n = o.name, k = n.split('__')[0], i = k.indexOf('_'); o.userData.slot = i > 0 ? k.slice(0, i) : k; o.userData.id = i > 0 ? k.slice(i + 1) : '';
-      const key = o.parent.uuid + '|' + o.userData.slot + '|' + o.userData.id; (groups[key] || (groups[key] = { parent: o.parent, slot: o.userData.slot, id: o.userData.id, list: [] })).list.push(o);
+      const role = (o.material && (o.material.name === 'skin' || o.material.name === 'hair')) ? o.material.name : ''; const key = o.parent.uuid + '|' + o.userData.slot + '|' + o.userData.id + '|' + role; o.userData.role = role; (groups[key] || (groups[key] = { parent: o.parent, slot: o.userData.slot, id: o.userData.id, role: role, list: [] })).list.push(o);
     });
     // 같은 관절·같은 옷 부품끼리 한 덩어리로 합쳐 그리기 호출 수를 줄인다(색은 꼭짓점 색으로)
     Object.keys(groups).forEach(function (key) {
       const G = groups[key], tv = new THREE.Vector3(), pos = [], nor = [], col = [], idx = []; let off = 0;
       G.list.forEach(function (m) { m.updateMatrix(); const mx = m.matrix, gm = m.geometry, p = gm.attributes.position, nm = gm.attributes.normal, c = m.material.color, ix = gm.index; for (let v = 0; v < p.count; v++) { tv.set(p.getX(v), p.getY(v), p.getZ(v)).applyMatrix4(mx); pos.push(tv.x, tv.y, tv.z); tv.set(nm.getX(v), nm.getY(v), nm.getZ(v)).transformDirection(mx); nor.push(tv.x, tv.y, tv.z); col.push(c.r * 1.3, c.g * 1.3, c.b * 1.3); } if (ix) for (let q = 0; q < ix.count; q++) idx.push(ix.getX(q) + off); else for (let q = 0; q < p.count; q++) idx.push(q + off); off += p.count; G.parent.remove(m); });
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
-      const mesh = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, emissive: 0x2a2622 })); mesh.userData.slot = G.slot; mesh.userData.id = G.id; G.parent.add(mesh); HMESH.push(mesh);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, emissive: 0x2a2622 })); mesh.userData.slot = G.slot; mesh.userData.id = G.id; mesh.userData.role = G.role; G.parent.add(mesh); HMESH.push(mesh);
       const ol = new THREE.Mesh(geo, OL); ol.userData.slot = G.slot; ol.userData.id = G.id; ol.userData.olFor = mesh; mesh.add(ol);
     });
     hero.children.slice().forEach(function (c) { if (c !== HM.sh) hero.remove(c); });
-    g.scale.setScalar(1.18); hero.add(g); HJ.hips.userData.y0 = HJ.hips.position.y; HM.model = g; HM.glb = 1; Object.keys(OUTFIT).forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
+    g.scale.setScalar(1.18); hero.add(g); HJ.hips.userData.y0 = HJ.hips.position.y; HM.model = g; HM.glb = 1; if (window.__charApply) window.__charApply(true); Object.keys(OUTFIT).forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
   }, function (e) { console.error('hero glb', e); });
 }
 if (window.__HERO_GLB) { const bin = atob(window.__HERO_GLB), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); loadHero(u8.buffer); }
@@ -460,7 +460,7 @@ function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = 
 let last = performance.now(), mmT = 0;
 function frame(now) { try { frame0(now); } catch (e) { showErr('프레임 오류: ' + (e && e.message) + ' | ' + String(e && e.stack).split('\n').slice(0, 2).join(' / ').slice(0, 220)); requestAnimationFrame(frame); } }
 function frame0(now) {
-  const rd = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rd); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { const ns = Math.max(1, Math.ceil(rd / 0.04)); for (let i = 0; i < ns; i++) step(rd / ns); outsideFrame(dt); lockUpdate(dt); buildCull(); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); trialUpdate(dt); trialQuizDone(); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const rd = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rd); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { const ns = Math.max(1, Math.ceil(rd / 0.04)); for (let i = 0; i < ns; i++) step(rd / ns); outsideFrame(dt); lockUpdate(dt); charUpdate(dt); buildCull(); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); trialUpdate(dt); trialQuizDone(); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
@@ -476,7 +476,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { HMESH: HMESH, OUTFIT: OUTFIT, setOutfit: setOutfit, HM: HM, STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */

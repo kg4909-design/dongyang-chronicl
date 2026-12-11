@@ -99,3 +99,14 @@ body.ins #hint{display:none!important}
 #joy.fl{background:rgba(255,248,230,.28);width:150px;height:150px}
 
 #lockm{position:fixed;display:none;transform:translate(-50%,-50%);font-size:26px;pointer-events:none;z-index:6;filter:drop-shadow(0 0 3px #000);animation:lkp .8s ease-in-out infinite alternate}@keyframes lkp{to{transform:translate(-50%,-62%)}}
+
+#ccui{position:fixed;inset:0;z-index:60000;display:none;align-items:center;justify-content:flex-start;padding-left:max(10px,env(safe-area-inset-left,0px));background:linear-gradient(90deg,rgba(250,244,230,.55),rgba(250,244,230,0) 60%);touch-action:none}
+.ccbox{width:min(330px,86vw);max-height:94vh;overflow:auto;background:#fffaf0;border:2px solid #c9a46a;border-radius:16px;padding:12px 14px;box-shadow:0 6px 22px rgba(80,50,20,.3);font-family:inherit;color:#4a3426}
+.ccbox h3{margin:0 0 8px;font-size:18px}.cclab{margin:9px 0 4px;font-size:13px;font-weight:700;color:#7a5a3a}
+.ccrow{display:flex;gap:6px;align-items:center}.ccrow.wrap{flex-wrap:wrap}
+.ccb{flex:1;min-height:42px;border:2px solid #d8c29a;border-radius:12px;background:#fff;font-size:15px;font-weight:700;color:#4a3426;cursor:pointer}.ccb.sm{flex:0 0 auto;min-height:36px;padding:0 10px;font-size:13px}.ccb.on{background:#ffe9b0;border-color:#e0a030}.ccb.go{background:#ff8a3c;border-color:#d9661a;color:#fff;margin-top:12px;min-height:46px;font-size:16px}
+.ccsw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #c9b48c;cursor:pointer}.ccsw.on{box-shadow:0 0 0 3px #e07a20}
+#ccname{width:100%;box-sizing:border-box;min-height:40px;border:2px solid #d8c29a;border-radius:10px;padding:0 10px;font-size:16px;background:#fff;color:#4a3426}
+#hname{position:fixed;display:none;transform:translate(-50%,-100%);z-index:6;pointer-events:none;background:rgba(255,250,235,.85);border:1.5px solid #c9a46a;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700;color:#4a3426}
+@media (max-height:480px){.ccbox{padding:8px 10px;width:min(300px,60vw)}.ccb{min-height:34px;font-size:13px}.ccb.sm{min-height:30px;font-size:12px}.ccb.go{min-height:38px;margin-top:6px}.ccsw{width:28px;height:28px}.cclab{margin:5px 0 2px}.ccbox h3{font-size:15px;margin-bottom:4px}}
+body.ccopen #modal{visibility:hidden!important}

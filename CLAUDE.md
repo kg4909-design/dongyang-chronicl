@@ -160,3 +160,8 @@
 - 나무 연출: 베면 실제 나무 모양이 0.9초에 걸쳐 쓰러져 30초 누워 있다 가라앉아 사라짐(그루터기는 남음). 다시 자랄 땐 4초간 작은 나무가 자라난 뒤 실제 나무로 복귀(`ANIM`, `treeProp`). 강가 다리용 통나무는 기존 모형.
 - [Lessons Learned] 컬링·LOD처럼 그리기 목록을 걸러내는 기능은 "충돌은 있는데 안 보이는" 불일치를 만들 수 있음 → 갱신 트리거(키)와 호출 위치를 같이 점검하고, 가까운 반경은 항상 그리게 테스트(`fell.py`)로 확인.
 - 수채화 통일(vista3d.js 끝): 캔버스 CSS 필터(채도 .95·대비 .97), 종이 질감 오버레이(#paper, 타일 이음매 없게 생성, opacity .4), 가장자리 비네트(#vig), 툰 음영 단계 완화(TG 178/222/255), 캐릭터 외곽선 검정→따뜻한 갈색(0x4a3a3c). 너무 낮은 채도·진한 종이 질감은 "더러워" 보이므로 약하게 유지.
+
+## 캐릭터 만들기 (src3d/char3d.js, tools3d/make_hero.py)
+- 성별(남/여)·머리 6종·머리색 7·피부색 5·이름(8자). 저장은 `p.app={g,hair,hc,sc,nm}` (slim 저장에 자동 포함). 처음 시작 때 창이 뜨고 `#chBtn`으로 다시 열기. `?nocc=1`이면 건너뜀(테스트는 모두 이 값 사용 아님 → test/char.py만 창 테스트).
+- 색 입히기: loadHero가 material 이름이 skin/hair인 메시를 따로 묶고(`userData.role`), char3d가 단색 MeshToon으로 교체. 여자 옷 = top_hanbok_rose / bottom_chima_blue.
+- [Lessons Learned] CSS 속성 선택자에 숫자 값은 따옴표 필수(`[data-i="5"]`). 만들기 창 중에는 직업 모달을 숨겨야 캐릭터가 보인다(`body.ccopen #modal`). 머리 id는 `sangtu_black` 그대로 유지(저장 호환).
