@@ -245,8 +245,22 @@ function hudCombat() {
 
 /* ---------- 매 프레임 ---------- */
 let camShake = 0;
+/* ---- 칼 궤적·착지 먼지(가벼운 한 번짜리 효과; 재사용 없이 만들고 끝나면 정리) ---- */
+const VFX = []; let vfxSwing = 0;
+function vfxRing(x, y, z, o) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(o.r0, o.r1, 20, 1, o.a0 || 0, o.al || 6.2832), new THREE.MeshBasicMaterial({ color: o.col, transparent: true, opacity: o.op, side: THREE.DoubleSide, depthWrite: false, depthTest: !!o.flat, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  m.renderOrder = 20; const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = o.ry || 0; if (o.flat) m.rotation.x = -Math.PI / 2; else m.rotation.z = o.rz || 0; g.add(m); scene.add(g); VFX.push({ g: g, m: m, t: 0, life: o.life * (window.__vfxSlow || 1), op: o.op, s0: o.s0 || 1, s1: o.s1 || 1.2, rise: o.rise || 0 });
+}
+function vfxSlash(c) { const f = G3.face, k = c.combo || 1; vfxRing(G3.x + Math.sin(f) * 0.9, G3.y + 1.05, G3.z + Math.cos(f) * 0.9, { r0: 0.85, r1: 1.4, a0: 0.4, al: 2.4, col: k === 3 ? 0xffc24a : 0xffffff, op: 0.95, add: false, ry: f, rz: k === 2 ? 2.6 : (k === 3 ? 1.57 : 0.5), life: k === 3 ? 0.3 : 0.22, s0: 0.85, s1: 1.15 }); }
+function vfxLand(x, y, z, p) { const k = Math.min(1, p); vfxRing(x, y + 0.08, z, { r0: 0.35, r1: 0.6, col: 0xd9c9a4, op: 0.6, flat: true, life: 0.45, s0: 0.6, s1: 2.4 + k }); vfxRing(x, y + 0.2, z, { r0: 0.2, r1: 0.34, col: 0xeee3c8, op: 0.45, flat: true, life: 0.55, s0: 0.5, s1: 1.8 + k, rise: 0.5 }); }
+function vfxUpdate(dt) {
+  for (let i = VFX.length - 1; i >= 0; i--) { const v = VFX[i]; v.t += dt; const u = v.t / v.life; if (u >= 1) { scene.remove(v.g); v.m.geometry.dispose(); v.m.material.dispose(); VFX.splice(i, 1); continue; } const s = v.s0 + (v.s1 - v.s0) * (1 - (1 - u) * (1 - u)); v.g.scale.setScalar(s); v.m.material.opacity = v.op * (1 - u); v.g.position.y += v.rise * dt; }
+  const cc = cbc(); const sw = cc && cc.swing > 0 ? 1 : 0; if (sw && !vfxSwing && cc.wuse !== 'axe-none') vfxSlash(cc); vfxSwing = sw;
+}
+window.__vfxLand = vfxLand; window.__vfxSlash = function () { vfxSlash(cbc()); };
 function combatFrame(dt) {
   if (!CBT) return;
+  vfxUpdate(dt);
   foesUpdate(dt); campsUpdate(dt); projUpdate(); fxUpdate(dt); tagsUpdate(); hudCombat();
   camShake = CBT.CB.shake || 0;
 }

@@ -6,7 +6,7 @@ FTYPE.wolf = { n: '늑대', hp: 3, sp: 125, wind: 0.45, rng: 46, cone: 0.7, dmg:
 FTYPE.boar = { n: '멧돼지', hp: 4, sp: 105, wind: 0.65, rng: 50, cone: 0.8, dmg: 1, notice: 230, coin: 8, size: 1, beast: 1 };
 FTYPE.tiger = { n: '호랑이', hp: 9, sp: 112, wind: 0.6, rng: 66, cone: 0.75, dmg: 2, notice: 330, coin: 24, size: 1.25, beast: 1 };
 FTYPE.bear = { n: '곰', hp: 11, sp: 72, wind: 0.95, rng: 72, cone: 1.0, dmg: 2, notice: 260, coin: 24, size: 1.35, beast: 1 };
-GKIND.mush = { n: '버섯', ic: '🍄' }; GKIND.ore = { n: '광석', ic: '⛏️' };
+GKIND.mush = { n: '버섯', ic: '🍄' }; GKIND.fiber = { n: '풀섬유', ic: '🧵' }; GKIND.ingot = { n: '청동 덩이', ic: '🟫' }; GKIND.ore = { n: '광석', ic: '⛏️' };
 const BEAST_IC = { wolf: '🐺', boar: '🐗', tiger: '🐯', bear: '🐻' };
 const PRICE = { hide: 10, meat: 6, mush: 6, ore: 12 };
 const FD = { era: -1, dens: [], gps: [], merch: [], relics: [], picked: {} };

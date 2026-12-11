@@ -116,7 +116,8 @@ function wpUpgrade(p, k) {
 function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
 function wpPick(c, tree) { const w = wpOf(c), st = (c.stick || 0) > 0 ? 'stick' : null; if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : st); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : st); }
 /* ---- 나뭇가지 몽둥이 + 즉석 합성(스크래빌드): 무기가 다 부러져도 나무에서 가지를 구해 싸울 수 있어요 ---- */
-const FUZ = { stone: { n: '돌', ic: '🪨', dur: 6, atk: 1, tag: '돌' }, ore: { n: '광석', ic: '⛏️', dur: 9, atk: 1.5, tag: '청동' } };
+const FUZ = { stone: { n: '돌', ic: '🪨', dur: 6, atk: 1, tag: '돌' }, ore: { n: '광석', ic: '⛏️', dur: 9, atk: 1.5, tag: '광석' }, ingot: { n: '청동 덩이', ic: '🟫', dur: 14, atk: 2.5, tag: '청동' } };
+function stickWrap(p) { const c = cbOf(p); p.gather = p.gather || {}; if ((c.stick || 0) <= 0) { say(p, '감을 몽둥이가 없어요'); return false; } if ((p.gather.fiber || 0) < 1) { say(p, '풀섬유가 필요해요. 덤불을 쳐 보세요'); return false; } if (c.stick >= 18) { say(p, '이미 튼튼해요'); return false; } p.gather.fiber--; c.stick = Math.min(18, c.stick + 4); fxNum(p.x, p.y - 64, '🧵 단단히 묶었어요 +4', '#cfe8a0'); GSM.saveNow(); UI.emit('hud'); return true; }
 function stickName(c) { return (c.fz && FUZ[c.fz] ? FUZ[c.fz].tag + ' ' : '') + '나뭇가지 몽둥이'; }
 function stickGive(p, c) { if ((c.stick || 0) > 0) return false; c.stick = 8; c.fz = ''; fxNum(p.x, p.y - 64, '🌿 나뭇가지를 주웠어요!', '#cfe8a0'); say(p, '나뭇가지 몽둥이를 얻었어요. 돌·광석을 붙여(☰ 메뉴 → 합성) 더 강하게 만들 수 있어요'); return true; }
 function wpFuse(p, k) {

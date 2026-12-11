@@ -2243,7 +2243,8 @@ function wpUpgrade(p, k) {
 function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
 function wpPick(c, tree) { const w = wpOf(c), st = (c.stick || 0) > 0 ? 'stick' : null; if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : st); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : st); }
 /* ---- 나뭇가지 몽둥이 + 즉석 합성(스크래빌드): 무기가 다 부러져도 나무에서 가지를 구해 싸울 수 있어요 ---- */
-const FUZ = { stone: { n: '돌', ic: '🪨', dur: 6, atk: 1, tag: '돌' }, ore: { n: '광석', ic: '⛏️', dur: 9, atk: 1.5, tag: '청동' } };
+const FUZ = { stone: { n: '돌', ic: '🪨', dur: 6, atk: 1, tag: '돌' }, ore: { n: '광석', ic: '⛏️', dur: 9, atk: 1.5, tag: '광석' }, ingot: { n: '청동 덩이', ic: '🟫', dur: 14, atk: 2.5, tag: '청동' } };
+function stickWrap(p) { const c = cbOf(p); p.gather = p.gather || {}; if ((c.stick || 0) <= 0) { say(p, '감을 몽둥이가 없어요'); return false; } if ((p.gather.fiber || 0) < 1) { say(p, '풀섬유가 필요해요. 덤불을 쳐 보세요'); return false; } if (c.stick >= 18) { say(p, '이미 튼튼해요'); return false; } p.gather.fiber--; c.stick = Math.min(18, c.stick + 4); fxNum(p.x, p.y - 64, '🧵 단단히 묶었어요 +4', '#cfe8a0'); GSM.saveNow(); UI.emit('hud'); return true; }
 function stickName(c) { return (c.fz && FUZ[c.fz] ? FUZ[c.fz].tag + ' ' : '') + '나뭇가지 몽둥이'; }
 function stickGive(p, c) { if ((c.stick || 0) > 0) return false; c.stick = 8; c.fz = ''; fxNum(p.x, p.y - 64, '🌿 나뭇가지를 주웠어요!', '#cfe8a0'); say(p, '나뭇가지 몽둥이를 얻었어요. 돌·광석을 붙여(☰ 메뉴 → 합성) 더 강하게 만들 수 있어요'); return true; }
 function wpFuse(p, k) {
@@ -2728,7 +2729,7 @@ FTYPE.wolf = { n: '늑대', hp: 3, sp: 125, wind: 0.45, rng: 46, cone: 0.7, dmg:
 FTYPE.boar = { n: '멧돼지', hp: 4, sp: 105, wind: 0.65, rng: 50, cone: 0.8, dmg: 1, notice: 230, coin: 8, size: 1, beast: 1 };
 FTYPE.tiger = { n: '호랑이', hp: 9, sp: 112, wind: 0.6, rng: 66, cone: 0.75, dmg: 2, notice: 330, coin: 24, size: 1.25, beast: 1 };
 FTYPE.bear = { n: '곰', hp: 11, sp: 72, wind: 0.95, rng: 72, cone: 1.0, dmg: 2, notice: 260, coin: 24, size: 1.35, beast: 1 };
-GKIND.mush = { n: '버섯', ic: '🍄' }; GKIND.ore = { n: '광석', ic: '⛏️' };
+GKIND.mush = { n: '버섯', ic: '🍄' }; GKIND.fiber = { n: '풀섬유', ic: '🧵' }; GKIND.ingot = { n: '청동 덩이', ic: '🟫' }; GKIND.ore = { n: '광석', ic: '⛏️' };
 const BEAST_IC = { wolf: '🐺', boar: '🐗', tiger: '🐯', bear: '🐻' };
 const PRICE = { hide: 10, meat: 6, mush: 6, ore: 12 };
 const FD = { era: -1, dens: [], gps: [], merch: [], relics: [], picked: {} };
@@ -3136,8 +3137,8 @@ function openFuse() {
   const p = pl(), c = cbOf(p); p.gather = p.gather || {}; const st = c.stick || 0, has = function (k) { return p.gather[k] || 0; };
   showModal(card('🔧 즉석 합성', '무기가 부러져도 주변 재료로 싸워요',
     '<div class="note">' + (st > 0 ? '🌿 <b>' + stickName(c) + '</b> · 내구도 ' + st + '/18' : '🌿 몽둥이가 없어요. <b>무기가 다 부러진 뒤</b> 나무를 치면 나뭇가지를 주워요.') + '</div>' +
-    '<div class="grid2 mnu"><button class="btn big mnb' + (st > 0 && !c.fz && has('stone') ? '' : ' dis') + '" data-fz="stone"><span class="mi">🪨</span>돌 붙이기<small>돌 ' + has('stone') + '개 · 공격 +1 · 내구 +6</small></button><button class="btn big mnb' + (st > 0 && !c.fz && has('ore') ? '' : ' dis') + '" data-fz="ore"><span class="mi">⛏️</span>광석 붙이기<small>광석 ' + has('ore') + '개 · 공격 +1.5 · 내구 +9</small></button></div>' +
-    '<div class="ms">바위를 곡괭이로 캐면 돌과 광석이 나와요. 몽둥이는 한 번에 한 가지 재료만 붙일 수 있어요.</div><div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
+    '<div class="grid2 mnu"><button class="btn big mnb' + (st > 0 && !c.fz && has('stone') ? '' : ' dis') + '" data-fz="stone"><span class="mi">🪨</span>돌 붙이기<small>돌 ' + has('stone') + '개 · 공격 +1 · 내구 +6</small></button><button class="btn big mnb' + (st > 0 && !c.fz && has('ore') ? '' : ' dis') + '" data-fz="ore"><span class="mi">⛏️</span>광석 붙이기<small>광석 ' + has('ore') + '개 · 공격 +1.5 · 내구 +9</small></button><button class="btn big mnb' + (st > 0 && !c.fz && has('ingot') ? '' : ' dis') + '" data-fz="ingot"><span class="mi">🟫</span>청동 덩이 붙이기<small>덩이 ' + has('ingot') + '개 · 공격 +2.5 · 내구 +14</small></button><button class="btn big mnb' + (st > 0 && has('fiber') && st < 18 ? '' : ' dis') + '" data-wrap="1"><span class="mi">🧵</span>섬유로 묶기<small>풀섬유 ' + has('fiber') + '개 · 내구 +4</small></button></div>' +
+    '<div class="ms">바위를 곡괭이로 캐면 돌과 광석이 나와요. 광석 2개와 목재 1개를 대장간 곁에서 구우면 청동 덩이가 돼요. 덤불을 치면 풀섬유가 나와요. 몽둥이는 한 번에 한 가지 재료만 붙일 수 있어요.</div><div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
 }
 function openHelp() {
   showModal(card('❓ 도움말', '터치 · 키보드',
@@ -3158,6 +3159,7 @@ function mnAct(id) {
 }
 $('mc').addEventListener('click', function (e) {
   const fz = e.target.closest('[data-fz]'); if (fz) { if (wpFuse(pl(), fz.getAttribute('data-fz'))) openFuse(); return; }
+  const wr = e.target.closest('[data-wrap]'); if (wr) { if (stickWrap(pl())) openFuse(); return; }
   const m = e.target.closest('[data-mn]'); if (m) { mnAct(m.getAttribute('data-mn')); return; }
   const b = e.target.closest('[data-sk]'); if (!b) return; const k = b.getAttribute('data-sk'), v = parseFloat(b.getAttribute('data-sv')); SET[k] = k === 'q' ? b.getAttribute('data-sv') : v; setSave(); setApply();
   b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('pri', x === b); });
@@ -3494,7 +3496,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ && !window.__NO2D) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { wpFuse: wpFuse, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { wpFuse: wpFuse, stickWrap: stickWrap, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
 
 // 탭을 닫거나 숨길 때도 저장(무기 내구도·목재·요리 보존)
 try { window.addEventListener('pagehide', function () { GSM.saveNow(); }); document.addEventListener('visibilitychange', function () { if (document.hidden) GSM.saveNow(); }); } catch (e) { }

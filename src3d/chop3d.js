@@ -62,10 +62,31 @@ function mineRock(rk, c, p) {
   if (!ok) { const a = add('stone', st), b = gotOre ? add('ore', 1) : 0; fxTxt(px, py - 76, (a ? '🪨 돌 +' + a + ' ' : '') + (b ? '⛏️ 광석 +1' : ''), '#ffe9b0'); DY.UI.emit('hud'); }
   else fxTxt(px, py - 76, '💥 와르르!', '#ffe9b0');
 }
+const BCD = 90;
+function nearestBush(R) {
+  const sp2 = 1.3, fx = Math.sin(G3.face), fz = Math.cos(G3.face); let best = null, bd = R; const i0 = Math.floor((G3.x - R) / sp2) - 1, i1 = Math.floor((G3.x + R) / sp2) + 1, j0 = Math.floor((G3.z - R) / sp2) - 1, j1 = Math.floor((G3.z + R) / sp2) + 1;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const r = hash2(i, j, 71); if (r < 0.1 || r >= 0.17 || BU.cut.get(i + ',' + j) > G3.t) continue; const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, tx = Math.floor(rx), tz = Math.floor(rz); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] !== 0) continue;
+    const h = hgt(rx, rz); if (h < 0.02 || h > 6) continue; const ex = rx - G3.x, ez = rz - G3.z, d = Math.hypot(ex, ez) - 0.5;
+    if (d < bd && (d < 0.5 || (ex * fx + ez * fz) / Math.hypot(ex, ez) > 0.3)) { bd = d; best = { i: i, j: j, x: rx, z: rz }; } }
+  return best;
+}
+/* 덤불 베기: 약초(60%)·풀섬유(50%). 맨손이어도 되고, 90초 뒤 다시 자라요 */
+function cutBush(b, c, p) {
+  const px = b.x * TS, py = b.z * TS; BU.cut.set(b.i + ',' + b.j, G3.t + BCD); grassAt = [-1e9, -1e9]; p.gather = p.gather || {}; c.fight = Math.max(c.fight, 2);
+  const got = []; if (Math.random() < 0.6) { if ((p.gather.herb || 0) < 9) { p.gather.herb = (p.gather.herb || 0) + 1; got.push('🌿 약초 +1'); } } if (Math.random() < 0.5) { if ((p.gather.fiber || 0) < 9) { p.gather.fiber = (p.gather.fiber || 0) + 1; got.push('🧵 풀섬유 +1'); } }
+  fxTxt(px, py - 50, got.length ? got.join(' ') : '🍃 휘익', '#cfe8a0'); DY.CBT.CB.fx.push({ k: 'dust', x: px, y: py - 6, t: 0 }); DY.UI.emit('hud');
+}
+/* 대장간에서 광석 2 + 목재 1 → 청동 덩이 1 */
+function smeltPrompt() {
+  const c = cbc(); if (!c || !DY || INS.on || !smithNear()) return null; const p = DY.human(); p.gather = p.gather || {};
+  if ((p.gather.ore || 0) < 2 || (c.wood || 0) < 1 || (p.gather.ingot || 0) >= 9) return null;
+  return { label: '🔥 청동 제련 (⛏️2 🪵1 → 🟫1)', fn: function () { if ((p.gather.ore || 0) < 2 || (c.wood || 0) < 1) return; p.gather.ore -= 2; c.wood -= 1; p.gather.ingot = (p.gather.ingot || 0) + 1; fxTxt(p.x, p.y - 70, '🟫 청동 덩이 완성!', '#ffb04a'); DY.UI.emit('hud'); DY.GSM.saveNow(); } };
+}
 function chopSwing() {
   const c = cbc(); if (!c || !DY) return; const p = DY.human(), CBt = DY.CBT;
   if (CBt.CB.foes.some(function (f) { return !f.dead && f.type !== 'dummy' && Math.hypot(f.x - p.x, f.y - p.y) < 96; })) return;   // 적이 가까우면 싸움이 먼저
-  const t = nearestTree(2.2); if (!t) { const rk = nearestRock(1.7); if (rk) mineRock(rk, c, p); return; }
+  const t = nearestTree(2.2); if (!t) { const rk = nearestRock(1.7); if (rk) { mineRock(rk, c, p); return; } const bu = nearestBush(1.5); if (bu) cutBush(bu, c, p); return; }
   const key = CBt.wpPick(c, true); if (!key) { if (DY.stickGive(p, c)) { fxTxt(t.x, t.y - 70, '🌿 가지가 툭!', '#cfe8a0'); CH.shake.push({ o: t, t: 0 }); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); } return; }
   const k = t.x + ',' + t.y, hp = (THP.has(k) ? THP.get(k) : TREE_HP) - (key === 'axe' ? 3 : 1);
   CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
@@ -119,7 +140,7 @@ function gearLook(c) {
   }
   const w = DY.CBT.wpOf(c), key = c.wuse === 'stick' && c.stick > 0 ? 'stick' : (c.wuse && w[c.wuse] > 0 ? c.wuse : (w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : (c.stick > 0 ? 'stick' : null)))), ch = swordG.children;
   if (!STICK) { STICK = new THREE.Group(); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.72, 6), M_WOOD); br.position.y = 0.34; const kn = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), M_WOOD); kn.position.set(0.04, 0.5, 0); STICK.add(br, kn); swordG.add(STICK); STICK.visible = false; }
-  { const fk = c.fz || ''; if (STICK.userData.fz !== fk) { STICK.userData.fz = fk; if (STICK.userData.tip) { STICK.remove(STICK.userData.tip); STICK.userData.tip = null; } const tp = fk && KK.tp[fk === 'ore' ? 'ore' : 'stone']; if (tp) { const m = new THREE.Mesh(tp.geometry, new THREE.MeshToonMaterial({ map: tp.material.map, gradientMap: TG, emissive: 0x2a2622 })); m.scale.setScalar(fk === 'ore' ? 3.2 : 0.3); m.position.y = 0.74; STICK.add(m); STICK.userData.tip = m; } } STICK.visible = key === 'stick'; }
+  { const fk = c.fz || ''; if (STICK.userData.fz !== fk) { STICK.userData.fz = fk; if (STICK.userData.tip) { STICK.remove(STICK.userData.tip); STICK.userData.tip = null; } const tp = fk && KK.tp[fk === 'stone' ? 'stone' : 'ore']; if (tp) { const m = new THREE.Mesh(tp.geometry, new THREE.MeshToonMaterial({ map: tp.material.map, gradientMap: TG, emissive: 0x2a2622 })); m.scale.setScalar(fk === 'stone' ? 0.3 : fk === 'ore' ? 3.2 : 4.2); if (fk === 'ingot') m.material.emissive.setHex(0x7a3a12); m.position.y = 0.74; STICK.add(m); STICK.userData.tip = m; } } STICK.visible = key === 'stick'; }
   if (KK.tp.axe && !AXE.userData.kt) { AXE.userData.kt = 1; while (AXE.children.length) AXE.remove(AXE.children[0]); const mk = function (nm, sc, y, ry) { const o = new THREE.Mesh(KK.tp[nm].geometry, new THREE.MeshToonMaterial({ map: KK.tp[nm].material.map, gradientMap: TG, emissive: 0x2a2622 })); o.scale.setScalar(sc); o.position.y = y; o.rotation.y = ry; return o; }; AXE.userData.tm = mk('axe', 0.62, 0.0, Math.PI); AXE.add(AXE.userData.tm); if (KK.tp.pickaxe) { PICK = new THREE.Group(); PICK.userData.tm = mk('pickaxe', 0.5, 0.05, 0); PICK.add(PICK.userData.tm); swordG.add(PICK); PICK.visible = false; } }
   const lv = key ? (DY.CBT.wlOf(c)[key] || 0) : 0; if (CH.lv !== lv + ':' + key) { CH.lv = lv + ':' + key; const col = DY.CBT.WCOL[lv]; try { ch[0].material.color.setHex(col); ch[1].material.color.setHex(col); if (AXE.userData.tm) { const cc = lv ? col : 0xffffff; AXE.userData.tm.material.color.setHex(cc); if (PICK) PICK.userData.tm.material.color.setHex(cc); } else AXE.children[1].material.color.setHex(col); } catch (e) { } }
   const mining = CH.mineT > 0 && PICK; if (PICK) PICK.visible = !!mining; AXE.visible = key === 'axe' && !mining; const bl = ch[0], tip = ch[1], gd = ch[2], gr = ch[3];
@@ -181,7 +202,7 @@ function smithUpdate(dt) {
   });
 }
 function smithNear() { for (let i = 0; i < SMITH.length; i++) if (Math.hypot(SMITH[i].x - G3.x, SMITH[i].z - G3.z) < SM_REACH + 1.5) return SMITH[i]; return null; }
-window.__G3.FELL = FELL; window.__G3.smiths = function () { return SMITH; };
+window.__G3.nearestBush = nearestBush; window.__G3.cutBush = cutBush; window.__G3.smeltPrompt = smeltPrompt; window.__G3.BU = BU; window.__G3.FELL = FELL; window.__G3.smiths = function () { return SMITH; };
 
 /* ---- 퀵 아이템 열(오른쪽 가운데): 구운 음식 먹기 ---- */
 let qkEl = null, qkAcc = 0;

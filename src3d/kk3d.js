@@ -64,7 +64,10 @@ function kkNpcLook(o, key) {
   const head = o.B && o.B.head; if (!head) return; let h = 7; for (let i = 0; i < key.length; i++) h = (h * 37 + key.charCodeAt(i)) >>> 0;
   const Y = 1.241, tm = function (col) { return new THREE.MeshToonMaterial({ gradientMap: TG, color: col, emissive: 0x15110d }); }, G = new THREE.Group();
   const bx = function (w, hh, d, x, y, z, m) { const q = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); q.position.set(x, y - Y, z); G.add(q); };
-  const hat = ['gat', 'satgat', 'duru', 'band', 'none', 'gat', 'duru'][h % 7], beard = ((h >> 3) % 3) === 0;
+  /* 직업 모습: 주막=두건, 훈련소=머리띠+수염, 장터=삿갓+등짐, 관아=갓+흰 수염, 민가=두건 */
+  const ARCH = { npc_tavern: ['duru', false, 0], npc_train: ['band', true, 0], npc_market: ['satgat', false, 1], npc_office: ['gat', true, 0], npc_home: ['duru', false, 0] }, ar = ARCH[key];
+  const hat = ar ? ar[0] : ['gat', 'satgat', 'duru', 'band', 'none', 'gat', 'duru'][h % 7], beard = ar ? ar[1] : ((h >> 3) % 3) === 0;
+  if (ar && ar[2] && o.B.chest) { const pk = tm(0x8a5a2e), cb = new THREE.Group(); const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.5), pk); b1.position.set(0, 0.15, -0.55); const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.4), tm(0xcdb27a)); b2.position.set(0, 0.7, -0.55); cb.add(b1, b2); o.B.chest.add(cb); }
   if (hat === 'gat') { const m = tm(0x1f1a24), br = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.04, 14), m); br.position.set(0, 2.27 - Y, 0); const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.5, 10), m); cr.position.set(0, 2.52 - Y, 0); G.add(br, cr); }
   else if (hat === 'satgat') { const co = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.42, 14), tm(0xcdb27a)); co.position.set(0, 2.42 - Y, 0); G.add(co); }
   else if (hat === 'duru') { bx(1.0, 0.34, 1.1, 0, 2.2, 0.02, tm(0xe9e4d6)); bx(0.18, 0.4, 0.14, 0, 1.98, -0.62, tm(0xe9e4d6)); }
