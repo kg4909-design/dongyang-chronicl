@@ -6,7 +6,7 @@ with sync_playwright() as p:
     for W,H in sizes:
         pg=b.new_page(viewport={'width':W,'height':H}); errs=[]
         pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
-        pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(8000)
+        pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(8000)
         pg.click('button[data-act=job][data-j=ji]'); pg.wait_for_timeout(800)
         pg.screenshot(path=f'/tmp/u1_{W}.png')
         for bid in ('bBag','bQuest','bChron','bMap'):

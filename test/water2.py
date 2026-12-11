@@ -5,7 +5,7 @@ async def main():
         b=await p.chromium.launch(args=["--use-gl=swiftshader","--enable-unsafe-swiftshader"])
         pg=await b.new_page(viewport={'width':812,'height':375}); errs=[]
         pg.on('pageerror',lambda e:errs.append(str(e)))
-        await pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); await pg.wait_for_timeout(8000)
+        await pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); await pg.wait_for_timeout(8000)
         r=await pg.evaluate("""async()=>{const g=window.__G3,G=g.G3,o={};G.intro=1;
           let sh=null;for(let x=0;x<400&&!sh;x++)for(let z=0;z<400;z++){const d=g.depthAt(x,z);if(d>0.3&&d<0.7&&g.walkable(x*g.TS,z*g.TS)){sh=[x,z];break}}
           G.x=sh[0];G.z=sh[1];await new Promise(r=>setTimeout(r,1500));o.shallow={hp:G.hp,x:G.x,wade:G.wade,swim:G.swim};

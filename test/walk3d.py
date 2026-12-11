@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':812,'height':375}); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(6000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(6000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2500)
     res=pg.evaluate("""async()=>{const g=__G3,G=g.G3,D=window.__DYC,TS=D.TS;G.intro=1;
       let seed=11;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
