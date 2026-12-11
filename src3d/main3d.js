@@ -262,15 +262,17 @@ function autoAdjust(dt) {   // 느리면 해상도·먼 거리를 줄이고, 여
 $('qBtn').addEventListener('click', function () { const o = ['auto', 'low', 'mid', 'high'], n = o[(o.indexOf(G3.q) + 1) % 4]; applyQ(n); });
 /* ---- 조작: 왼쪽 조이스틱 걷기 · 오른쪽(또는 마우스 드래그) 카메라 ---- */
 (function () {
-  const joy = $('joy'), knob = $('knob'); let jid = null, jc = null; const JR = 46;
+  const joy = $('joy'), knob = $('knob'); let jid = null, jc = null; const JRf = function () { return joy.offsetWidth * 0.38; };
   joy.addEventListener('pointerdown', function (e) { e.preventDefault(); joy.setPointerCapture(e.pointerId); jid = e.pointerId; const r = joy.getBoundingClientRect(); jc = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
-  function mv(e) { let dx = e.clientX - jc[0], dy = e.clientY - jc[1]; const d = Math.hypot(dx, dy); if (d > JR) { dx = dx / d * JR; dy = dy / d * JR; } knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; G3.jx = dx / JR; G3.jz = dy / JR; }
+  function mv(e) { let dx = e.clientX - jc[0], dy = e.clientY - jc[1]; const JR = JRf(), d = Math.hypot(dx, dy); if (d > JR) { dx = dx / d * JR; dy = dy / d * JR; } knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; G3.jx = dx / JR; G3.jz = dy / JR; }
   joy.addEventListener('pointermove', function (e) { if (e.pointerId === jid) mv(e); });
-  const up = function (e) { if (e.pointerId !== jid) return; jid = null; G3.jx = G3.jz = 0; knob.style.transform = ''; }; joy.addEventListener('pointerup', up); joy.addEventListener('pointercancel', up);
+  const up = function (e) { if (e.pointerId !== jid) return; jid = null; G3.jx = G3.jz = 0; knob.style.transform = ''; joy.style.left = joy.style.top = joy.style.bottom = ''; joy.classList.remove('fl'); }; joy.addEventListener('pointerup', up); joy.addEventListener('pointercancel', up);
   let cid = null, lx = 0, ly = 0; const rot = function (dx, dy) { G3.yaw -= dx * 0.0055; G3.pitch = Math.max(0.08, Math.min(1.1, G3.pitch + dy * 0.004)); };
-  canvas.addEventListener('pointerdown', function (e) { if (cid !== null) return; if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.3 && e.clientY > innerHeight * 0.4) return; cid = e.pointerId; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); $('hint').style.opacity = 0; });
-  canvas.addEventListener('pointermove', function (e) { if (e.pointerId !== cid) return; rot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; });
-  const cu = function (e) { if (e.pointerId === cid) cid = null; }; canvas.addEventListener('pointerup', cu); canvas.addEventListener('pointercancel', cu);
+  canvas.addEventListener('pointerdown', function (e) {   // 터치: 화면 왼쪽 절반을 누르면 그 자리에 조이스틱이 생겨요(태블릿에서 엄지 위치가 제각각이라)
+    if (e.pointerType === 'touch' && jid === null && e.clientX < innerWidth * 0.5 && e.clientY > innerHeight * 0.18) { e.preventDefault(); const w = joy.offsetWidth; joy.style.left = Math.max(4, e.clientX - w / 2) + 'px'; joy.style.top = Math.max(4, Math.min(innerHeight - w - 4, e.clientY - w / 2)) + 'px'; joy.style.bottom = 'auto'; joy.classList.add('fl'); jid = e.pointerId; jc = [e.clientX, e.clientY]; try { canvas.setPointerCapture(e.pointerId); } catch (_) { } mv(e); $('hint').style.opacity = 0; return; }
+    if (cid !== null) return; cid = e.pointerId; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); $('hint').style.opacity = 0; });
+  canvas.addEventListener('pointermove', function (e) { if (e.pointerId === jid) { mv(e); return; } if (e.pointerId !== cid) return; rot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; });
+  const cu = function (e) { if (e.pointerId === cid) cid = null; if (e.pointerId === jid) up(e); }; canvas.addEventListener('pointerup', cu); canvas.addEventListener('pointercancel', cu);
   canvas.addEventListener('wheel', function (e) { G3.dist = Math.max(4, Math.min(14, G3.dist + e.deltaY * 0.01)); e.preventDefault(); }, { passive: false });
   addEventListener('keydown', function (e) { G3.kd[e.key.toLowerCase()] = 1; }); addEventListener('keyup', function (e) { G3.kd[e.key.toLowerCase()] = 0; });
 })();
@@ -360,7 +362,7 @@ function tryClimb(wx, wz, m, ok, cc) {
 function climbMove(dt, wx, wz, m, ok, cc) {
   G3.climbT += dt; const mv = m > 0.1 && ok, sp = mv ? 2.5 : 0;
   G3.vx = mv ? wx * sp : 0; G3.vz = mv ? wz * sp : 0; G3.spd = sp;
-  if (mv) { const nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (climbOK(nx, nz)) { G3.x = nx; G3.z = nz; } G3.face = Math.atan2(wx, wz); G3.moving = 0.7; if (cc) cc.sta -= 7 * dt; } else G3.moving = 0;
+  if (mv) { const nx = G3.x + G3.vx * dt, nz = G3.z + G3.vz * dt; if (climbOK(nx, nz)) { G3.x = nx; G3.z = nz; } G3.face = Math.atan2(wx, wz); G3.moving = 0.7; if (cc) cc.sta -= 7 * dt * (cc.vigor > 0 ? 0.4 : 1); } else G3.moving = 0;
   G3.walk += dt * sp * 3.2;
   if (G3.climbT > 0.35 && walk3(G3.x, G3.z)) { G3.climb = false; G3.moving = 0; return; }   // 땅에 닿음(위로든 아래로든)
   if (cc && cc.sta <= 0) { cc.sta = 0; cc.staLock = 2; G3.climb = false; const q = nearestWalk(G3.x, G3.z, 24); if (q) G3.sl = { x0: G3.x, z0: G3.z, x1: q[0], z1: q[1], t: 0 }; else { G3.air = true; G3.vy = 0; } }
@@ -387,7 +389,7 @@ function step(dt) {
   else if (!G3.air && G3.y - gh > 0.7) { G3.air = true; G3.vy = 0; G3.glide = false; }
   if (G3.air && !G3.climb) {
     G3.vy -= (G3.glide ? 4 : 22) * dt; if (G3.glide) G3.vy = Math.max(G3.vy, -2.4); G3.y += G3.vy * dt;
-    if (G3.glide && ccg) { ccg.sta -= 12 * dt; if (ccg.sta <= 0) { ccg.sta = 0; ccg.staLock = 2; G3.glide = false; } }
+    if (G3.glide && ccg) { ccg.sta -= 12 * dt * (ccg.vigor > 0 ? 0.4 : 1); if (ccg.sta <= 0) { ccg.sta = 0; ccg.staLock = 2; G3.glide = false; } }
     if (G3.y <= gh && G3.vy <= 0) { G3.y = gh; G3.air = false; G3.glide = false; G3.vy = 0; if (!walk3(G3.x, G3.z)) { const q = nearestWalk(G3.x, G3.z, 12); if (q) { G3.x = q[0]; G3.z = q[1]; G3.y = hgt(G3.x, G3.z); } } }
   } else if (!G3.climb && !G3.sl) G3.y += (gh - G3.y) * Math.min(1, dt * 14);
   if (ccg) ccg.gliding = !!(G3.glide || G3.climb);
@@ -419,7 +421,7 @@ function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = 
 let last = performance.now(), mmT = 0;
 function frame(now) { try { frame0(now); } catch (e) { showErr('프레임 오류: ' + (e && e.message) + ' | ' + String(e && e.stack).split('\n').slice(0, 2).join(' / ').slice(0, 220)); requestAnimationFrame(frame); } }
 function frame0(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const rd = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rd); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { const ns = Math.max(1, Math.ceil(rd / 0.04)); for (let i = 0; i < ns; i++) step(rd / ns); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); trialUpdate(dt); trialQuizDone(); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
@@ -435,7 +437,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { TREES: TREES, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */

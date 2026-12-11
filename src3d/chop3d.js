@@ -73,7 +73,7 @@ function chopUpdate(dt) {
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
   wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + wBar(w.sword, W.sword.max) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + wBar(w.axe, W.axe.max) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
-  gearLook(c);
+  gearLook(c); qkUpdate(dt, c);
   const sw = c.swing > 0 ? 1 : 0; if (sw && !CH.prev) CH.t = 0.13; CH.prev = sw;
   if (CH.t >= 0) { CH.t -= dt; if (CH.t < 0) { CH.t = -1; chopSwing(); } }
   FELL.slice().forEach(function (r) { r.t -= dt; if (r.t <= 0 && !regrow(r)) r.t = 15; });
@@ -84,3 +84,23 @@ function repairPrompt(nt) {
   return { cost: cost };
 }
 window.__G3.FELL = FELL;
+
+/* ---- 퀵 아이템 열(오른쪽 가운데): 구운 음식 먹기 ---- */
+let qkEl = null, qkAcc = 0;
+function qkBuild() {
+  qkEl = document.createElement('div'); qkEl.id = 'qk'; document.body.appendChild(qkEl);
+  ['roast', 'mush', 'stew'].forEach(function (k) { const b = document.createElement('button'); b.className = 'qkb'; b.dataset.k = k; b.innerHTML = DY.CBT.DISH[k].ic + '<b>0</b>'; b.setAttribute('aria-label', DY.CBT.DISH[k].n); b.addEventListener('pointerdown', function (e) { e.preventDefault(); eatQuick(k); }); qkEl.appendChild(b); });
+}
+function eatQuick(k) { if (!DY || INS.on || G3.dead || DY.M.open) return; DY.CBT.eatDish(DY.human(), k); }
+function qkUpdate(dt, c) {
+  if (!qkEl) qkBuild(); const w = c.vigor > 0; if (w) c.vigor = Math.max(0, c.vigor - dt);
+  qkAcc += dt; if (qkAcc < 0.25) return; qkAcc = 0; const mm = document.getElementById('mmw3'); if (mm) qkEl.style.top = Math.round(mm.getBoundingClientRect().bottom + 8) + 'px'; const d = DY.CBT.dishOf(c); qkEl.classList.toggle('vig', w);
+  Array.prototype.forEach.call(qkEl.children, function (b) { const n = d[b.dataset.k]; b.lastChild.textContent = n; b.classList.toggle('has', n > 0); });
+}
+addEventListener('keydown', function (e) { if (e.repeat) return; const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) eatQuick(['roast', 'mush', 'stew'][i]); });
+/* ---- 불가 요리 프롬프트: 마을 안이나 정리한 야영지 곁 ---- */
+function cookPrompt(nt) {
+  if (!DY || INS.on || DY.M.open) return null; const p = DY.human(), k = DY.CBT.cookKind(p); if (!k) return null;
+  let fire = !!(nt && nt.n && nt.d < 14); if (!fire) DY.CBT.CB.camps.forEach(function (cp) { if (cp.cleared && Math.hypot(cp.x / TS - G3.x, cp.y / TS - G3.z) < 6) fire = true; });
+  return fire ? { label: '🍳 요리하기 (' + DY.CBT.DISH[k].n + ')', fn: function () { DY.CBT.cookIt(DY.human()); } } : null;
+}

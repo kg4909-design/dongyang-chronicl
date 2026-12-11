@@ -60,7 +60,7 @@ function denSpawn(den) {
   for (let k = 0; k < n; k++) for (let a = 0; a < 20; a++) {
     const ang = Math.random() * 6.283, d = 20 + Math.random() * 60, x = den.x + Math.cos(ang) * d, y = den.y + Math.sin(ang) * d; if (!walkable(x, y)) continue;
     const f = { id: 60000 + den.id * 10 + k, type: den.type, fk: 'beast', x: x, y: y, hx: den.x, hy: den.y, hp: T0.hp, hpMax: T0.hp, st: 'idle', t: 0, wob: 0, flash: 0, camp: null, den: den, face: 1, dead: 0, cd: 0, idleT: Math.random() * 2, aim: { x: 0, y: 1 }, stag: 0, bang: 0, vx: 0, vy: 0 };
-    CB.foes.push(f); den.foes.push(f); break;
+    foeScale(f, false); CB.foes.push(f); den.foes.push(f); break;
   }
 }
 /* ---------- 상태 변경(GSM.dispatch 에서만) ---------- */

@@ -87,7 +87,7 @@ function cbSpawn(camp, rng) {
       CB.foes.push(f); camp.foes.push(f); break;
     }
   });
-  zeldaBarrels(camp);
+  campBuff(camp); zeldaBarrels(camp);
 }
 
 /* ---------- 효과 ---------- */
@@ -109,6 +109,31 @@ function wpRepair(p) {
   Object.keys(WPN).forEach(function (k) { if (w[k] >= WPN[k].max) return; const cost = w[k] <= 0 ? 3 : 1; if (c.wood - used >= cost) { used += cost; w[k] = WPN[k].max; fixed.push(WPN[k].n); } });
   if (!fixed.length) { say(p, '목재가 모자라요. 나무를 베어 모아 와요'); return false; }
   c.wood -= used; fxNum(p.x, p.y - 56, '🔨 수리 완료', '#9be37a'); say(p, fixed.join('·') + ' 수리 완료! (목재 ' + used + ')'); return true;
+}
+/* ---------- 몹 강화: 마을에서 멀수록 단단하고, 일부 야영지엔 이름 붙은 강한 두목이 있어요 ---------- */
+function foeTier(x, y) { let d = 1e9; NODES.forEach(function (n) { const q = Math.hypot(n.x - x, n.y - y); if (q < d) d = q; }); const t = d / TS; return t < 38 ? 0 : t < 58 ? 1 : 2; }
+function foeScale(f, elite, nm) {
+  if (f.type === 'dummy') return; const t = foeTier(f.hx != null ? f.hx : f.x, f.hy != null ? f.hy : f.y); f.tier = t;
+  const m = [1, 1.5, 2][t] * (elite ? 2.2 : 1); f.hp = f.hpMax = Math.round(f.hpMax * m); f.dm = elite ? 1 : 0;
+  if (elite) { f.elite = 1; f.nm = nm; }
+}
+function campBuff(camp) {
+  const t = foeTier(camp.x, camp.y); let done = false;
+  camp.foes.forEach(function (f, k) { const el = !done && t >= 1 && (t >= 2 || camp.id % 2 === 1) && f.type !== 'archer'; if (el) done = true; foeScale(f, el, FACS[camp.fac].n + ' 두목'); });
+}
+/* ---------- 요리: 고기·버섯을 불가에서 구워 먹어요 (🍖 체력 · 🍄 활기(스태미나 덜 닳음) · 🍲 둘 다) ---------- */
+const DISH = { roast: { ic: '🍖', n: '고기 구이' }, mush: { ic: '🍄', n: '버섯 구이' }, stew: { ic: '🍲', n: '모듬 구이' } };
+function dishOf(c) { if (!c.dish) c.dish = { roast: 0, mush: 0, stew: 0 }; if (c.vigor == null) c.vigor = 0; return c.dish; }
+function cookKind(p) { const m = (p.loot && p.loot.meat) || 0, u = (p.gather && p.gather.mush) || 0; return m > 0 && u > 0 ? 'stew' : m > 0 ? 'roast' : u > 0 ? 'mush' : null; }
+function cookIt(p) {
+  const k = cookKind(p); if (!k) return null; const d = dishOf(cbOf(p));
+  if (k === 'stew' || k === 'roast') p.loot.meat--; if (k === 'stew' || k === 'mush') p.gather.mush--; d[k]++; fxNum(p.x, p.y - 56, DISH[k].ic + ' ' + DISH[k].n + ' 완성!', '#ffd9a0'); UI.emit('hud'); return k;
+}
+function eatDish(p, k) {
+  const c = cbOf(p), d = dishOf(c); if (!d[k] || c.hp <= 0) return false; const mx = pHpMax(p);
+  if (k === 'roast' && c.hp >= mx) { fxNum(p.x, p.y - 56, '배가 불러요', '#fff'); return false; }
+  d[k]--; if (k !== 'mush') c.hp = Math.min(mx, c.hp + (k === 'stew' ? mx : 2)); if (k !== 'roast') { c.vigor = k === 'stew' ? 60 : 45; c.sta = 100; c.staLock = 0; }
+  fxNum(p.x, p.y - 56, k === 'roast' ? '🍖 +2' : k === 'mush' ? '🍄 활기!' : '🍲 힘이 솟아요!', '#9be37a'); return true;
 }
 /* ---------- 플레이어 행동 ---------- */
 function cbAttack(p) {
@@ -158,6 +183,7 @@ function cbFaint(p, c) { c.stunT = 2.4; c.guard = false; c.rollT = 0; UI.toast('
 function cbWake(p, c) { GSM.dispatch('RESCUE', { slot: p.id }); c.hp = pHpMax(p); c.stunT = 0; c.inv = 1.5; UI.emit('hud'); }
 function cbFoeDown(p, f) {
   f.dead = 1.1; f.st = 'down'; fxNum(f.x, f.y - 52, '물러났다!', '#ffe07a');
+  if (f.elite) { fxNum(f.x, f.y - 90, '⭐ ' + f.nm + ' 물리침!', '#ffd24a'); for (let q = 0; q < 2; q++) GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk }); CB.apples.push({ x: f.x + 14, y: f.y, t: 0 }, { x: f.x - 14, y: f.y + 6, t: 0 }); const cc = cbOf(p); wpOf(cc); cc.wood += 3; fxNum(f.x, f.y - 108, '🪵+3 🍎🍎', '#9be37a'); }
   const rw = GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk }); if (rw && rw.loot) fxNum(f.x, f.y - 70, '🟫+' + rw.loot.hide + (rw.loot.meat ? ' 🥩+' + rw.loot.meat : ''), '#ffe9a0');
   const camp = f.camp; if (camp && !camp.claimed && camp.foes.every(function (q) { return q.dead || q.hp <= 0; })) { camp.cleared = true; camp.claimed = true; zeldaAmmo(p, 8); camp.reAt = S.t + 240; const r = GSM.dispatch('CAMP_CLEAR', { slot: p.id }); if (r) UI.toast('🏕️ ' + FACS[camp.fac].n + ' 야영지를 정리했어요! 엽전 +' + r.coin + (r.title ? ' · 칭호 「' + r.title + '」' : '')); }
 }
@@ -205,8 +231,8 @@ function combatUpdate(dt0) {
         if (f.type === 'archer') { CB.arrows.push({ x: f.x, y: f.y - 18, vx: f.aim.x * 330, vy: f.aim.y * 330, t: 0, f: f }); f.cd = 1.8; }
         else {
           const dx2 = p.x - f.x, dy2 = p.y - f.y, d2 = Math.hypot(dx2, dy2) || 1;
-          if (f.type === 'brute') { if (d2 < T0.rng + 10) cbHurt(p, f, T0.dmg, f.x, f.y, true); CB.shake = 8; CB.fx.push({ k: 'ring', x: f.x, y: f.y, t: 0 }); }
-          else { const ang = Math.atan2(dy2, dx2), aa = Math.atan2(f.aim.y, f.aim.x); let da = Math.abs(ang - aa); if (da > Math.PI) da = 6.283 - da; if (d2 < T0.rng + 12 && da < T0.cone + 0.2) cbHurt(p, f, T0.dmg, f.x, f.y, true); }
+          if (f.type === 'brute') { if (d2 < T0.rng + 10) cbHurt(p, f, T0.dmg + (f.dm || 0), f.x, f.y, true); CB.shake = 8; CB.fx.push({ k: 'ring', x: f.x, y: f.y, t: 0 }); }
+          else { const ang = Math.atan2(dy2, dx2), aa = Math.atan2(f.aim.y, f.aim.x); let da = Math.abs(ang - aa); if (da > Math.PI) da = 6.283 - da; if (d2 < T0.rng + 12 && da < T0.cone + 0.2) cbHurt(p, f, T0.dmg + (f.dm || 0), f.x, f.y, true); }
           zeldaFoeBarrel(f, T0); f.cd = f.type === 'brute' ? 2.2 : 1.3;
         }
         f.st = 'rec'; f.t = 0;

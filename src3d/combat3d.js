@@ -96,7 +96,7 @@ function foesUpdate(dt) {
   CB.foes.forEach(function (f) {
     if (f.dead < 0) return; const x = f.x / TS, z = f.y / TS, d = Math.hypot(x - G3.x, z - G3.z); if (d > 55) return;
     let o = FOE3.get(f);
-    if (!o) { if (cnt >= 34) return; o = f.type === 'dummy' ? mkDummy() : f.type === 'rider' ? mkFoeRider(f) : (CBT.FTYPE[f.type] && CBT.FTYPE[f.type].beast ? mkFoeBeast(f) : mkFoeHuman(f)); if (!o) return; o.g.position.set(x, hgt(x, z), z); o.px = f.x; o.pz = f.y; cbRoot.add(o.g); if (o.kind !== 'dummy') mkTele(f, o); FOE3.set(f, o); cnt++; }
+    if (!o) { if (cnt >= 34) return; o = f.type === 'dummy' ? mkDummy() : f.type === 'rider' ? mkFoeRider(f) : (CBT.FTYPE[f.type] && CBT.FTYPE[f.type].beast ? mkFoeBeast(f) : mkFoeHuman(f)); if (!o) return; o.g.position.set(x, hgt(x, z), z); o.px = f.x; o.pz = f.y; cbRoot.add(o.g); if (o.kind !== 'dummy') mkTele(f, o); if (f.elite) { o.g.scale.multiplyScalar(1.3); if (o.J && o.J.head) { const cr = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 5, 10), mkToon(0xffc93a, 0x6a4a00)); cr.rotation.x = Math.PI / 2; cr.position.set(0, 0.46, 0); o.J.head.add(cr); } } FOE3.set(f, o); cnt++; }
     seen.add(f);
     const gy = Math.max(hgt(x, z), WATER_Y - 0.5), dx = f.x - o.px, dz = f.y - o.pz, mv = Math.hypot(dx, dz) / TS; o.px = f.x; o.pz = f.y;
     o.v += ((mv / Math.max(dt, 0.001)) - o.v) * Math.min(1, dt * 8); o.g.position.set(x, gy, z);
@@ -180,8 +180,8 @@ function fxUpdate(dt) {
 const tagEls = []; for (let i = 0; i < 6; i++) { const e = document.createElement('div'); e.className = 'ftag'; e.innerHTML = '<i></i>'; e.style.display = 'none'; fxFloat.appendChild(e); tagEls.push(e); }
 function tagsUpdate() {
   let n = 0; FOE3.forEach(function (o, f) {
-    if (n >= 6 || f.type === 'dummy' || f.dead || f.hp >= f.hpMax) return; const x = f.x / TS, z = f.y / TS; SAYV.set(x, hgt(x, z) + (o.kind === 'beast' ? 1.7 : 2.4) * (FTYPEv(f).size || 1), z).project(camera); if (SAYV.z > 1) return;
-    const e = tagEls[n++]; e.style.display = 'block'; e.style.left = ((SAYV.x * 0.5 + 0.5) * innerWidth) + 'px'; e.style.top = ((-SAYV.y * 0.5 + 0.5) * innerHeight) + 'px'; e.firstChild.style.width = Math.max(0, f.hp / f.hpMax * 100) + '%';
+    if (n >= 6 || f.type === 'dummy' || f.dead || (f.hp >= f.hpMax && !f.elite)) return; const x = f.x / TS, z = f.y / TS; SAYV.set(x, hgt(x, z) + (o.kind === 'beast' ? 1.7 : 2.4) * (FTYPEv(f).size || 1), z).project(camera); if (SAYV.z > 1) return;
+    const e = tagEls[n++]; e.style.display = 'block'; e.style.left = ((SAYV.x * 0.5 + 0.5) * innerWidth) + 'px'; e.style.top = ((-SAYV.y * 0.5 + 0.5) * innerHeight) + 'px'; e.firstChild.style.width = Math.max(0, f.hp / f.hpMax * 100) + '%'; if (f.elite) e.setAttribute('data-n', '⭐ ' + f.nm); else e.removeAttribute('data-n');
   });
   for (let i = n; i < 6; i++) tagEls[i].style.display = 'none';
 }
