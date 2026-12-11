@@ -261,3 +261,9 @@
 - 돌 충돌: 크기 1.0 미만의 작은 돌은 넘어 가고(`rockHit`), 큰 돌 반경은 0.58×크기로 줄임 → 돌 밭에서 걸리는 일 감소.
 - 콘솔 경고 `THREE.Material: parameter 'blending' has value of undefined`: three-lite 퍼사드에 없는 상수(`THREE.NormalBlending`)를 썼기 때문. 숫자 1로 대체. 새 THREE 상수를 쓰기 전에 퍼사드 내보내기를 확인하고, 테스트는 console warning도 수집한다.
 - [Lessons Learned] 사용자 영상 아래쪽에 콘솔이 보이면 거기에 경고가 있는지 먼저 읽는다. 촘촘히 박힌 장애물은 이동 감각을 가장 크게 해친다.
+
+## 길 뚫기 + 🧭 길 안내 (2026-12-11)
+- world.js: addRoad 성공 시에만 adj 기록 → 떨어진 마을 무리를 가장 가까운 쌍부터 이어 붙임(실패 시 다음 쌍).
+- world3d.js `ROADZ`: 길 ±2칸 + 마을 ±9×8칸은 돌·덤불 없음(렌더·rockHit·nearestRock·nearestBush 모두 `roadClear`).
+- 🧭 메뉴 `__guide()` → `G3.auto`(findPath 웨이포인트 자동 걷기, 조이스틱 m>0.15면 취소, 1.6초 막히면 다음 점).
+- [Lessons Learned] 장애물 규칙은 렌더·충돌·상호작용 세 곳에 같은 함수로 적용할 것 / 길 생성은 "성공한 연결"만 센다(실패도 센 edges 금지) / 시험 BFS 반경이 좁으면 거짓 음성이 난다(findPath로 확인).

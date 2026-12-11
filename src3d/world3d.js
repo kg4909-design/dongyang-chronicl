@@ -3,6 +3,14 @@
    태블릿에서 가볍게: 조각 2단계 자세함 + 가장자리 치마(틈 방지) + 먼 곳은 안개 + 나무·집·풀은 한꺼번에 그리기(인스턴싱). */
 const CS = 32, NCX = Math.ceil(GW / CS), NCZ = Math.ceil(GH / CS), VW = GW + 1, VH = GH + 1;
 const HV = new Float32Array(VW * VH), TREEN = new Uint8Array(GW * GH);
+/* 길 주변과 마을 둘레는 돌·덤불을 치워 걸림 없이 다니게 한다(BotW처럼 길 자체는 막힘이 없게) */
+const ROADZ = new Uint8Array(GW * GH);
+(function () {
+  for (let ty = 0; ty < GH; ty++) for (let tx = 0; tx < GW; tx++) { const c = terr[ty * GW + tx]; if (c !== T.ROAD && c !== T.BRIDGE) continue; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = tx + dx, y = ty + dy; if (x >= 0 && y >= 0 && x < GW && y < GH) ROADZ[y * GW + x] = 1; } }
+  NODES.forEach(function (n) { if (n.t !== 'town') return; const c = tileOf(n); for (let dy = -7; dy <= 8; dy++) for (let dx = -9; dx <= 9; dx++) { const x = c.cx + dx, y = c.cy + dy; if (x >= 0 && y >= 0 && x < GW && y < GH) ROADZ[y * GW + x] = 1; } });
+})();
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function roadClear(x, z) { const tx = Math.floor(x), tz = Math.floor(z); return tx >= 0 && tz >= 0 && tx < GW && tz < GH && ROADZ[tz * GW + tx] === 1; }
 function tileT(tx, tz) { return tx < 0 || tz < 0 || tx >= GW || tz >= GH ? T.DEEP : terr[tz * GW + tx]; }
 function isWater(t) { return t === T.DEEP || t === T.SHAL || t === T.RIVY || t === T.RIVB; }
 function tgtH(t) { return t === T.DEEP ? -1.6 : t === T.SHAL ? -0.55 : t === T.RIVY || t === T.RIVB ? -0.4 : 0; }

@@ -41,7 +41,7 @@ const ROCKHP = new Map(), ROCKCD = new Map();
 function nearestRock(R) {
   const sp2 = 1.3, fx = Math.sin(G3.face), fz = Math.cos(G3.face); let best = null, bd = R; const i0 = Math.floor((G3.x - R) / sp2) - 1, i1 = Math.floor((G3.x + R) / sp2) + 1, j0 = Math.floor((G3.z - R) / sp2) - 1, j1 = Math.floor((G3.z + R) / sp2) + 1;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    if (hash2(i, j, 71) >= 0.1) continue; const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, tt = tileT(Math.floor(rx), Math.floor(rz)); if (tt !== T.GRASS && tt !== T.SAND) continue;
+    if (hash2(i, j, 71) >= 0.1) continue; const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, tt = tileT(Math.floor(rx), Math.floor(rz)); if (roadClear(rx, rz)) continue; if (tt !== T.GRASS && tt !== T.SAND) continue;
     const h = hgt(rx, rz); if (h < 0.02 || h > 6) continue; const sc = 0.8 + hash2(i, j, 75) * 1.0, ex = rx - G3.x, ez = rz - G3.z, d = Math.hypot(ex, ez) - 0.66 * sc;
     if (d < bd && (d < 0.5 || (ex * fx + ez * fz) / Math.hypot(ex, ez) > 0.3)) { bd = d; best = { i: i, j: j, x: rx, z: rz, sc: sc }; } }
   return best;
@@ -66,7 +66,7 @@ const BCD = 90;
 function nearestBush(R) {
   const sp2 = 1.3, fx = Math.sin(G3.face), fz = Math.cos(G3.face); let best = null, bd = R; const i0 = Math.floor((G3.x - R) / sp2) - 1, i1 = Math.floor((G3.x + R) / sp2) + 1, j0 = Math.floor((G3.z - R) / sp2) - 1, j1 = Math.floor((G3.z + R) / sp2) + 1;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const r = hash2(i, j, 71); if (r < 0.1 || r >= 0.17 || BU.cut.get(i + ',' + j) > G3.t) continue; const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, tx = Math.floor(rx), tz = Math.floor(rz); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] !== 0) continue;
+    const r = hash2(i, j, 71); if (r < 0.1 || r >= 0.17 || BU.cut.get(i + ',' + j) > G3.t) continue; const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2; if (roadClear(rx, rz)) continue; const  tx = Math.floor(rx), tz = Math.floor(rz); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] !== 0) continue;
     const h = hgt(rx, rz); if (h < 0.02 || h > 6) continue; const ex = rx - G3.x, ez = rz - G3.z, d = Math.hypot(ex, ez) - 0.5;
     if (d < bd && (d < 0.5 || (ex * fx + ez * fz) / Math.hypot(ex, ez) > 0.3)) { bd = d; best = { i: i, j: j, x: rx, z: rz }; } }
   return best;

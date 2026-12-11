@@ -184,15 +184,26 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
   });
   // 길: 가까운 마을끼리 이어요(걸어서 갈 수 있을 때만)
   const edges = {}; const pts = NODES.slice();
+  const adj = {};
   function addRoad(a, b) {
     const key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (edges[key]) return; edges[key] = 1;
     const ca = tileOf(a), cb = tileOf(b); const path = pathTiles(ca.cx, ca.cy + 2, cb.cx, cb.cy + 2, true); if (!path) return;
+    (adj[a.id] = adj[a.id] || []).push(b.id); (adj[b.id] = adj[b.id] || []).push(a.id);
     path.forEach(function (id) { const c = terr[id]; if (c === T.GRASS || c === T.SAND) terr[id] = T.ROAD; else if (c === T.RIVY || c === T.RIVB) terr[id] = T.BRIDGE; });
   }
   pts.forEach(function (a) {
     const near = pts.filter(function (b) { return b !== a; }).sort(function (p, q) { return Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y); });
     let made = 0; for (let i = 0; i < near.length && made < 2; i++) { if (Math.hypot(near[i].x - a.x, near[i].y - a.y) > 3700) break; const before = Object.keys(edges).length; addRoad(a, near[i]); if (Object.keys(edges).length > before) made++; }
   });
+  /* 어떤 마을에서 출발해도 모든 마을로 길이 이어지게: 떨어진 무리를 가장 가까운 쌍부터 이어 붙인다(걸어서 갈 수 있을 때만) */
+  for (let guard = 0; guard < 60; guard++) {
+    const comp = {}; let nc = 0; pts.forEach(function (n) { if (comp[n.id] != null) return; const st = [n.id]; comp[n.id] = nc; while (st.length) { const u = st.pop(); (adj[u] || []).forEach(function (v) { if (comp[v] == null) { comp[v] = nc; st.push(v); } }); } nc++; });
+    if (nc <= 1) break; const pairs = [];
+    pts.forEach(function (p) { pts.forEach(function (q) { if (comp[p.id] < comp[q.id]) pairs.push([Math.hypot(p.x - q.x, p.y - q.y), p, q]); }); });
+    pairs.sort(function (u, v) { return u[0] - v[0]; }); let did = false;
+    for (let i = 0; i < pairs.length && i < 40; i++) { const before = (adj[pairs[i][1].id] || []).length; addRoad(pairs[i][1], pairs[i][2]); if ((adj[pairs[i][1].id] || []).length > before) { did = true; break; } }
+    if (!did) break;
+  }
   RUINZ.forEach(function (r) { const nn = NODEMAP[r.near], c = tileOf(nn); const path = pathTiles(c.cx, c.cy + 2, r.tx, r.ty + 2, true); if (path) path.forEach(function (id) { const t = terr[id]; if (t === T.GRASS || t === T.SAND) terr[id] = T.ROAD; else if (t === T.RIVY || t === T.RIVB) terr[id] = T.BRIDGE; }); });
   // 숲(길·마을 주변은 비워요)
   const nearRoad = function (tx, ty, r) { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (!inB(tx + dx, ty + dy)) continue; const c = terr[(ty + dy) * GW + tx + dx]; if (c === T.ROAD || c === T.BRIDGE) return true; } return false; };

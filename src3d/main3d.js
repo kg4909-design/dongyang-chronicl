@@ -102,7 +102,7 @@ function refreshGrass(px, pz, R) {
   if (ST.on) { let nf = 0, nk = 0, nk2 = 0, nkl = 0, nmu = 0; const nbu = [0, 0, 0]; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
     for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const r = hash2(i, j, 71); if (r > 0.5) continue; const x = (i + hash2(i, j, 72)) * sp2, z = (j + hash2(i, j, 73)) * sp2; if (Math.hypot(x - px, z - pz) > R || !inView(x, z, 6)) continue; const tx = Math.floor(x), tz = Math.floor(z); const tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(x, z); if (h < 0.02 || h > 6) continue;
       if (MU.m && mushAt(i, j) && !(MU.picked.get(i + ',' + j) > G3.t) && nmu < 399) { dm.position.set(x, h - 0.02, z); dm.rotation.set(0, hash2(i, j, 79) * 6.28, 0); const ms = 0.7 + hash2(i, j, 80) * 0.5; dm.scale.set(ms, ms, ms); dm.updateMatrix(); MU.m.setMatrixAt(nmu++, dm.matrix); }
-      const big = r < 0.1; dm.position.set(x, h - 0.03, z); dm.rotation.set(0, hash2(i, j, 74) * 6.28, 0); const s = big ? 0.8 + hash2(i, j, 75) * 1.0 : 0.9 + hash2(i, j, 75) * 0.5; dm.scale.set(s, big ? s * 0.8 : s, s); dm.updateMatrix();
+      if (r < 0.17 && roadClear(x, z)) continue; const big = r < 0.1; dm.position.set(x, h - 0.03, z); dm.rotation.set(0, hash2(i, j, 74) * 6.28, 0); const s = big ? 0.8 + hash2(i, j, 75) * 1.0 : 0.9 + hash2(i, j, 75) * 0.5; dm.scale.set(s, big ? s * 0.8 : s, s); dm.updateMatrix();
       if (big && nk < 699) { if (Math.hypot(x - px, z - pz) > (G3.lod || 26) * 0.4) ST.rock_lo.setMatrixAt(nkl++, dm.matrix); else ST.rock.setMatrixAt(nk2++, dm.matrix); nk++; } else if (!big && r < 0.17 && tt === T.GRASS && TREEN[tz * GW + tx] === 0 && ST.bush && !(BU.cut.get(i + ',' + j) > G3.t)) { const bk = Math.floor(hash2(i, j, 76) * 3), bs = s * 1.7; if (nbu[bk] < 499) { dm.scale.set(bs, bs * (0.9 + hash2(i, j, 77) * 0.3), bs); dm.updateMatrix(); ST.bush[bk].setMatrixAt(nbu[bk]++, dm.matrix); } } else if (!big && tt === T.GRASS && nf < 1499 && TREEN[tz * GW + tx] === 0) { ST.flowers.setMatrixAt(nf++, dm.matrix); } }
     ST.bush.forEach(function (m, q) { m.count = nbu[q]; m.instanceMatrix.needsUpdate = true; }); ST.rock.count = nk2; ST.rock_lo.count = nkl; ST.rock_lo.instanceMatrix.needsUpdate = true; ST.flowers.count = nf; if (MU.m) { MU.m.count = nmu; MU.m.instanceMatrix.needsUpdate = true; } ST.rock.instanceMatrix.needsUpdate = true; ST.flowers.instanceMatrix.needsUpdate = true; }
   if (KG.on) { KG.m1.count = n - n2; KG.m2.count = n2; [KG.m1, KG.m2].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); } else { grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true; }
@@ -309,6 +309,15 @@ function autoAdjust(dt) {   // 느리면 해상도·먼 거리를 줄이고, 여
   if (slowT > 1.2) { slowT = 0; if (G3.autoLvl !== 'low') { G3.autoLvl = 'low'; applyQ('auto'); } else if (G3.pr > 0.75 && !G3.prFix) setPR(G3.pr - 0.1); } /* 먼 거리·풀을 먼저 줄이고, 해상도는 마지막에 조금만 */
   if (fastT > 4) { fastT = 0; if (G3.autoLvl === 'low') { G3.autoLvl = 'mid'; applyQ('auto'); } else if (G3.pr < G3.maxPr && !G3.prFix) setPR(G3.pr + 0.1); }
 }
+/* 🧭 길 안내: 가장 가까운 마을(이미 거기 있으면 그다음 마을)까지 길을 따라 자동 이동 */
+let guideSkip = 0;
+function guideToTown() {
+  if (!DY || INS.on) return; const px = G3.x * TS, py = G3.z * TS, ts = NODES.filter(function (n) { return n.t === 'town'; }).sort(function (a, b) { return Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py); });
+  if (!ts.length) return; let k = Math.hypot(ts[0].x - px, ts[0].y - py) < 8 * TS ? 1 : 0; k = Math.min(ts.length - 1, k + guideSkip % Math.max(1, ts.length - k)); guideSkip++;
+  const n = ts[k], pts = findPath(px, py, n.x, n.y + 2 * TS); if (!pts || !pts.length) { DY.UI.toast('🧭 갈 수 있는 길을 못 찾았어요'); return; }
+  G3.auto = { pts: pts, i: 0, st: 0 }; DY.UI.toast('🧭 ' + (n.n && n.n[DY.S.era] ? n.n[DY.S.era] : '마을') + '(으)로 길 안내 중 · 조이스틱을 움직이면 멈춰요');
+}
+window.__guide = guideToTown;
 window.__menu3d = { apply: function (c) {
   G3.prFix = c.pr || 0; G3.sens = c.sens || 1; G3.snd = c.snd == null ? 1 : c.snd; if (c.cam != null && c.cam !== G3.camSet) { G3.camSet = c.cam; const P = [[0.46, 8], [0.32, 6.6], [0.2, 5.6]][c.cam] || [0.32, 6.6]; G3.pitch = P[0]; G3.dist = P[1]; } const f = $('fps'); if (f) f.style.visibility = c.fps ? '' : 'hidden';
   if (c.q !== G3.q) applyQ(c.q); else if (G3.prFix) setPR(G3.prFix); else if (G3.q !== 'auto') setPR(G3.maxPr);
@@ -422,7 +431,7 @@ function rockHit(x, z, pad) {
     const r = hash2(i, j, 71); if (r >= 0.1) continue;
     const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, dx = x - rx, dz = z - rz; if (dx > 2.4 || dx < -2.4 || dz > 2.4 || dz < -2.4) continue;
     const tx = Math.floor(rx), tz = Math.floor(rz), tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(rx, rz); if (h < 0.02 || h > 6) continue;
-    const sc = 0.8 + hash2(i, j, 75) * 1.0; if (sc < 1.0) continue; const rad = 0.58 * sc + (pad || 0); if (dx * dx + dz * dz < rad * rad) return true;   /* 작은 돌은 그냥 넘어 가요(걸려서 멈추지 않게) */
+    const sc = 0.8 + hash2(i, j, 75) * 1.0; if (sc < 1.0 || roadClear(rx, rz)) continue; const rad = 0.58 * sc + (pad || 0); if (dx * dx + dz * dz < rad * rad) return true;   /* 작은 돌은 그냥 넘어 가요(걸려서 멈추지 않게) */
   }
   return false;
 }
@@ -475,6 +484,13 @@ function step(dt) {
   if (k.w || k.arrowup) jz -= 1; if (k.s || k.arrowdown) jz += 1; if (k.a || k.arrowleft) jx -= 1; if (k.d || k.arrowright) jx += 1; if (k.q) G3.yaw += dt * 1.6; if (k.e) G3.yaw -= dt * 1.6;
   let m = Math.hypot(jx, jz); if (m > 1) { jx /= m; jz /= m; m = 1; }
   const s = Math.sin(G3.yaw), c = Math.cos(G3.yaw); let wx = (-s) * (-jz) + c * jx, wz = (-c) * (-jz) + (-s) * jx;   // 앞=(-sin,-cos), 오른쪽=(cos,-sin)
+  if (G3.auto) {   /* 🧭 길 안내: 조이스틱·키를 건드리면 멈추고, 아니면 길을 따라 자동으로 걷는다 */
+    const A = G3.auto; if (m > 0.15 || G3.dead || INS.on || (DY && DY.M.open)) { if (m > 0.15) { G3.auto = null; if (DY) DY.UI.toast('🧭 길 안내를 멈췄어요'); } } else {
+      const q = A.pts[A.i], ex = q.x / TS - G3.x, ez = q.y / TS - G3.z, ed = Math.hypot(ex, ez);
+      if (ed < 0.9) { A.i++; if (A.i >= A.pts.length) { G3.auto = null; if (DY) DY.UI.toast('🧭 도착했어요!'); } }
+      else { wx = ex / ed; wz = ez / ed; m = 1; A.st = (G3.stuck != null && G3.stuck < 0.3) ? (A.st || 0) + dt : 0; if (A.st > 1.6) { A.st = 0; A.i = Math.min(A.pts.length - 1, A.i + 1); } }
+    }
+  }
   const dep = depthAt(G3.x, G3.z), wadeNow = dep > 0.12, swimNow = dep > 1.0; G3.wade += ((wadeNow ? 1 : 0) - G3.wade) * Math.min(1, dt * 6); G3.swim += ((swimNow ? 1 : 0) - G3.swim) * Math.min(1, dt * 6);
   const ccg = DY && DY.human().cb, okJ = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open) && G3.swim < 0.5;
   if (G3.jumpEdge) { G3.jumpEdge = false; if (okJ && G3.climb) { G3.climb = false; G3.air = true; G3.vy = 6.2; G3.glide = false; G3.vx = -Math.sin(G3.face) * 3.2; G3.vz = -Math.cos(G3.face) * 3.2; } else if (okJ) { if (!G3.air) { G3.air = true; G3.vy = 8.6; G3.glide = false; } else if (!G3.glide) { if (ccg && ccg.sta > 8 && !(ccg.staLock > 0)) { G3.glide = true; G3.vy = Math.max(G3.vy, 0); } else if (ccg) ccg.staFlash = 0.6; } else G3.glide = false; } }
@@ -545,7 +561,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { get HJ() { return HJ; }, get MU() { return MU; }, get mushAt() { return mushAt; }, get mineRock() { return mineRock; }, get phSpawn() { return phSpawn; }, get PH() { return PH; }, get ROCKHP() { return ROCKHP; }, get ROCKCD() { return ROCKCD; }, nearestRock: nearestRock, rockHit: rockHit, walk3: walk3, HMESH: HMESH, OUTFIT: OUTFIT, setOutfit: setOutfit, HM: HM, STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { get terr() { return terr; }, get GW() { return GW; }, get GH() { return GH; }, get HJ() { return HJ; }, get MU() { return MU; }, get mushAt() { return mushAt; }, get mineRock() { return mineRock; }, get phSpawn() { return phSpawn; }, get PH() { return PH; }, get ROCKHP() { return ROCKHP; }, get ROCKCD() { return ROCKCD; }, nearestRock: nearestRock, rockHit: rockHit, walk3: walk3, HMESH: HMESH, OUTFIT: OUTFIT, setOutfit: setOutfit, HM: HM, STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */
