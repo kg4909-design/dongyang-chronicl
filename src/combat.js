@@ -94,24 +94,40 @@ function cbSpawn(camp, rng) {
 function fxNum(x, y, txt, col) { CB.fx.push({ k: 'num', x: x, y: y, txt: txt, col: col || '#fff', t: 0 }); }
 function fxSpark(x, y, col) { for (let i = 0; i < 6; i++) { const a = Math.random() * 6.28; CB.fx.push({ k: 'sp', x: x, y: y, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90 - 30, col: col || '#fff7c0', t: 0 }); } }
 
+/* ---------- 무기 내구도 (칼·도끼): 맞힐 때마다 닳고, 0이면 부러져요. 마을에서 목재로 고쳐요 ---------- */
+const WPN = { sword: { n: '청동 칼', max: 40, ic: '🗡️' }, axe: { n: '돌도끼', max: 30, ic: '🪓' } };
+function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
+function wpPick(c, tree) { const w = wpOf(c); if (tree) return w.axe > 0 ? 'axe' : (w.sword > 0 ? 'sword' : null); return w.sword > 0 ? 'sword' : (w.axe > 0 ? 'axe' : null); }
+function wpWear(p, c, key, n) {
+  if (!key) return; const w = wpOf(c), b = w[key]; w[key] = Math.max(0, b - n); c.wuse = key;
+  if (b > 0 && w[key] === 0) { fxNum(p.x, p.y - 64, '💥 ' + WPN[key].n + ' 부러짐!', '#ffb04a'); CB.shake = Math.max(CB.shake, 8); say(p, WPN[key].n + '가 부러졌어요! 마을에서 목재로 고칠 수 있어요'); }
+  else if (b > 6 && w[key] <= 6) fxNum(p.x, p.y - 64, '⚠️ ' + WPN[key].n + ' 곧 부러져요', '#ffd24a');
+}
+function wpRepairCost(c) { const w = wpOf(c); let cost = 0; Object.keys(WPN).forEach(function (k) { if (w[k] < WPN[k].max) cost += w[k] <= 0 ? 3 : 1; }); return cost; }
+function wpRepair(p) {
+  const c = cbOf(p), w = wpOf(c); let used = 0; const fixed = [];
+  Object.keys(WPN).forEach(function (k) { if (w[k] >= WPN[k].max) return; const cost = w[k] <= 0 ? 3 : 1; if (c.wood - used >= cost) { used += cost; w[k] = WPN[k].max; fixed.push(WPN[k].n); } });
+  if (!fixed.length) { say(p, '목재가 모자라요. 나무를 베어 모아 와요'); return false; }
+  c.wood -= used; fxNum(p.x, p.y - 56, '🔨 수리 완료', '#9be37a'); say(p, fixed.join('·') + ' 수리 완료! (목재 ' + used + ')'); return true;
+}
 /* ---------- 플레이어 행동 ---------- */
 function cbAttack(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return; c.menu = 0;
   c.combo = c.comboT > 0 ? c.combo + 1 : 1; if (c.combo > 3) c.combo = 1; c.comboT = 0.7; c.atkT = c.combo === 3 ? 0.42 : 0.3; c.swing = c.atkT; c.fight = 7;
-  const mu = p.stats.mu || 0, dmg = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
-  c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3 };
+  const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
+  c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3, wk: wk };
   zeldaRush(p, c);
 }
 function cbDoSwing(p, c) {
-  const pd = c.pend; c.pend = null; if (!pd) return; let any = false;
+  const pd = c.pend; c.pend = null; if (!pd) return; let any = false, real = false;
   CB.foes.forEach(function (f) {
     if (f.dead || f.type === 'dummy' && false) return; const dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy); if (d > pd.range + 14 * FTYPE[f.type].size) return;
     const ang = Math.atan2(dy, dx), aa = Math.atan2(c.aim.y, c.aim.x); let da = Math.abs(ang - aa); if (da > Math.PI) da = 6.283 - da; if (da > pd.half && d > 26) return;
-    any = true; f.hp -= pd.dmg; f.flash = 0.18; f.wob = 0.3; fxNum(f.x, f.y - 40, '' + pd.dmg, pd.c3 ? '#ffd24a' : '#fff'); fxSpark(f.x, f.y - 20);
+    any = true; if (f.type !== 'dummy') real = true; f.hp -= pd.dmg; f.flash = 0.18; f.wob = 0.3; fxNum(f.x, f.y - 40, '' + pd.dmg, pd.c3 ? '#ffd24a' : '#fff'); fxSpark(f.x, f.y - 20);
     if (f.type !== 'dummy') { const k = pd.c3 ? 46 : 26; f.kvx = dx / (d || 1) * k / 0.15; f.kvy = dy / (d || 1) * k / 0.15; f.kt = 0.15; f.stag = Math.max(f.stag, pd.c3 ? 0.7 : 0.25); if (f.st === 'wind') { f.st = 'chase'; f.t = 0; } if (f.st === 'idle' || f.st === 'return') f.st = 'chase'; }
     if (f.hp <= 0 && f.type !== 'dummy') cbFoeDown(p, f);
   });
-  CB.shake = Math.max(CB.shake, any ? 4 : 0); if (any) CB.stop = 0.05;
+  CB.shake = Math.max(CB.shake, any ? 4 : 0); if (any) CB.stop = 0.05; if (real && pd.wk) wpWear(p, c, pd.wk, pd.c3 ? 2 : 1);
   zeldaBarrelsSwing(p, c, pd); zeldaGrass(p, c);
   CB.fx.push({ k: 'slash', x: p.x, y: p.y - 16, a: Math.atan2(c.aim.y, c.aim.x), r: pd.range, half: pd.half, t: 0, big: pd.c3 });
 }

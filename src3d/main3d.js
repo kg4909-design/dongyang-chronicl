@@ -419,7 +419,7 @@ function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = 
 let last = performance.now(), mmT = 0;
 function frame(now) { try { frame0(now); } catch (e) { showErr('프레임 오류: ' + (e && e.message) + ' | ' + String(e && e.stack).split('\n').slice(0, 2).join(' / ').slice(0, 220)); requestAnimationFrame(frame); } }
 function frame0(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { step(dt); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
@@ -435,7 +435,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { TREES: TREES, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */

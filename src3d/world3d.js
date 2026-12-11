@@ -6,7 +6,7 @@ const HV = new Float32Array(VW * VH), TREEN = new Uint8Array(GW * GH);
 function tileT(tx, tz) { return tx < 0 || tz < 0 || tx >= GW || tz >= GH ? T.DEEP : terr[tz * GW + tx]; }
 function isWater(t) { return t === T.DEEP || t === T.SHAL || t === T.RIVY || t === T.RIVB; }
 function tgtH(t) { return t === T.DEEP ? -1.6 : t === T.SHAL ? -0.55 : t === T.RIVY || t === T.RIVB ? -0.4 : 0; }
-const TREES = [], BUILD = [], PEAKS = [];
+const TREES = [], BUILD = [], PEAKS = [], BRG = new Map();   // BRG: 쓰러진 통나무 다리(칸 번호 → 높이)
 (function buildHeights(onP) {
   WOBJ.forEach(function (o) { if (o.k === 'tree') { TREES.push(o); const tx = Math.floor(o.x / TS), tz = Math.floor((o.y - 1) / TS); if (tx >= 0 && tz >= 0 && tx < GW && tz < GH && TREEN[tz * GW + tx] < 9) TREEN[tz * GW + tx]++; } else if (o.k === 'mtn') PEAKS.push({ x: o.x / TS - 0.2, z: o.y / TS - 0.7, h: 6.5, r: 2.5 }); else if (o.k === 'baekdu') PEAKS.push({ x: o.x / TS, z: o.y / TS + 0.5, h: 15, r: 6.5 }); else if (o.k === 'house' || o.k === 'main' || o.k === 'gate') BUILD.push(o); });
   const flat = new Float32Array(VW * VH).fill(1);   // 마을 둘레는 평평하게
@@ -24,7 +24,9 @@ const TREES = [], BUILD = [], PEAKS = [];
 })();
 function hgt(x, z) {   // 3D 좌표의 땅 높이(쌍선형)
   x = Math.max(0, Math.min(GW - 0.001, x)); z = Math.max(0, Math.min(GH - 0.001, z)); const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, a = HV[j * VW + i], b = HV[j * VW + i + 1], c = HV[(j + 1) * VW + i], d = HV[(j + 1) * VW + i + 1];
-  return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+  const r = (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+  if (BRG.size) { const bh = BRG.get(j * GW + i); if (bh !== undefined && bh > r) return bh; }
+  return r;
 }
 function hv(i, j) { i = i < 0 ? 0 : i > GW ? GW : i; j = j < 0 ? 0 : j > GH ? GH : j; return HV[j * VW + i]; }
 /* ---------- 땅 색 ---------- */
