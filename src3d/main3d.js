@@ -310,7 +310,7 @@ function autoAdjust(dt) {   // 느리면 해상도·먼 거리를 줄이고, 여
   if (fastT > 4) { fastT = 0; if (G3.autoLvl === 'low') { G3.autoLvl = 'mid'; applyQ('auto'); } else if (G3.pr < G3.maxPr && !G3.prFix) setPR(G3.pr + 0.1); }
 }
 window.__menu3d = { apply: function (c) {
-  G3.prFix = c.pr || 0; G3.sens = c.sens || 1; if (c.cam != null && c.cam !== G3.camSet) { G3.camSet = c.cam; const P = [[0.5, 8.4], [0.42, 7.5], [0.26, 6.2]][c.cam] || [0.42, 7.5]; G3.pitch = P[0]; G3.dist = P[1]; } const f = $('fps'); if (f) f.style.visibility = c.fps ? '' : 'hidden';
+  G3.prFix = c.pr || 0; G3.sens = c.sens || 1; G3.snd = c.snd == null ? 1 : c.snd; if (c.cam != null && c.cam !== G3.camSet) { G3.camSet = c.cam; const P = [[0.5, 8.4], [0.42, 7.5], [0.26, 6.2]][c.cam] || [0.42, 7.5]; G3.pitch = P[0]; G3.dist = P[1]; } const f = $('fps'); if (f) f.style.visibility = c.fps ? '' : 'hidden';
   if (c.q !== G3.q) applyQ(c.q); else if (G3.prFix) setPR(G3.prFix); else if (G3.q !== 'auto') setPR(G3.maxPr);
   if (G3.prFix) { G3.pr = Math.min(G3.prFix, G3.maxPr); setPR(G3.pr); }
 }, char: function () { if (window.__ccOpen) window.__ccOpen(); } };
@@ -329,6 +329,8 @@ $('qBtn').addEventListener('click', function () { const o = ['auto', 'low', 'mid
     if (cid !== null) return; cid = e.pointerId; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); $('hint').style.opacity = 0; });
   canvas.addEventListener('pointermove', function (e) { if (e.pointerId === jid) { mv(e); return; } if (e.pointerId !== cid) return; rot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; });
   const cu = function (e) { if (e.pointerId === cid) cid = null; if (e.pointerId === jid) up(e); }; canvas.addEventListener('pointerup', cu); canvas.addEventListener('pointercancel', cu);
+  canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); G3.glLost = true; });
+  canvas.addEventListener('webglcontextrestored', function () { G3.glLost = false; try { applyQ('low'); } catch (er) { } });   /* 화면을 껐다 켜서 그림이 끊기면 복구하고 화질을 한 단계 낮춰요 */
   canvas.addEventListener('wheel', function (e) { G3.dist = Math.max(4, Math.min(14, G3.dist + e.deltaY * 0.01)); e.preventDefault(); }, { passive: false });
   /* 키 입력: 한글 입력 상태(ㅈㅁㄴㅇ)에서도 되도록 e.code(물리 키 위치)로 읽고, 창이 포커스를 잃거나 우클릭 메뉴가 뜨면 눌린 키를 모두 놓은 것으로 처리해요(안 그러면 계속 달려요) */
   const KC = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyQ: 'q', KeyE: 'e', KeyZ: 'z', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright' };

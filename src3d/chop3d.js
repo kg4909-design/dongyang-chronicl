@@ -47,7 +47,7 @@ function nearestRock(R) {
   return best;
 }
 function mineRock(rk, c, p) {
-  CH.mineT = 0.9; const CBt = DY.CBT, key = CBt.wpPick(c, true), px = rk.x * TS, py = rk.z * TS, id = rk.i + ',' + rk.j, now = G3.t;
+  CH.mineT = 0.9; sfx('mine'); const CBt = DY.CBT, key = CBt.wpPick(c, true), px = rk.x * TS, py = rk.z * TS, id = rk.i + ',' + rk.j, now = G3.t;
   if (!key) { fxTxt(px, py - 70, '무기가 부러져서 못 캐요 · 나무를 쳐서 가지를 구해요', '#ffb04a'); return; }
   if ((ROCKCD.get(id) || 0) > now) { fxTxt(px, py - 70, '바위가 단단해요 · 잠시 뒤에', '#cfd6dc'); return; }
   const hp = (ROCKHP.has(id) ? ROCKHP.get(id) : 4) - (key === 'axe' ? 2 : 1); CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
@@ -74,8 +74,8 @@ function nearestBush(R) {
 /* 덤불 베기: 약초(60%)·풀섬유(50%). 맨손이어도 되고, 90초 뒤 다시 자라요 */
 function cutBush(b, c, p) {
   const px = b.x * TS, py = b.z * TS; BU.cut.set(b.i + ',' + b.j, G3.t + BCD); grassAt = [-1e9, -1e9]; p.gather = p.gather || {}; c.fight = Math.max(c.fight, 2);
-  const got = []; if (Math.random() < 0.6) { if ((p.gather.herb || 0) < 9) { p.gather.herb = (p.gather.herb || 0) + 1; got.push('🌿 약초 +1'); } } if (Math.random() < 0.5) { if ((p.gather.fiber || 0) < 9) { p.gather.fiber = (p.gather.fiber || 0) + 1; got.push('🧵 풀섬유 +1'); } }
-  fxTxt(px, py - 50, got.length ? got.join(' ') : '🍃 휘익', '#cfe8a0'); DY.CBT.CB.fx.push({ k: 'dust', x: px, y: py - 6, t: 0 }); DY.UI.emit('hud');
+  sfx('bush'); const got = []; if (Math.random() < 0.6) { if ((p.gather.herb || 0) < 9) { p.gather.herb = (p.gather.herb || 0) + 1; got.push('🌿 약초 +1'); } } if (Math.random() < 0.5) { if ((p.gather.fiber || 0) < 9) { p.gather.fiber = (p.gather.fiber || 0) + 1; got.push('🧵 풀섬유 +1'); } }
+  fxTxt(px, py - 50, got.length ? got.join(' ') : '🍃 휘익', '#cfe8a0'); if (got.length) sfx('get'); DY.CBT.CB.fx.push({ k: 'dust', x: px, y: py - 6, t: 0 }); DY.UI.emit('hud');
 }
 /* 대장간에서 광석 2 + 목재 1 → 청동 덩이 1 */
 function smeltPrompt() {
@@ -90,7 +90,7 @@ function chopSwing() {
   const key = CBt.wpPick(c, true); if (!key) { if (DY.stickGive(p, c)) { fxTxt(t.x, t.y - 70, '🌿 가지가 툭!', '#cfe8a0'); CH.shake.push({ o: t, t: 0 }); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); } return; }
   const k = t.x + ',' + t.y, hp = (THP.has(k) ? THP.get(k) : TREE_HP) - (key === 'axe' ? 3 : 1);
   CBt.wpWear(p, c, key, 1); c.wuse = key; c.fight = Math.max(c.fight, 3);
-  fxTxt(t.x, t.y - 60, key === 'axe' ? '🪓 쿵!' : key === 'stick' ? '🌿 툭' : '🗡️ 탁', '#ffe9b0'); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
+  sfx('chop'); fxTxt(t.x, t.y - 60, key === 'axe' ? '🪓 쿵!' : key === 'stick' ? '🌿 툭' : '🗡️ 탁', '#ffe9b0'); CBt.CB.fx.push({ k: 'dust', x: t.x, y: t.y - 8, t: 0 }); CBt.CB.shake = Math.max(CBt.CB.shake, 3);
   CH.shake.push({ o: t, t: 0 });
   if (hp <= 0) { THP.delete(k); fellTree(t, c, p); } else THP.set(k, hp);
 }
@@ -150,7 +150,38 @@ function gearLook(c) {
 /* ---- HUD: 내구도 막대 + 목재 ---- */
 let wEl = null, wAcc = 0;
 function wBar(v, m) { const n = Math.ceil(5 * v / m); let s = ''; for (let i = 0; i < 5; i++) s += i < n ? '▮' : '▯'; return s; }
-function chopUpdate(dt) {
+
+/* ---- 효과음(Web Audio 합성: 파일 없이 가볍게). 첫 터치 때 켜지고, 설정에서 끌 수 있어요 ---- */
+let SFX_AC = null, SFX_NB = null, SFX_T = {};
+function sfxCtx() {
+  if (G3.snd === 0) return null; if (SFX_AC) { if (SFX_AC.state === 'suspended') SFX_AC.resume(); return SFX_AC; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; try { SFX_AC = new AC(); } catch (e) { return null; }
+  SFX_NB = SFX_AC.createBuffer(1, SFX_AC.sampleRate * 0.5, SFX_AC.sampleRate); const d = SFX_NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return SFX_AC;
+}
+['pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { sfxCtx(); }, { passive: true }); });
+function sfxNoise(ac, t0, dur, f0, f1, vol, q) { const s = ac.createBufferSource(); s.buffer = SFX_NB; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q || 1; f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur); const g = ac.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t0, Math.random() * 0.2, dur + 0.02); }
+function sfxTone(ac, t0, dur, hz, vol, type, hz1) { const o = ac.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(hz, t0); if (hz1) o.frequency.exponentialRampToValueAtTime(hz1, t0 + dur); const g = ac.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.02); }
+function sfx(k) {
+  const ac = sfxCtx(); if (!ac || document.hidden) return; const now = performance.now(); if (SFX_T[k] && now - SFX_T[k] < (k === 'step' ? 120 : 60)) return; SFX_T[k] = now; const t = ac.currentTime + 0.005, v = (G3.snd == null ? 1 : G3.snd) * 0.5;
+  if (k === 'swing') sfxNoise(ac, t, 0.16, 1800, 500, 0.22 * v, 0.8);
+  else if (k === 'chop') { sfxTone(ac, t, 0.12, 150, 0.35 * v, 'triangle', 70); sfxNoise(ac, t, 0.07, 900, 300, 0.22 * v, 1.2); }
+  else if (k === 'mine') { sfxTone(ac, t, 0.08, 900, 0.18 * v, 'square', 500); sfxNoise(ac, t, 0.1, 2400, 800, 0.2 * v, 2); }
+  else if (k === 'bush') sfxNoise(ac, t, 0.18, 3000, 1500, 0.14 * v, 0.6);
+  else if (k === 'get') { sfxTone(ac, t, 0.16, 988, 0.2 * v, 'sine'); sfxTone(ac, t + 0.08, 0.22, 1319, 0.2 * v, 'sine'); }
+  else if (k === 'land') { sfxTone(ac, t, 0.16, 110, 0.4 * v, 'sine', 50); sfxNoise(ac, t, 0.12, 700, 250, 0.2 * v, 0.8); }
+  else if (k === 'step') sfxNoise(ac, t, 0.05, 1400 + Math.random() * 500, 500, 0.07 * v, 0.9);
+  else if (k === 'hit') { sfxTone(ac, t, 0.1, 220, 0.3 * v, 'sawtooth', 90); sfxNoise(ac, t, 0.08, 1500, 500, 0.2 * v, 1); }
+}
+window.__sfx = sfx;
+let stepPh = 0, ctxT = 0, ctxLbl = '';
+/* 걸음 소리 + 공격 버튼 이름(나무·바위·덤불 앞에서는 베기/캐기로) */
+function sfxCtxUpdate(dt) {
+  if (G3.moving > 0.3 && !G3.air && !G3.climb && G3.swim < 0.3 && G3.spd > 1) { const ph = Math.floor(G3.walk / Math.PI); if (ph !== stepPh) { stepPh = ph; sfx('step'); } }
+  ctxT -= dt; if (ctxT > 0) return; ctxT = 0.3; const b = document.getElementById('bAtk'); if (!b || !DY || INS.on) return; const CBt = DY.CBT, p = DY.human();
+  let l = '⚔️|공격'; if (!CBt.CB.foes.some(function (f) { return !f.dead && f.type !== 'dummy' && Math.hypot(f.x - p.x, f.y - p.y) < 96; })) { if (nearestTree(2.2)) l = '🪓|베기'; else if (nearestRock(1.7)) l = '⛏️|캐기'; else if (nearestBush(1.5)) l = '🌿|베기'; }
+  if (l !== ctxLbl) { ctxLbl = l; const a = l.split('|'); b.innerHTML = '<span>' + a[0] + '</span>' + a[1]; }
+}
+function chopUpdate(dt) { sfxCtxUpdate(dt);
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
   wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + (DY.CBT.wlOf(c).sword ? '+' + DY.CBT.wlOf(c).sword : '') + wBar(w.sword, DY.CBT.wMax(c, 'sword')) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + (DY.CBT.wlOf(c).axe ? '+' + DY.CBT.wlOf(c).axe : '') + wBar(w.axe, DY.CBT.wMax(c, 'axe')) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0) + (c.stick > 0 ? ' 🌿' + wBar(c.stick, 18) + (c.fz ? '+' : '') : ''); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }

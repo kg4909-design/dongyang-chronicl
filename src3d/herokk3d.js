@@ -86,7 +86,7 @@ function kkHeroClip(dt) {
 let khSw = 0, khHurt = 0;
 function kkHeroEvents() {
   const c = typeof cbc === 'function' ? cbc() : null; if (!c || !DY) return;
-  const hurt = DY.CBT.CB.hurt; if (hurt > 0.3 && khHurt <= 0.3 && c.stunT <= 0 && c.rollT <= 0) kkHeroPlay('Hit_B', 0.55); khHurt = hurt;
+  const hurt = DY.CBT.CB.hurt; if (hurt > 0.3 && khHurt <= 0.3 && c.stunT <= 0 && c.rollT <= 0) { kkHeroPlay('Hit_B', 0.55); if (window.__sfx) window.__sfx('hit'); } khHurt = hurt;
   const sw = c.swing > 0 ? 1 : 0; if (sw && !khSw && !c.guard && c.rollT <= 0) {
     const p = DY.human(), foe = DY.CBT.CB.foes.some(function (f) { return !f.dead && f.type !== 'dummy' && Math.hypot(f.x - p.x, f.y - p.y) < 96; });
     const work = !foe && (nearestTree(2.2) || nearestRock(1.7));

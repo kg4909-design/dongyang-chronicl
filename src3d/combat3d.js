@@ -255,9 +255,9 @@ function vfxSlash(c) { const f = G3.face, k = c.combo || 1; vfxRing(G3.x + Math.
 function vfxLand(x, y, z, p) { const k = Math.min(1, p); vfxRing(x, y + 0.08, z, { r0: 0.35, r1: 0.6, col: 0xd9c9a4, op: 0.6, flat: true, life: 0.45, s0: 0.6, s1: 2.4 + k }); vfxRing(x, y + 0.2, z, { r0: 0.2, r1: 0.34, col: 0xeee3c8, op: 0.45, flat: true, life: 0.55, s0: 0.5, s1: 1.8 + k, rise: 0.5 }); }
 function vfxUpdate(dt) {
   for (let i = VFX.length - 1; i >= 0; i--) { const v = VFX[i]; v.t += dt; const u = v.t / v.life; if (u >= 1) { scene.remove(v.g); v.m.geometry.dispose(); v.m.material.dispose(); VFX.splice(i, 1); continue; } const s = v.s0 + (v.s1 - v.s0) * (1 - (1 - u) * (1 - u)); v.g.scale.setScalar(s); v.m.material.opacity = v.op * (1 - u); v.g.position.y += v.rise * dt; }
-  const cc = cbc(); const sw = cc && cc.swing > 0 ? 1 : 0; if (sw && !vfxSwing && cc.wuse !== 'axe-none') vfxSlash(cc); vfxSwing = sw;
+  const cc = cbc(); const sw = cc && cc.swing > 0 ? 1 : 0; if (sw && !vfxSwing && cc.wuse !== 'axe-none') { vfxSlash(cc); if (window.__sfx) window.__sfx('swing'); } vfxSwing = sw;
 }
-window.__vfxLand = vfxLand; window.__vfxSlash = function () { vfxSlash(cbc()); };
+window.__vfxLand = function (x, y, z, p) { vfxLand(x, y, z, p); if (window.__sfx) window.__sfx('land'); }; window.__vfxSlash = function () { vfxSlash(cbc()); };
 function combatFrame(dt) {
   if (!CBT) return;
   vfxUpdate(dt);
