@@ -1,6 +1,6 @@
 /* ===================== 3D 본체: 장면·카메라·조작·성능 자동 조절 ===================== */
 const $ = function (id) { return document.getElementById(id); };
-const G3 = { hp: 5, maxHp: 5, drownT: 0, regenT: 0, inv: 0, dead: 0, wade: 0, swim: 0, homeNode: null, yaw: 0.6, pitch: 0.42, dist: 7.5, x: 0, z: 0, y: 0, vx: 0, vz: 0, spd: 0, face: 0, walk: 0, t: 0, ix: 0, iz: 0, pr: 1, q: 'auto', maxPr: 1, ms: 16, fpsN: 0, fpsT: 0, started: 0, kd: {}, intro: 0, tri: 0, calls: 0 };
+const G3 = { hp: 5, maxHp: 5, drownT: 0, regenT: 0, inv: 0, dead: 0, wade: 0, swim: 0, homeNode: null, yaw: 0.6, pitch: 0.32, dist: 6.6, x: 0, z: 0, y: 0, vx: 0, vz: 0, spd: 0, face: 0, walk: 0, t: 0, ix: 0, iz: 0, pr: 1, q: 'auto', maxPr: 1, ms: 16, fpsN: 0, fpsT: 0, started: 0, kd: {}, intro: 0, tri: 0, calls: 0 };
 const REGCOL = { kr: 0x3d6a8a, cn: 0xb8392e, jp: 0x4a4a56 };
 const canvas = $('gl'); let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { const d = document.createElement('div'); d.id = 'nogl'; d.innerHTML = '<b style="font-size:20px">🏯 3D 화면을 켤 수 없어요</b><span>지금 보는 화면(미리보기 등)에서는 3D가 지원되지 않아요.<br>파일을 내려받아 <b>크롬</b>에서 열어 주세요.</span><a class="tb" href="classic.html" style="display:inline-block">🕹️ 2D 버전으로 하기</a>'; document.body.appendChild(d); throw e; }
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.2, 400);
@@ -310,7 +310,7 @@ function autoAdjust(dt) {   // 느리면 해상도·먼 거리를 줄이고, 여
   if (fastT > 4) { fastT = 0; if (G3.autoLvl === 'low') { G3.autoLvl = 'mid'; applyQ('auto'); } else if (G3.pr < G3.maxPr && !G3.prFix) setPR(G3.pr + 0.1); }
 }
 window.__menu3d = { apply: function (c) {
-  G3.prFix = c.pr || 0; G3.sens = c.sens || 1; G3.snd = c.snd == null ? 1 : c.snd; if (c.cam != null && c.cam !== G3.camSet) { G3.camSet = c.cam; const P = [[0.5, 8.4], [0.42, 7.5], [0.26, 6.2]][c.cam] || [0.42, 7.5]; G3.pitch = P[0]; G3.dist = P[1]; } const f = $('fps'); if (f) f.style.visibility = c.fps ? '' : 'hidden';
+  G3.prFix = c.pr || 0; G3.sens = c.sens || 1; G3.snd = c.snd == null ? 1 : c.snd; if (c.cam != null && c.cam !== G3.camSet) { G3.camSet = c.cam; const P = [[0.46, 8], [0.32, 6.6], [0.2, 5.6]][c.cam] || [0.32, 6.6]; G3.pitch = P[0]; G3.dist = P[1]; } const f = $('fps'); if (f) f.style.visibility = c.fps ? '' : 'hidden';
   if (c.q !== G3.q) applyQ(c.q); else if (G3.prFix) setPR(G3.prFix); else if (G3.q !== 'auto') setPR(G3.maxPr);
   if (G3.prFix) { G3.pr = Math.min(G3.prFix, G3.maxPr); setPR(G3.pr); }
 }, char: function () { if (window.__ccOpen) window.__ccOpen(); } };
@@ -422,7 +422,7 @@ function rockHit(x, z, pad) {
     const r = hash2(i, j, 71); if (r >= 0.1) continue;
     const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, dx = x - rx, dz = z - rz; if (dx > 2.4 || dx < -2.4 || dz > 2.4 || dz < -2.4) continue;
     const tx = Math.floor(rx), tz = Math.floor(rz), tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(rx, rz); if (h < 0.02 || h > 6) continue;
-    const sc = 0.8 + hash2(i, j, 75) * 1.0, rad = 0.66 * sc + (pad || 0); if (dx * dx + dz * dz < rad * rad) return true;
+    const sc = 0.8 + hash2(i, j, 75) * 1.0; if (sc < 1.0) continue; const rad = 0.58 * sc + (pad || 0); if (dx * dx + dz * dz < rad * rad) return true;   /* 작은 돌은 그냥 넘어 가요(걸려서 멈추지 않게) */
   }
   return false;
 }

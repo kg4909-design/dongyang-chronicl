@@ -111,3 +111,7 @@ body.ins #hint{display:none!important}
 @media (max-height:480px){.ccbox{padding:8px 10px;width:min(300px,60vw)}.ccb{min-height:34px;font-size:13px}.ccb.sm{min-height:30px;font-size:12px}.ccb.go{min-height:38px;margin-top:6px}.ccsw{width:28px;height:28px}.cclab{margin:5px 0 2px}.ccbox h3{font-size:15px;margin-bottom:4px}}
 body.ccopen #modal{visibility:hidden!important}
 #chBtn,#qBtn{display:none!important}
+
+/* BotW식: 하단 메뉴 바는 ☰ 메뉴로 합침(가방·의뢰·연대기·지도·표현하기). 대화는 NPC 앞 A 버튼 */
+#bottom{display:none!important}
+#emotePop{bottom:150px!important;left:50%!important;right:auto!important;transform:translateX(-50%);max-width:70vw}
