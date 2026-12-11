@@ -2636,7 +2636,7 @@ function zeldaUpdate(dt0) {
   const safe = nearNode(p, 250) !== null;
   // 스태미나
   if (c.guard) { c.sta -= 9 * dt; if (c.sta <= 0) { c.sta = 0; c.staLock = 2; c.guard = false; fxNum(p.x, p.y - 56, '숨이 차요!', '#ff8a8a'); } }
-  else if (c.rollT <= 0 && !c.gliding) c.sta = Math.min(100, c.sta + (p.moving ? 20 : 32) * dt);
+  else if (c.rollT <= 0 && !c.gliding && !c.sprint) c.sta = Math.min(100, c.sta + (p.moving ? 20 : 32) * dt);
   if (c.staLock > 0) c.staLock = Math.max(0, c.staLock - dt);
   // 돌진 · 밀려나기
   if (c.rushT > 0) { c.rushT -= dt; const d = Math.hypot(c.rtx - p.x, c.rty - p.y); if (d > 44) { const st = Math.min(d - 40, 3300 * dt), n = 4; for (let i = 0; i < n; i++) { const nx = p.x + (c.rtx - p.x) / d * st / n, ny = p.y + (c.rty - p.y) / d * st / n; if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny; } } p.moving = true; }
@@ -3109,7 +3109,7 @@ function drawMiniTo(c) {
 
 
 /* ===================== 메뉴 · 설정 · 도움말 (태블릿 터치 기준, 키보드 있으면 단축키 안내) ===================== */
-const SET = (function () { let o = {}; try { o = JSON.parse(localStorage.getItem('dyc_set') || '{}') || {}; } catch (e) { } return Object.assign({ q: 'auto', pr: 0, diff: 1, sens: 1, fps: 1 }, o); })();
+const SET = (function () { let o = {}; try { o = JSON.parse(localStorage.getItem('dyc_set') || '{}') || {}; } catch (e) { } return Object.assign({ q: 'auto', pr: 0, diff: 1, sens: 1, fps: 1, cam: 1 }, o); })();
 function setSave() { try { localStorage.setItem('dyc_set', JSON.stringify(SET)); } catch (e) { } }
 function setApply() { const H = window.__menu3d; if (H) H.apply(SET); if (typeof CB !== 'undefined') CB.diff = SET.diff; }
 function seg(key, opts, cur) { return '<div class="seg">' + opts.map(function (o) { return '<button class="btn' + (String(o[0]) === String(cur) ? ' pri' : '') + '" data-sk="' + key + '" data-sv="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
@@ -3128,6 +3128,7 @@ function openSettings() {
       '<h4>🔍 화면 선명도</h4><div class="ms">높을수록 또렷하지만 배터리와 속도를 더 써요. 화질이 「자동」이면 자동으로 맞춰요.</div>' + seg('pr', [[0, '자동'], [0.75, '부드럽게'], [1, '보통'], [1.5, '선명하게'], [2, '아주 선명']], SET.pr) : '') +
     '<h4>🗡️ 난이도</h4><div class="ms">쉬움: 적 체력 낮음·큰 공격 약해짐 / 어려움: 적 체력 높음·맞은 뒤 무적 짧음</div>' + seg('diff', [[0, '🙂 쉬움'], [1, '😐 보통'], [2, '😤 어려움']], SET.diff) +
     (three ? '<h4>🎥 카메라 민감도</h4><div class="ms">화면을 밀 때 카메라가 도는 빠르기예요.</div>' + seg('sens', [[0.6, '느리게'], [1, '보통'], [1.5, '빠르게'], [2.1, '아주 빠르게']], SET.sens) +
+      '<h4>📷 카메라 높이</h4><div class="ms">낮을수록 지평선과 하늘이 넓게 보이고, 높을수록 발밑이 잘 보여요.</div>' + seg('cam', [[0, '⬆️ 높게'], [1, '↔️ 보통'], [2, '⬇️ 낮게']], SET.cam) +
       '<h4>📊 속도(FPS) 표시</h4>' + seg('fps', [[1, '보이기'], [0, '숨기기']], SET.fps) : '') +
     '<div class="row"><button class="btn" data-mn="menu">← 메뉴로</button><button class="btn pri" data-act="close">닫기</button></div>'));
 }

@@ -309,7 +309,7 @@ function autoAdjust(dt) {   // 느리면 해상도·먼 거리를 줄이고, 여
   if (fastT > 4) { fastT = 0; if (G3.autoLvl === 'low') { G3.autoLvl = 'mid'; applyQ('auto'); } else if (G3.pr < G3.maxPr && !G3.prFix) setPR(G3.pr + 0.1); }
 }
 window.__menu3d = { apply: function (c) {
-  G3.prFix = c.pr || 0; G3.sens = c.sens || 1; const f = $('fps'); if (f) f.style.visibility = c.fps ? '' : 'hidden';
+  G3.prFix = c.pr || 0; G3.sens = c.sens || 1; if (c.cam != null && c.cam !== G3.camSet) { G3.camSet = c.cam; const P = [[0.5, 8.4], [0.42, 7.5], [0.26, 6.2]][c.cam] || [0.42, 7.5]; G3.pitch = P[0]; G3.dist = P[1]; } const f = $('fps'); if (f) f.style.visibility = c.fps ? '' : 'hidden';
   if (c.q !== G3.q) applyQ(c.q); else if (G3.prFix) setPR(G3.prFix); else if (G3.q !== 'auto') setPR(G3.maxPr);
   if (G3.prFix) { G3.pr = Math.min(G3.prFix, G3.maxPr); setPR(G3.pr); }
 }, char: function () { if (window.__ccOpen) window.__ccOpen(); } };
@@ -475,7 +475,10 @@ function step(dt) {
   const dep = depthAt(G3.x, G3.z), wadeNow = dep > 0.12, swimNow = dep > 1.0; G3.wade += ((wadeNow ? 1 : 0) - G3.wade) * Math.min(1, dt * 6); G3.swim += ((swimNow ? 1 : 0) - G3.swim) * Math.min(1, dt * 6);
   const ccg = DY && DY.human().cb, okJ = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open) && G3.swim < 0.5;
   if (G3.jumpEdge) { G3.jumpEdge = false; if (okJ && G3.climb) { G3.climb = false; G3.air = true; G3.vy = 6.2; G3.glide = false; G3.vx = -Math.sin(G3.face) * 3.2; G3.vz = -Math.cos(G3.face) * 3.2; } else if (okJ) { if (!G3.air) { G3.air = true; G3.vy = 8.6; G3.glide = false; } else if (!G3.glide) { if (ccg && ccg.sta > 8 && !(ccg.staLock > 0)) { G3.glide = true; G3.vy = Math.max(G3.vy, 0); } else if (ccg) ccg.staFlash = 0.6; } else G3.glide = false; } }
-  const sp = 5.4 * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
+  const jm = Math.hypot(G3.jx || 0, G3.jz || 0), spr = !!(ccg && jm > 0.92 && !G3.air && !G3.climb && !G3.glide && G3.swim < 0.3 && G3.wade < 0.5 && !G3.dead && G3.intro >= 1 && (G3.stuck == null || G3.stuck > 0.3) && ccg.sta > 4 && !(ccg.staLock > 0) && !ccg.guard && ccg.rollT <= 0);
+  if (ccg) { ccg.sprint = spr; if (spr) { ccg.sta -= 14 * dt; if (ccg.sta <= 0) { ccg.sta = 0; ccg.staLock = 1.5; ccg.sprint = false; } } }   /* 조이스틱을 끝까지 밀면 전력 질주(스태미나 소모) */
+  G3.sprint = spr && !(ccg && ccg.sprint === false);
+  const sp = 5.4 * (G3.sprint ? 1.4 : 1) * (m > 0.6 ? 1 : m / 0.6) * (1 - 0.3 * G3.wade - 0.25 * G3.swim), ok = G3.intro >= 1 && !G3.dead && !(DY && DY.M.open);
   let tvx = (m > 0.05 && ok) ? wx * sp : 0, tvz = (m > 0.05 && ok) ? wz * sp : 0, ac = Math.min(1, dt * (m > 0.05 ? 7 : 10));
   if (G3.glide) { const hasIn = m > 0.05 && ok, gx = hasIn ? wx : Math.sin(G3.face), gz = hasIn ? wz : Math.cos(G3.face); tvx = gx * 7.6; tvz = gz * 7.6; ac = Math.min(1, dt * 2.2); } G3.vx += (tvx - G3.vx) * ac; G3.vz += (tvz - G3.vz) * ac; G3.spd = Math.hypot(G3.vx, G3.vz); const _x0 = G3.x, _z0 = G3.z, _v0 = G3.spd;
   if (G3.sl) slideMove(dt); else if (G3.climb) climbMove(dt, wx, wz, m, ok, ccg); else { moveHero(dt); tryClimb(wx, wz, m, ok, ccg); }
