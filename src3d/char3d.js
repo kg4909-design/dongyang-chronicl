@@ -14,7 +14,7 @@ function charApply(force) {
   ['top', 'bottom', 'hair'].forEach(function (sl) { setOutfit(sl, OUTFIT[sl]); });
   const hc = new THREE.Color(HAIR_COLS[a.hc] || HAIR_COLS[0]).multiplyScalar(1.3), sc = new THREE.Color(SKIN_COLS[a.sc] || SKIN_COLS[1]).multiplyScalar(1.3);
   HMESH.forEach(function (m) { if (!m.userData.role) return; const c = m.userData.role === 'hair' ? hc : sc; if (!m.userData.tm) m.userData.tm = new THREE.MeshToonMaterial({ gradientMap: TG, emissive: 0x2a2622 }); m.userData.tm.color.copy(c); m.material = m.userData.tm; });
-  nameTag();
+  nameTag(); kkHeroStyle(a);
 }
 window.__charApply = charApply;
 const HNAME = document.createElement('div'); HNAME.id = 'hname'; document.body.appendChild(HNAME); const HNV = new THREE.Vector3();

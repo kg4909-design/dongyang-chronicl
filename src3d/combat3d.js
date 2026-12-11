@@ -28,7 +28,8 @@ function mkFoeHuman(f, old) {
   if (!HM.model) return null;
   const F = FACS3[f.fk] || FACS3.bandit || { body: '#6b4a2a', hat: '#3a2a1a', acc: '#c0392b' }, big = f.type === 'brute';
   const sv = []; HM.model.traverse(function (o) { if (o.userData && o.userData.olFor) { sv.push([o, o.userData.olFor]); delete o.userData.olFor; } });   // 복제 시 순환 참조 방지
-  const m = HM.model.clone(true); sv.forEach(function (q) { q[0].userData.olFor = q[1]; });
+  const khOn = KH.on; if (khOn) kkHeroOld(true);
+  const m = HM.model.clone(true); if (khOn) kkHeroOld(false); sv.forEach(function (q) { q[0].userData.olFor = q[1]; });
   const J = {}, mats = [], body = new THREE.Color(F.body).multiplyScalar(1.35), acc = new THREE.Color(F.acc);
   m.traverse(function (o) {
     J[o.name] = o; if (!o.isMesh || (o.material && o.material.side === THREE.BackSide)) return;
@@ -219,7 +220,7 @@ function placeGear(c, dt) {
   // 등(0) → 앞(1)
   shieldG.position.set(0.0 + 0.12 * e, 0.46 + 0.04 * e, -0.2 + 0.5 * e);
   shieldG.rotation.set(0.25 * (1 - e), Math.PI * (1 - e), 0.0);
-  shieldG.scale.setScalar(0.85 + 0.15 * e);
+  shieldG.scale.setScalar(0.7 + 0.3 * e);
 }
 function heroCombatPose(dt) {
   const c = cbc(); if (!c || !HM.model) return; heroGear(); if (!swordG) return; placeGear(c, dt); const J = HJ, mdl = HM.model;

@@ -200,3 +200,10 @@
 - 걷기·헤엄·절벽·활강은 기존의 타일+높이지도 판정을 그대로 씀(엔진으로 옮기지 않음: 상태가 많아 회귀 위험·태블릿 부담).
 - [Lessons Learned] three-lite는 필요한 도형을 facade에 export해야 쓸 수 있다(Dodecahedron/Octahedron 누락으로 예외가 조용히 삼켜짐) — 새 기능은 반드시 실행 시험으로 확인.
 - [Lessons Learned] 전역 객체(window.__G3)에 나중에 정의되는 const를 직접 넣으면 TDZ 오류 → getter로 노출.
+
+## 주인공 KayKit 몸 (src3d/herokk3d.js, 마네킹 kk_mannequin.glb)
+- 예전 주인공의 보이지 않는 뼈(HJ)는 그대로 두고 모든 동작 코드(걷기·전투·수영·구르기)가 HJ를 움직인다. 매 프레임 끝(`kkHeroUpdate`, renderer.render 직전)에서 HJ 회전을 KayKit 뼈로 복사한다(팔 내린 기준 자세 보정 `q_local = conj(부모 wd) * (rel * restW)`).
+- 예전 몸 메시는 layers(1)로 그리기에서만 뺀다(`kkHeroOld`). 복제(mkFoeHuman)할 때만 잠깐 켠다 → 예전 몸을 `visible=false`로 끄면 안 된다(복제본 적도 투명해짐).
+- HJ 뼈 위치는 빌드할 때 KayKit 관절 위치로 옮겨 칼·방패가 손/허리를 따라간다. 옮기기 전에 `hero.updateMatrixWorld(true)` 필수(mdl만 갱신하면 부모 행렬이 낡아 좌표가 두 배로 튄다).
+- 옷색·피부·머리·눈은 `charApply → kkHeroStyle`. 머리 6종은 상자·구 조합. `?oldhero=1`이면 예전 몸.
+- [Lessons Learned] 노드 `updateMatrixWorld(true)`는 조상 행렬을 갱신하지 않는다 → 월드 좌표 비교 전 최상위(hero)부터 갱신. / 숨길 객체가 복제 원본이면 visible 대신 layers로 숨긴다. / GLTFLoader는 뼈 이름의 '.'를 지운다(upperarml).
