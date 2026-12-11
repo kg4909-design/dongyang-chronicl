@@ -132,3 +132,9 @@
 - 요리(combat.js dish*, chop3d.js 퀵 열 #qk, 키 1·2·3): 고기·버섯 → 🍖 체력 2 / 🍄 활기(스태미나 소모 0.4배) / 🍲 완전 회복. 마을·정리한 야영지 곁 프롬프트. p.cb(무기·목재·요리)는 저장 안 됨.
 - 태블릿 조작: FPS가 낮을 때 게임이 느려 보이던 문제(dt 0.05 상한) → 프레임 시간을 0.04 이하 조각으로 나눠 계산(엔진 ui.js frame, 3D frame0). 터치 조이스틱은 화면 왼쪽 절반을 누른 자리에 생김(카메라 드래그는 오른쪽 절반).
 - 금지: 프레임 dt를 단순히 min(0.05)로 자르기(저사양에서 슬로모션). 새 HUD 요소는 ui3d.py 목록에 넣고 겹침 검사.
+
+## 성능(LOD·시야 컬링) — 태블릿 기준
+- `viewUpdate()/inView(x,z,near)`: 카메라 앞쪽(내적>0.3) 또는 near 타일 이내만 그린다. 나무·바위·꽃·건물 모두 적용. 갱신 키에 `G3.yaw` 버킷 포함.
+- LOD 모델은 `tools3d/make_lod.py`(Decimate)로 `public/models/*_lo.glb` 생성 → `STATIC_NAMES`에 `_lo` 등록. 나무는 `G3.lod`(low16/mid26/high38) 밖, 바위는 lod*0.4 밖, 건물은 lod*1.6 밖에서 단순 모델.
+- 측정: `python3 test/perf.py [low|mid|high]` (SwiftShader는 FPS 무의미 → 삼각형·호출 수로 비교). 546k→약 190k tris(mid).
+- [Lessons Learned] 새 `_lo` 모델은 build3d가 models 폴더를 glob해 자동 포함. 건물 LOD는 `ST.bl[].imLo`를 같이 갱신해야 함. SwiftShader FPS를 성능 근거로 쓰지 말 것. 실제 태블릿 FPS는 사용자 측정 필요.

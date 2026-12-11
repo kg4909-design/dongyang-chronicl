@@ -41,17 +41,24 @@ const pineG = new THREE.ConeGeometry(0.95, 2.6, 6); pineG.translate(0, 2.4, 0); 
 const TMAX = 3200, pines = new THREE.InstancedMesh(pineG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0xffffff }), TMAX), rounds = new THREE.InstancedMesh(roundG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0xffffff }), TMAX), trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshToonMaterial({ gradientMap: TG,  color: 0x7a5230 }), TMAX * 2);
 [pines, rounds, trunks].forEach(function (m) { m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); });
 const TCH = new Map(); TREES.forEach(function (o) { const k = Math.floor(o.x / TS / CS) + ',' + Math.floor(o.y / TS / CS); (TCH.get(k) || TCH.set(k, []).get(k)).push(o); });
+const VCUL = { fx: 0, fz: 0, cx: 0, cz: 0 };
+function viewUpdate() { VCUL.cx = camera.position.x; VCUL.cz = camera.position.z; const dx = G3.x - VCUL.cx, dz = G3.z - VCUL.cz, l = Math.hypot(dx, dz) || 1; VCUL.fx = dx / l; VCUL.fz = dz / l; }
+function inView(x, z, near) {   // 카메라 뒤쪽·옆 멀리 있는 것은 그리지 않아요(태블릿 부담 줄이기). 뒤쪽 near 타일 안은 남겨요
+  const dx = x - VCUL.cx, dz = z - VCUL.cz, d = Math.hypot(dx, dz); if (d < near) return true; return (dx * VCUL.fx + dz * VCUL.fz) / d > 0.3;
+}
 const dm = new THREE.Object3D(), tc = new THREE.Color(); let treeKey = '';
 function refreshTrees(ccx, ccz, rad) {
-  const key = ccx + ',' + ccz + ',' + rad; if (key === treeKey) return; treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
+  const key = ccx + ',' + ccz + ',' + rad + ',' + Math.round(G3.yaw * 5); if (key === treeKey) return; viewUpdate(); treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const LC = { pine: 0, pine_lo: 0, oak: 0, oak_lo: 0, sakura: 0, sakura_lo: 0, maple: 0, maple_lo: 0 }, LD2 = (G3.lod || 26) * (G3.lod || 26); const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
   const ord = []; for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) ord.push([dx, dz, dx * dx + dz * dz]); ord.sort(function (a, b) { return a[2] - b[2]; });
   for (let oi = 0; oi < ord.length; oi++) { const dx = ord[oi][0], dz = ord[oi][1]; const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
-    const o = L[q], x = o.x / TS, z = o.y / TS - 0.25, h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
+    const o = L[q], x = o.x / TS, z = o.y / TS - 0.25; if (!inView(x, z, 9)) continue; const h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
     if (np + nr >= MX) break; dm.position.set(x, h - 0.05, z); dm.rotation.set(0, r * 6.28, 0); dm.scale.set(s, s * (0.9 + r * 0.4), s); dm.updateMatrix();
-    if (use) { if (o.v === 1) { ST.pine.setMatrixAt(np, dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.2, 0.85 + r * 0.25); ST.pine.setColorAt(np++, tc); } else { const r2 = hash2(o.x, o.y, 17); tc.setRGB(0.9 + r * 0.2, 0.92 + r * 0.16, 0.9 + r * 0.18); if (r2 < 0.07 && ns < 399) { ST.sakura.setMatrixAt(ns, dm.matrix); ST.sakura.setColorAt(ns++, tc); } else if (r2 < 0.14 && nm < 399) { ST.maple.setMatrixAt(nm, dm.matrix); ST.maple.setColorAt(nm++, tc); } else { ST.oak.setMatrixAt(nr, dm.matrix); ST.oak.setColorAt(nr++, tc); } } continue; }
+    if (use) { const L2 = ((x - G3.x) * (x - G3.x) + (z - G3.z) * (z - G3.z)) > LD2 ? '_lo' : '';
+      if (o.v === 1) { const m = ST['pine' + L2], k = 'pine' + L2; m.setMatrixAt(LC[k], dm.matrix); tc.setRGB(0.85 + r * 0.3, 0.9 + r * 0.2, 0.85 + r * 0.25); m.setColorAt(LC[k]++, tc); np++; }
+      else { const r2 = hash2(o.x, o.y, 17); tc.setRGB(0.9 + r * 0.2, 0.92 + r * 0.16, 0.9 + r * 0.18); let kk = 'oak'; if (r2 < 0.07 && ns < 399) { kk = 'sakura'; ns++; } else if (r2 < 0.14 && nm < 399) { kk = 'maple'; nm++; } else nr++; kk += L2; ST[kk].setMatrixAt(LC[kk], dm.matrix); ST[kk].setColorAt(LC[kk]++, tc); } continue; }
     trunks.setMatrixAt(nt++, dm.matrix);
     if (o.v === 1) { pines.setMatrixAt(np, dm.matrix); tc.setHSL(0.36 + r * 0.04, 0.45, 0.24 + r * 0.1); pines.setColorAt(np++, tc); } else { rounds.setMatrixAt(nr, dm.matrix); tc.setHSL(0.24 + r * 0.08, 0.5, 0.34 + r * 0.1); rounds.setColorAt(nr++, tc); } } }
-  if (use) { ST.pine.count = np; ST.oak.count = nr; ST.sakura.count = ns; ST.maple.count = nm; [ST.pine, ST.oak, ST.sakura, ST.maple].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); return; }
+  if (use) { const TL = ['pine', 'oak', 'sakura', 'maple', 'pine_lo', 'oak_lo', 'sakura_lo', 'maple_lo'].map(function (k) { ST[k].count = LC[k]; return ST[k]; }); TL.forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); return; }
   pines.count = np; rounds.count = nr; trunks.count = nt; [pines, rounds, trunks].forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
 }
 /* ---- 마을 건물 (인스턴싱) ---- */
@@ -77,19 +84,19 @@ const grassG = (function () { const pos = [], col = [], dark = [0.5, 0.62, 0.4],
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; })();
 const WIND = { value: 0 }, grassMat = new THREE.MeshToonMaterial({ gradientMap: TG, color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
 grassMat.onBeforeCompile = function (sh) { sh.uniforms.uT = WIND; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float sw = transformed.y * 1.6; transformed.x += sin(uT * 2.2 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.5) * 0.28 * sw; transformed.z += cos(uT * 1.7 + instanceMatrix[3].z * 0.6) * 0.18 * sw;'); };
-const GMAX = 9000, grass = new THREE.InstancedMesh(grassG, grassMat, GMAX); grass.count = 0; grass.frustumCulled = false; world.add(grass); let grassAt = [1e9, 1e9];
+const GMAX = 9000, grass = new THREE.InstancedMesh(grassG, grassMat, GMAX); grass.count = 0; grass.frustumCulled = false; world.add(grass); let grassAt = [1e9, 1e9], grassYaw = 99;
 function refreshGrass(px, pz, R) {
-  if (Math.hypot(px - grassAt[0], pz - grassAt[1]) < 3) return; grassAt = [px, pz]; let n = 0; const sp = 0.46, i0 = Math.floor((px - R) / sp), i1 = Math.floor((px + R) / sp), j0 = Math.floor((pz - R) / sp), j1 = Math.floor((pz + R) / sp);
+  const gy = Math.round(G3.yaw * 5); if (Math.hypot(px - grassAt[0], pz - grassAt[1]) < 3 && gy === grassYaw) return; grassAt = [px, pz]; grassYaw = gy; viewUpdate(); let n = 0; const sp = 0.46, i0 = Math.floor((px - R) / sp), i1 = Math.floor((px + R) / sp), j0 = Math.floor((pz - R) / sp), j1 = Math.floor((pz + R) / sp);
   for (let j = j0; j <= j1 && n < GMAX; j++) for (let i = i0; i <= i1 && n < GMAX; i++) {
     const r = hash2(i, j, 41); if (r > 0.7) continue; const x = (i + hash2(i, j, 42)) * sp, z = (j + hash2(i, j, 43)) * sp; if (Math.hypot(x - px, z - pz) > R) continue;
     const tx = Math.floor(x), tz = Math.floor(z); if (tileT(tx, tz) !== T.GRASS || TREEN[tz * GW + tx] > 0 && hash2(i, j, 44) < 0.7) continue; const h = hgt(x, z); if (h > 3 || h < 0.04) continue;
     dm.position.set(x, h - 0.02, z); dm.rotation.set(0, hash2(i, j, 45) * 6.28, 0); const s = 0.8 + hash2(i, j, 46) * 0.7; dm.scale.set(s, s, s); dm.updateMatrix(); grass.setMatrixAt(n, dm.matrix); tc.setHSL(0.2 + hash2(i, j, 47) * 0.09, 0.5, 0.4 + hash2(i, j, 48) * 0.12); grass.setColorAt(n++, tc);
   }
-  if (ST.on) { let nf = 0, nk = 0; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
-    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const r = hash2(i, j, 71); if (r > 0.5) continue; const x = (i + hash2(i, j, 72)) * sp2, z = (j + hash2(i, j, 73)) * sp2; if (Math.hypot(x - px, z - pz) > R) continue; const tx = Math.floor(x), tz = Math.floor(z); const tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(x, z); if (h < 0.02 || h > 6) continue;
+  if (ST.on) { let nf = 0, nk = 0, nk2 = 0, nkl = 0; const sp2 = 1.3, a0 = Math.floor((px - R) / sp2), a1 = Math.floor((px + R) / sp2), b0 = Math.floor((pz - R) / sp2), b1 = Math.floor((pz + R) / sp2);
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const r = hash2(i, j, 71); if (r > 0.5) continue; const x = (i + hash2(i, j, 72)) * sp2, z = (j + hash2(i, j, 73)) * sp2; if (Math.hypot(x - px, z - pz) > R || !inView(x, z, 6)) continue; const tx = Math.floor(x), tz = Math.floor(z); const tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(x, z); if (h < 0.02 || h > 6) continue;
       const big = r < 0.1; dm.position.set(x, h - 0.03, z); dm.rotation.set(0, hash2(i, j, 74) * 6.28, 0); const s = big ? 0.8 + hash2(i, j, 75) * 1.0 : 0.9 + hash2(i, j, 75) * 0.5; dm.scale.set(s, big ? s * 0.8 : s, s); dm.updateMatrix();
-      if (big && nk < 699) { ST.rock.setMatrixAt(nk++, dm.matrix); } else if (!big && tt === T.GRASS && nf < 1499 && TREEN[tz * GW + tx] === 0) { ST.flowers.setMatrixAt(nf++, dm.matrix); } }
-    ST.rock.count = nk; ST.flowers.count = nf; ST.rock.instanceMatrix.needsUpdate = true; ST.flowers.instanceMatrix.needsUpdate = true; }
+      if (big && nk < 699) { if (Math.hypot(x - px, z - pz) > (G3.lod || 26) * 0.4) ST.rock_lo.setMatrixAt(nkl++, dm.matrix); else ST.rock.setMatrixAt(nk2++, dm.matrix); nk++; } else if (!big && tt === T.GRASS && nf < 1499 && TREEN[tz * GW + tx] === 0) { ST.flowers.setMatrixAt(nf++, dm.matrix); } }
+    ST.rock.count = nk2; ST.rock_lo.count = nkl; ST.rock_lo.instanceMatrix.needsUpdate = true; ST.flowers.count = nf; ST.rock.instanceMatrix.needsUpdate = true; ST.flowers.instanceMatrix.needsUpdate = true; }
   grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 }
 /* ---- 플레이어 ---- */
@@ -203,7 +210,7 @@ function animalUpdate(dt) {
 }
 
 /* ---- 정적 모델(집·성문·나무): 같은 모델을 인스턴싱으로 한 번에 그린다 ---- */
-const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak', 'sakura', 'maple', 'rock', 'flowers'], ST = {};
+const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak', 'sakura', 'maple', 'rock', 'flowers', 'pine_lo', 'oak_lo', 'sakura_lo', 'maple_lo', 'rock_lo', 'giwa_lo', 'choga_lo', 'main_lo', 'gate_lo'], ST = {};
 function loadStatic(name, b64) {
   const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
@@ -219,13 +226,20 @@ SMAT.onBeforeCompile = function (sh) {   // 카메라와 주인공 사이를 가
    vec2 fp = floor(mod(gl_FragCoord.xy, 4.0)); float th = (mod(fp.x * 5.0 + fp.y * 3.0, 16.0) + 0.5) / 16.0; if (a > th) discard; }`);
 };
 function mkInst(geo, max) { const m = new THREE.InstancedMesh(geo, SMAT, max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); return m; }
+let buildKey = '';
+function buildCull() {   // 안개 너머·카메라 뒤쪽 건물은 그리지 않아요
+  if (!ST.bl) return; const key = Math.round(G3.x / 3) + ',' + Math.round(G3.z / 3) + ',' + Math.round(G3.yaw * 5) + ',' + G3.q; if (key === buildKey) return; buildKey = key; viewUpdate(); const R = (scene.fog.far || 140) + 12;
+  const LB = (G3.lod || 26) * 1.6;   // 이보다 멀리 있는 건물은 단순한 모델로
+  ST.bl.forEach(function (e) { let n = 0, m = 0; const a = e.im.instanceMatrix.array, a2 = e.imLo.instanceMatrix.array; for (let i = 0; i < e.L.length; i++) { const b = e.L[i], x = b.x / TS, z = b.y / TS, d = Math.hypot(x - G3.x, z - G3.z); if (d > R || !inView(x, z, 22)) continue; if (d > LB) { a2.set(e.mats.subarray(i * 16, i * 16 + 16), m * 16); m++; } else { a.set(e.mats.subarray(i * 16, i * 16 + 16), n * 16); n++; } } e.im.count = n; e.imLo.count = m; e.im.instanceMatrix.needsUpdate = true; e.imLo.instanceMatrix.needsUpdate = true; });
+}
 function staticReady() {
   if (!STATIC_NAMES.every(function (n) { return STPL[n]; }) || ST.on) return; ST.on = 1;
-  ST.pine = mkInst(STPL.pine, 1800); ST.oak = mkInst(STPL.oak, 1800); ST.sakura = mkInst(STPL.sakura, 400); ST.maple = mkInst(STPL.maple, 400); ST.rock = mkInst(STPL.rock, 700); ST.flowers = mkInst(STPL.flowers, 1500); [pines, rounds, trunks].forEach(function (m) { m.visible = false; }); treeKey = '';
+  ST.pine = mkInst(STPL.pine, 1800); ST.oak = mkInst(STPL.oak, 1800); ST.sakura = mkInst(STPL.sakura, 400); ST.maple = mkInst(STPL.maple, 400); ST.rock = mkInst(STPL.rock, 700); ST.pine_lo = mkInst(STPL.pine_lo, 1800); ST.oak_lo = mkInst(STPL.oak_lo, 1800); ST.sakura_lo = mkInst(STPL.sakura_lo, 400); ST.maple_lo = mkInst(STPL.maple_lo, 400); ST.rock_lo = mkInst(STPL.rock_lo, 700); ST.flowers = mkInst(STPL.flowers, 1500); [pines, rounds, trunks].forEach(function (m) { m.visible = false; }); treeKey = '';
   oldBuild.forEach(function (m) { m.visible = false; });
   const kinds = { giwa: [], choga: [], main: [], gate: [] }; BUILD.forEach(function (b) { const r = hash2(b.x, b.y, 9); const k = b.k === 'main' ? 'main' : b.k === 'gate' ? 'gate' : (b.reg === 'kr' ? (r < 0.5 ? 'giwa' : 'choga') : 'giwa'); kinds[k].push(b); });
-  const SC = { giwa: 0.62, choga: 0.62, main: 0.72, gate: 0.85 }, o3 = new THREE.Object3D(); ST.build = [];
-  Object.keys(kinds).forEach(function (k) { const L = kinds[k]; if (!L.length) return; const im = mkInst(STPL[k], L.length); L.forEach(function (b, i) { const x = b.x / TS, z = b.y / TS, r = hash2(b.x, b.y, 11); o3.position.set(x, hgt(x, z) - 0.05, z); o3.rotation.set(0, (r - 0.5) * 0.35, 0); const sc = SC[k] * (0.92 + hash2(b.x, b.y, 12) * 0.2); o3.scale.set(sc, sc, sc); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); }); im.count = L.length; im.instanceMatrix.needsUpdate = true; ST.build.push(im); });
+  const SC = { giwa: 0.62, choga: 0.62, main: 0.72, gate: 0.85 }, o3 = new THREE.Object3D(); ST.build = []; ST.bl = [];
+  Object.keys(kinds).forEach(function (k) { const L = kinds[k]; if (!L.length) return; const im = mkInst(STPL[k], L.length), imLo = mkInst(STPL[k + '_lo'], L.length); L.forEach(function (b, i) { const x = b.x / TS, z = b.y / TS, r = hash2(b.x, b.y, 11); o3.position.set(x, hgt(x, z) - 0.05, z); o3.rotation.set(0, (r - 0.5) * 0.35, 0); const sc = SC[k] * (0.92 + hash2(b.x, b.y, 12) * 0.2); o3.scale.set(sc, sc, sc); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); }); im.count = L.length; im.instanceMatrix.needsUpdate = true; ST.build.push(im); ST.bl.push({ im: im, imLo: imLo, L: L, mats: Float32Array.from(im.instanceMatrix.array.subarray(0, L.length * 16)) }); });
+  buildKey = '';
   syncChunks(true);
 }
 if (window.__MODELS) STATIC_NAMES.forEach(function (k) { if (window.__MODELS[k]) loadStatic(k, window.__MODELS[k]); });
@@ -246,9 +260,9 @@ function syncChunks(force) {
   refreshTrees(ccx, ccz, G3.treeRad);
 }
 /* ---- 화질 ---- */
-const QUAL = { low: { rad: 2, treeRad: 1, far: 110, pr: 0.7, grass: 14, trees: 300, ani: 4 }, mid: { rad: 3, treeRad: 1, far: 145, pr: 1, grass: 20, trees: 520, ani: 6 }, high: { rad: 4, treeRad: 2, far: 175, pr: 1.5, grass: 26, trees: 1000, ani: 8 } };
+const QUAL = { low: { lod: 16, rad: 2, treeRad: 1, far: 110, pr: 0.7, grass: 14, trees: 300, ani: 4 }, mid: { lod: 26, rad: 3, treeRad: 1, far: 145, pr: 1, grass: 20, trees: 520, ani: 6 }, high: { lod: 38, rad: 4, treeRad: 2, far: 175, pr: 1.5, grass: 26, trees: 1000, ani: 8 } };
 function applyQ(name) {
-  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; G3.treeMax = Q.trees; G3.aniMax = Q.ani; treeKey = ''; scene.fog.far = Q.far; G3.fogBase = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
+  G3.q = name; const k = name === 'auto' ? G3.autoLvl : name, Q = QUAL[k]; G3.rad = Q.rad; G3.lod = Q.lod; G3.treeRad = Q.treeRad; G3.grassR = Q.grass; G3.treeMax = Q.trees; G3.aniMax = Q.ani; treeKey = ''; scene.fog.far = Q.far; G3.fogBase = Q.far; scene.fog.near = Q.far * 0.26; G3.maxPr = Math.min(Q.pr, window.devicePixelRatio || 1);
   if (name !== 'auto') G3.pr = G3.maxPr; setPR(G3.pr); $('qBtn').textContent = '⚙️ 화질: ' + ({ auto: '자동', low: '낮음', mid: '보통', high: '높음' }[name]); syncChunks(true);
 }
 function setPR(p) { G3.pr = Math.max(0.5, Math.min(G3.maxPr, p)); renderer.setPixelRatio(G3.pr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -421,7 +435,7 @@ function hitBuild(x, y, z) { for (let i = 0; i < BUILD.length; i++) { const b = 
 let last = performance.now(), mmT = 0;
 function frame(now) { try { frame0(now); } catch (e) { showErr('프레임 오류: ' + (e && e.message) + ' | ' + String(e && e.stack).split('\n').slice(0, 2).join(' / ').slice(0, 220)); requestAnimationFrame(frame); } }
 function frame0(now) {
-  const rd = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rd); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { const ns = Math.max(1, Math.ceil(rd / 0.04)); for (let i = 0; i < ns; i++) step(rd / ns); outsideFrame(dt); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); trialUpdate(dt); trialQuizDone(); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
+  const rd = Math.min(0.25, (now - last) / 1000), dt = Math.min(0.05, rd); last = now; if (G3.started) { if (G3.intro < 1) G3.intro = Math.min(1, G3.intro + dt / 4.5); if (INS.on) insideFrame(dt); else { const ns = Math.max(1, Math.ceil(rd / 0.04)); for (let i = 0; i < ns; i++) step(rd / ns); outsideFrame(dt); buildCull(); vistaUpdate(dt); skyUpdate(dt); glideVisual(dt); chopUpdate(dt); trialUpdate(dt); trialQuizDone(); } autoAdjust(dt); mmT -= dt; if (mmT <= 0) { mmT = 0.1; drawMini(); const ck = $('clk3'); if (ck && DY.clockText) { const tx = DY.clockText(); if (ck.textContent !== tx) ck.textContent = tx; } } G3.fpsN++; G3.fpsT += dt; if (G3.fpsT > 1) { $('fps').textContent = Math.round(G3.fpsN / G3.fpsT) + ' FPS · 해상도 ' + G3.pr.toFixed(2); G3.fpsN = 0; G3.fpsT = 0; } }
   sayUpdate();
   renderer.render(INS.on ? INS.scene : scene, camera); G3.tri = renderer.info.render.triangles; G3.calls = renderer.info.render.calls; requestAnimationFrame(frame);
 }
@@ -437,7 +451,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */
