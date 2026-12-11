@@ -171,3 +171,4 @@
 - 텍스처 모델은 `texModel()`이 조각을 한 지오메트리(그룹)로 합치고 잎은 alphaTest. `geo.userData.mats`(인스턴스용·디더링 패치)/`pmats`(쓰러짐 연출용). 먼 나무는 `_lo`(줄기 원뿔+잎 솎기), 정밀 모델은 LOD 거리의 0.39배 이내만.
 - 삼각형: 같은 장소 mid 310k→544k, low 191k→298k (실기기 FPS는 미확인).
 - [Lessons Learned] 텍스처 있는 모델은 Decimate로 줄이면 UV 이음선에서 찢어진다 → 먼 모델은 줄기를 단순 원뿔로 교체. 외부 에셋은 삼각형 수를 먼저 재고 LOD를 따로 만든다. KayKit 캐릭터는 아직 미적용.
+- [Lessons Learned] glb 안의 그림(bufferView)은 GLTFLoader가 blob: 주소로 읽는데, 미리보기 창 같은 환경은 이를 막아 "Couldn't load texture blob:" 오류가 난다 → import_nature.py가 그림을 data: 주소로 glb에 직접 넣는다. 테스트: /tmp처럼 URL.createObjectURL(image)를 막고 오류 0건 확인(test/blobblock 방식). 텍스처는 잎 256px·껍질 128px면 충분.

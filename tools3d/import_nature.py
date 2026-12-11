@@ -7,13 +7,13 @@ from PIL import Image, ImageEnhance
 import colorsys
 SRC = sys.argv[1]; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'models'); W = '/tmp/nat_work'
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)
-def small(src, dst, px=512):
+def small(src, dst, px=256):
     im = Image.open(os.path.join(SRC, src)).convert('RGBA'); im = im.resize((px, px), Image.LANCZOS); im.save(os.path.join(W, dst), optimize=False)
-def tint(src, dst, hue, sat=1.0, val=1.0, px=512):
+def tint(src, dst, hue, sat=1.0, val=1.0, px=256):
     im = Image.open(os.path.join(SRC, src)).convert('RGBA').resize((px, px), Image.LANCZOS); r, g, b, a = im.split(); px_ = im.convert('RGB').convert('HSV'); h, s, v = px_.split()
     h = h.point(lambda x: int(hue * 255) % 256); s = s.point(lambda x: min(255, int(x * sat))); v = v.point(lambda x: min(255, int(x * val)))
     out = Image.merge('HSV', (h, s, v)).convert('RGB'); out.putalpha(a); out.save(os.path.join(W, dst))
-small('Bark_NormalTree.png', 'bark.png', 256); small('Leaves_NormalTree_C.png', 'leaf_oak.png'); small('Leaf_Pine_C.png', 'leaf_pine.png')
+small('Bark_NormalTree.png', 'bark.png', 128); small('Leaves_NormalTree_C.png', 'leaf_oak.png'); small('Leaf_Pine_C.png', 'leaf_pine.png')
 tint('Leaves_NormalTree_C.png', 'leaf_sakura.png', 0.93, 0.45, 1.55); tint('Leaves_NormalTree_C.png', 'leaf_maple.png', 0.03, 1.15, 1.35)
 # (이름, 원본 gltf, 잎 텍스처, 목표 높이, 저폴리 비율, 큰 모델 비율, 가로 줄임)
 BARK_HI = 0.55
@@ -69,3 +69,18 @@ for name, g, leaf, H, ratio, hiratio, sxz in JOBS:
             c.data.materials.append(o.data.materials[bi]); bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
         print(name + suffix, 'tris', sum(len(p.vertices) - 2 for p in o.data.polygons))
         bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + suffix + '.glb'), export_format='GLB', export_image_format='AUTO', export_apply=True, export_yup=True)
+
+# ---- 후처리: glb 속 그림(bufferView)을 data: 주소로 바꾼다. 일부 보기 환경(미리보기 창 등)은 blob: 주소를 막아서 나무 그림을 못 읽는다 ----
+import struct, base64
+def inline_images(path):
+    d = open(path, 'rb').read(); jl = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + jl]); bo = 20 + jl; bl = struct.unpack('<I', d[bo:bo + 4])[0]; binb = d[bo + 8:bo + 8 + bl]
+    for im in j.get('images', []):
+        if 'bufferView' in im:
+            bv = j['bufferViews'][im.pop('bufferView')]; raw = binb[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']]
+            im['uri'] = 'data:' + im.get('mimeType', 'image/png') + ';base64,' + base64.b64encode(raw).decode(); im.pop('mimeType', None)
+    js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); binb += b'\0' * (-len(binb) % 4)
+    out = b'glTF' + struct.pack('<II', 2, 12 + 8 + len(js) + 8 + len(binb)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(binb)) + b'BIN\0' + binb
+    open(path, 'wb').write(out)
+for name, *_ in JOBS:
+    for suffix in ('', '_lo'): inline_images(os.path.join(OUT, name + suffix + '.glb'))
+print('inlined')
