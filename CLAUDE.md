@@ -183,3 +183,7 @@
 - [Lessons Learned] 키 입력에 `e.key` 금지(한글 자모로 들어옴) — `e.code` 사용, 포커스 잃을 때 눌림 초기화.
 - [Lessons Learned] 스킨드메시 캐릭터는 수가 곧 비용 — 동시 상한(MAXN)을 두고 초과분은 가벼운 리그 사용.
 - [Lessons Learned] 무기 팔 들기(wind)는 upperarmr 로컬 X축 −2.4 회전(눈으로 확인함).
+
+## 충돌(바위)
+- 이 게임은 외부 물리엔진 없이 타일 격자(walkable)+높이지도(hgt)+건물 상자(inBld)로 충돌을 계산한다. 큰 바위는 그림만 있고 충돌이 없었음 → `rockHit()`(그림과 같은 hash2로 위치·크기 계산, 그림 유무·거리와 무관)를 `walk3`에 넣어 막음. 시험: test/rockcol.py.
+- [Lessons Learned] 장식물을 해시로 뿌릴 땐 충돌도 같은 해시로 계산해 한 곳에서 정의할 것(그림만 있고 판정 없으면 통과·파묻힘 발생).

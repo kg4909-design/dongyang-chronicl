@@ -389,7 +389,18 @@ function nearTown() { let b = null, bd = 1e9; NODES.forEach(function (n) { if (n
 let lastPlace = '', placeT = 0;
 /* 걷기 충돌: 축별 미끄러짐 + 모서리 살짝 밀어주기(나무·벽 모서리에 걸리지 않게) + 갇히면 가까운 빈 곳으로 꺼내기 */
 function inBld(x, z) { for (let i = 0; i < BUILD.length; i++) { const b = BUILD[i], bx = b.x / TS, bz = b.y / TS; if (Math.abs(bx - x) > 5 || Math.abs(bz - z) > 5) continue; const hx = b.k === 'main' ? 3.4 : b.k === 'gate' ? 2.6 : 1.45, hz = b.k === 'main' ? 2.3 : b.k === 'gate' ? 0.8 : 1.15; if (Math.abs(bx - x) < hx && Math.abs(bz - z) < hz) return true; } return false; }
-function walk3(x, z) { return walkable(x * TS, z * TS) && !inBld(x, z); }
+/* 큰 바위 충돌: 바위 그림이 쓰는 해시와 똑같이 계산해서(그림 유무·거리와 무관) 바위 안으로 못 들어가게 막는다 */
+function rockHit(x, z, pad) {
+  const sp2 = 1.3, i0 = Math.floor(x / sp2) - 2, i1 = Math.floor(x / sp2) + 1, j0 = Math.floor(z / sp2) - 2, j1 = Math.floor(z / sp2) + 1;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const r = hash2(i, j, 71); if (r >= 0.1) continue;
+    const rx = (i + hash2(i, j, 72)) * sp2, rz = (j + hash2(i, j, 73)) * sp2, dx = x - rx, dz = z - rz; if (dx > 2.4 || dx < -2.4 || dz > 2.4 || dz < -2.4) continue;
+    const tx = Math.floor(rx), tz = Math.floor(rz), tt = tileT(tx, tz); if (tt !== T.GRASS && tt !== T.SAND) continue; const h = hgt(rx, rz); if (h < 0.02 || h > 6) continue;
+    const sc = 0.8 + hash2(i, j, 75) * 1.0, rad = 0.66 * sc + (pad || 0); if (dx * dx + dz * dz < rad * rad) return true;
+  }
+  return false;
+}
+function walk3(x, z) { return walkable(x * TS, z * TS) && !inBld(x, z) && !rockHit(x, z, 0.28); }
 function wk(x, z) { return (G3.air && G3.y > hgt(x, z) + 0.8) || walk3(x, z); }
 function nearestWalk(x, z, R) { for (let r = 1; r <= R * 2; r++) for (let a = 0; a < 24; a++) { const qx = x + Math.cos(a * 0.2618) * r * 0.5, qz = z + Math.sin(a * 0.2618) * r * 0.5; if (walk3(qx, qz) && depthAt(qx, qz) < 0.9) return [qx, qz]; } return null; }
 function moveHero(dt) {
@@ -499,7 +510,7 @@ function boot() {
   syncChunks(true); G3.started = 1; if (DY) { DY.S.view = 0; DY.UI.emit('view'); syncEngine(); } $('fade').style.opacity = 0; const l = $('load'); l.style.opacity = 0; setTimeout(function () { l.style.display = 'none'; }, 700);
   setTimeout(function () { $('hint').style.opacity = 0; }, 9000);
 }
-window.__G3 = { HMESH: HMESH, OUTFIT: OUTFIT, setOutfit: setOutfit, HM: HM, STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
+window.__G3 = { rockHit: rockHit, walk3: walk3, HMESH: HMESH, OUTFIT: OUTFIT, setOutfit: setOutfit, HM: HM, STPL: STPL, scene: scene, renderer: renderer, applyQ: applyQ, NODES: NODES, TREES: TREES, trialGet: function () { return TRIAL; }, BRG: BRG, terrAt: terrAt, depthAt: depthAt, die: die, respawn: respawn, ANI: ANI, animalUpdate: animalUpdate, poseHero: poseHero, setOutfit: setOutfit, OUTFIT: OUTFIT, HM: HM, hero: hero, G3: G3, hgt: hgt, scene: scene, renderer: renderer, CHUNKS: CHUNKS, NODES: NODES, TS: TS, walkable: walkable, camera: camera, syncChunks: syncChunks };
 $('load').querySelector('span').textContent = '세계를 만드는 중…'; requestAnimationFrame(function () { setTimeout(function () { boot(); requestAnimationFrame(frame); if (window.BWJ) { try { BWJ.init({ game: '동양사 연대기 3D', ver: 'v0.1' }); } catch (e) { console.error(e); } } }, 30); });
 
 /* 폰 세로 안내(폰은 가로 전용) */
