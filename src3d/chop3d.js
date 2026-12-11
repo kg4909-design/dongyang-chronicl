@@ -73,17 +73,49 @@ function chopUpdate(dt) {
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
   wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + wBar(w.sword, W.sword.max) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + wBar(w.axe, W.axe.max) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
-  gearLook(c); qkUpdate(dt, c); campfireTick(dt);
+  gearLook(c); qkUpdate(dt, c); campfireTick(dt); smithUpdate(dt);
   const sw = c.swing > 0 ? 1 : 0; if (sw && !CH.prev) CH.t = 0.13; CH.prev = sw;
   if (CH.t >= 0) { CH.t -= dt; if (CH.t < 0) { CH.t = -1; chopSwing(); } }
   FELL.slice().forEach(function (r) { r.t -= dt; if (r.t <= 0 && !regrow(r)) r.t = 15; });
 }
 /* ---- 마을 안 수리 프롬프트 ---- */
 function repairPrompt(nt) {
-  const c = cbc(); if (!c || !DY || !nt || !nt.n || nt.d >= 14 || INS.on) return null; const cost = DY.CBT.wpRepairCost(c); if (cost <= 0 || (c.wood || 0) < 1) return null;
-  return { cost: cost };
+  const c = cbc(); if (!c || !DY || INS.on) return null; const cost = DY.CBT.wpRepairCost(c); if (cost <= 0 || (c.wood || 0) < 1) return null;
+  return smithNear() ? { cost: cost } : null;   // 무기 수리는 대장간 곁에서만
 }
-window.__G3.FELL = FELL;
+/* ---- 대장간: 마을마다 하나. 풀무·모루·굴뚝 연기. 곁(3.5타일)에서 무기를 고쳐요 ---- */
+const SMITH = [], SM_REACH = 3.5; let smInit = false;
+function smithSpot(n) {
+  const cx = n.x / TS, cz = n.y / TS, a0 = hash2(n.x, n.y, 77) * 6.283;
+  for (let k = 0; k < 60; k++) { const a = a0 + k * 0.7, r = 8 + (k % 5) * 1.2, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!walk3(x, z) || depthAt(x, z) > 0.2) continue; let ok = true; for (let dx = -2; dx <= 2 && ok; dx += 2) for (let dz = -2; dz <= 2; dz += 2) if (!walk3(x + dx, z + dz) || inBld(x + dx, z + dz)) { ok = false; break; } if (ok) return [x, z]; }
+  return null;
+}
+function smithMake(sp) {
+  const g = new THREE.Group(), st = mkToon(0x8d8f93), wd = mkToon(0x7a4a22), rf = mkToon(0x3b3f4a), dk = mkToon(0x2a2a30);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 4), st); base.position.y = 0.15; g.add(base);
+  [[-2.2, -1.7], [2.2, -1.7], [-2.2, 1.7], [2.2, 1.7]].forEach(function (q) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.6, 0.3), wd); pl.position.set(q[0], 1.6, q[1]); g.add(pl); });
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 1.6, 4), rf); roof.rotation.y = Math.PI / 4; roof.position.y = 3.7; g.add(roof);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 0.25), mkToon(0x6b5a48)); wall.position.set(0, 1.5, -1.85); g.add(wall);
+  const forge = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.2), st); forge.position.set(-1.1, 0.75, -1.0); g.add(forge);
+  const ch = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.6, 0.7), st); ch.position.set(-1.1, 2.4, -1.5); g.add(ch);
+  const coal = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.8), new THREE.MeshBasicMaterial({ color: 0xff7a1c })); coal.position.set(-1.1, 1.24, -1.0); g.add(coal);
+  const anv = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.45), dk); anv.position.set(1.1, 0.7, 0.2); g.add(anv); const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.45, 7), wd); stump.position.set(1.1, 0.4, 0.2); g.add(stump);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.1), mkToon(0xc89a4a)); sign.position.set(1.9, 2.7, 1.8); g.add(sign);
+  const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), new THREE.MeshBasicMaterial({ color: 0xd0d0d0, transparent: true, opacity: 0.4, depthWrite: false })); g.add(smoke);
+  g.position.set(sp[0], hgt(sp[0], sp[1]), sp[1]); g.rotation.y = Math.atan2(-(sp[0] - sp[2]), -(sp[1] - sp[3])) ; scene.add(g);
+  return { g: g, coal: coal, smoke: smoke, x: sp[0], z: sp[1] };
+}
+function smithUpdate(dt) {
+  if (!smInit) { smInit = true; NODES.forEach(function (n) { if (n.t !== 'town') return; const sp = smithSpot(n); if (sp) SMITH.push({ n: n, sp: [sp[0], sp[1], n.x / TS, n.y / TS], o: null, x: sp[0], z: sp[1] }); }); }
+  SMITH.forEach(function (m) {
+    const d = Math.hypot(m.x - G3.x, m.z - G3.z);
+    if (d > 80) { if (m.o) m.o.g.visible = false; return; }
+    if (!m.o) m.o = smithMake(m.sp); m.o.g.visible = true;
+    m.o.coal.material.color.setHex(Math.sin(G3.t * 9 + m.x) > 0 ? 0xff8a2a : 0xff6a10); const ph = (G3.t * 0.4 + m.x) % 2; m.o.smoke.position.set(-1.1, 4 + ph * 1.5, -1.5); m.o.smoke.material.opacity = 0.4 * (1 - ph / 2);
+  });
+}
+function smithNear() { for (let i = 0; i < SMITH.length; i++) if (Math.hypot(SMITH[i].x - G3.x, SMITH[i].z - G3.z) < SM_REACH + 1.5) return SMITH[i]; return null; }
+window.__G3.FELL = FELL; window.__G3.smiths = function () { return SMITH; };
 
 /* ---- 퀵 아이템 열(오른쪽 가운데): 구운 음식 먹기 ---- */
 let qkEl = null, qkAcc = 0;
