@@ -11,7 +11,7 @@ const ANIM = [], M_TREE = new THREE.MeshToonMaterial({ vertexColors: true, gradi
 function treeProp(o) {
   const k = o.v === 1 ? 'pine' : 'oak', geo = STPL[k]; if (!geo) return null;
   const x = o.x / TS, z = o.y / TS - 0.25, r = hash2(o.x, o.y, 3), sc = 0.5 + r * 0.4;
-  const g = new THREE.Group(), m = new THREE.Mesh(geo, M_TREE); m.scale.set(sc, sc * (0.9 + r * 0.4), sc); m.rotation.y = r * 6.28; g.add(m);
+  const g = new THREE.Group(), m = new THREE.Mesh(geo, geo.userData.pmats || M_TREE); m.scale.set(sc, sc * (0.9 + r * 0.4), sc); m.rotation.y = r * 6.28; g.add(m);
   g.position.set(x, hgt(x, z) - 0.05, z); g.userData.tc = new THREE.Color(0.9 + r * 0.2, 0.92 + r * 0.16, 0.9 + r * 0.18); scene.add(g); return g;
 }
 function animUpdate(dt) {

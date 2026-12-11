@@ -48,7 +48,7 @@ function inView(x, z, near) {   // 카메라 뒤쪽·옆 멀리 있는 것은 �
 }
 const dm = new THREE.Object3D(), tc = new THREE.Color(); let treeKey = '';
 function refreshTrees(ccx, ccz, rad) {
-  const DYX = window.__DYC; const SEAS = DYX && DYX.clockInfo ? DYX.clockInfo().season : 0; const key = ccx + ',' + ccz + ',' + rad + ',' + Math.round(G3.yaw * 5) + ',' + SEAS + ',' + Math.round(G3.x / 4) + ',' + Math.round(G3.z / 4); if (key === treeKey) return; viewUpdate(); treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const LC = { pine: 0, pine_lo: 0, oak: 0, oak_lo: 0, sakura: 0, sakura_lo: 0, maple: 0, maple_lo: 0 }, LD2 = (G3.lod || 26) * (G3.lod || 26); const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
+  const DYX = window.__DYC; const SEAS = DYX && DYX.clockInfo ? DYX.clockInfo().season : 0; const key = ccx + ',' + ccz + ',' + rad + ',' + Math.round(G3.yaw * 5) + ',' + SEAS + ',' + Math.round(G3.x / 4) + ',' + Math.round(G3.z / 4); if (key === treeKey) return; viewUpdate(); treeKey = key; let np = 0, nr = 0, nt = 0, ns = 0, nm = 0; const LC = { pine: 0, pine_lo: 0, oak: 0, oak_lo: 0, sakura: 0, sakura_lo: 0, maple: 0, maple_lo: 0 }, LD2 = (G3.lod || 26) * (G3.lod || 26) * 0.15;   /* 정밀 나무는 가까운 곳(약 0.45배)만 */ const use = !!ST.on, MX = use ? Math.min(1799, G3.treeMax || 700) : TMAX - 1;
   const ord = []; for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) ord.push([dx, dz, dx * dx + dz * dz]); ord.sort(function (a, b) { return a[2] - b[2]; });
   for (let oi = 0; oi < ord.length; oi++) { const dx = ord[oi][0], dz = ord[oi][1]; const L = TCH.get((ccx + dx) + ',' + (ccz + dz)); if (!L) continue; for (let q = 0; q < L.length; q++) {
     const o = L[q], x = o.x / TS, z = o.y / TS - 0.25; if (!inView(x, z, 9)) continue; const h = hgt(x, z), r = hash2(o.x, o.y, 3), s = use ? 0.5 + r * 0.4 : 0.4 + r * 0.35;
@@ -211,21 +211,37 @@ function animalUpdate(dt) {
 
 /* ---- 정적 모델(집·성문·나무): 같은 모델을 인스턴싱으로 한 번에 그린다 ---- */
 const STPL = {}, STATIC_NAMES = ['giwa', 'main', 'choga', 'gate', 'pine', 'oak', 'sakura', 'maple', 'rock', 'flowers', 'pine_lo', 'oak_lo', 'sakura_lo', 'maple_lo', 'rock_lo', 'giwa_lo', 'choga_lo', 'main_lo', 'gate_lo'], ST = {};
+/* 무늬(텍스처)가 있는 모델(쿼터니우스 나무): 여러 조각을 한 지오메트리(그룹)로 합치고, 잎은 구멍(alphaTest)으로 오려내요 */
+function texModel(name, meshes) {
+  const geos = [], mats = [], pmats = []; let nv = 0, ni = 0;
+  meshes.forEach(function (o) { const gg = o.geometry; nv += gg.attributes.position.count; ni += gg.index ? gg.index.count : gg.attributes.position.count; });
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni), G = new THREE.BufferGeometry(); let vo = 0, io = 0;
+  meshes.forEach(function (o, mi) { const gg = o.geometry, n = gg.attributes.position.count, ic = gg.index ? gg.index.count : n; o.updateMatrixWorld(true); const m4 = o.matrixWorld; const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(gg.attributes.position, i).applyMatrix4(m4); pos.set([v.x, v.y, v.z], (vo + i) * 3); if (gg.attributes.normal) { v.fromBufferAttribute(gg.attributes.normal, i).transformDirection(m4); nor.set([v.x, v.y, v.z], (vo + i) * 3); } if (gg.attributes.uv) uv.set([gg.attributes.uv.getX(i), gg.attributes.uv.getY(i)], (vo + i) * 2); }
+    for (let i = 0; i < ic; i++) idx[io + i] = vo + (gg.index ? gg.index.getX(i) : i);
+    G.addGroup(io, ic, mi); const mk = function (patch) { const m = new THREE.MeshToonMaterial({ map: o.material.map, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f, alphaTest: o.material.alphaTest || 0.4 }); if (patch) m.onBeforeCompile = DITHER; return m; };
+    mats.push(mk(true)); pmats.push(mk(false)); vo += n; io += ic; });
+  G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); G.setIndex(new THREE.BufferAttribute(idx, 1));
+  G.userData.mats = mats; G.userData.pmats = pmats; STPL[name] = G;
+}
 function loadStatic(name, b64) {
   const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
+  new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { const tm = []; g.scene.traverse(function (o) { if (o.isMesh && o.material && o.material.map) tm.push(o); });
+    if (tm.length) { texModel(name, tm); staticReady(); return; }
+    g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
 }
 const SMAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f });
 const CUT = { uHero: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() } };
-SMAT.onBeforeCompile = function (sh) {   // 카메라와 주인공 사이를 가리는 나무·집은 디더링으로 뚫어 보이게(젤다식)
+function DITHER(sh) {   // 카메라와 주인공 사이를 가리는 나무·집은 디더링으로 뚫어 보이게(젤다식)
   sh.uniforms.uHero = CUT.uHero; sh.uniforms.uCam = CUT.uCam;
   sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
   sh.fragmentShader = 'varying vec3 vWP; uniform vec3 uHero; uniform vec3 uCam;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
  { vec3 ab = uHero - uCam; float tt = clamp(dot(vWP - uCam, ab) / dot(ab, ab), 0.0, 1.0); float dd = distance(vWP, uCam + ab * tt); float dc = distance(vWP, uCam);
    float a = (tt < 0.9 ? smoothstep(1.5, 0.6, dd) : 0.0); a = max(a, smoothstep(1.3, 0.5, dc));
    vec2 fp = floor(mod(gl_FragCoord.xy, 4.0)); float th = (mod(fp.x * 5.0 + fp.y * 3.0, 16.0) + 0.5) / 16.0; if (a > th) discard; }`);
-};
-function mkInst(geo, max) { const m = new THREE.InstancedMesh(geo, SMAT, max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); return m; }
+}
+SMAT.onBeforeCompile = DITHER;
+function mkInst(geo, max) { const m = new THREE.InstancedMesh(geo, geo.userData.mats || SMAT, max); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); world.add(m); return m; }
 let buildKey = '';
 function buildCull() {   // 안개 너머·카메라 뒤쪽 건물은 그리지 않아요
   if (!ST.bl) return; const key = Math.round(G3.x / 3) + ',' + Math.round(G3.z / 3) + ',' + Math.round(G3.yaw * 5) + ',' + G3.q; if (key === buildKey) return; buildKey = key; viewUpdate(); const R = (scene.fog.far || 140) + 12;

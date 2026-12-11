@@ -165,3 +165,9 @@
 - 성별(남/여)·머리 6종·머리색 7·피부색 5·이름(8자). 저장은 `p.app={g,hair,hc,sc,nm}` (slim 저장에 자동 포함). 처음 시작 때 창이 뜨고 `#chBtn`으로 다시 열기. `?nocc=1`이면 건너뜀(테스트는 모두 이 값 사용 아님 → test/char.py만 창 테스트).
 - 색 입히기: loadHero가 material 이름이 skin/hair인 메시를 따로 묶고(`userData.role`), char3d가 단색 MeshToon으로 교체. 여자 옷 = top_hanbok_rose / bottom_chima_blue.
 - [Lessons Learned] CSS 속성 선택자에 숫자 값은 따옴표 필수(`[data-i="5"]`). 만들기 창 중에는 직업 모달을 숨겨야 캐릭터가 보인다(`body.ccopen #modal`). 머리 id는 `sangtu_black` 그대로 유지(저장 호환).
+
+## 쿼터니우스 나무 교체 (tools3d/import_nature.py, 외부 에셋 CC0)
+- 나무(oak/pine/sakura/maple)를 Stylized Nature MegaKit의 CommonTree_5·Pine_5로 교체(`python3 tools3d/import_nature.py <glTF폴더>`). 벚꽃·단풍은 잎 텍스처 색만 바꾼 복사본. 텍스처 512px, 노멀맵 제거. 라이선스 파일은 third_party/.
+- 텍스처 모델은 `texModel()`이 조각을 한 지오메트리(그룹)로 합치고 잎은 alphaTest. `geo.userData.mats`(인스턴스용·디더링 패치)/`pmats`(쓰러짐 연출용). 먼 나무는 `_lo`(줄기 원뿔+잎 솎기), 정밀 모델은 LOD 거리의 0.39배 이내만.
+- 삼각형: 같은 장소 mid 310k→544k, low 191k→298k (실기기 FPS는 미확인).
+- [Lessons Learned] 텍스처 있는 모델은 Decimate로 줄이면 UV 이음선에서 찢어진다 → 먼 모델은 줄기를 단순 원뿔로 교체. 외부 에셋은 삼각형 수를 먼저 재고 LOD를 따로 만든다. KayKit 캐릭터는 아직 미적용.
