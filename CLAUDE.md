@@ -173,3 +173,4 @@
 - [Lessons Learned] 텍스처 있는 모델은 Decimate로 줄이면 UV 이음선에서 찢어진다 → 먼 모델은 줄기를 단순 원뿔로 교체. 외부 에셋은 삼각형 수를 먼저 재고 LOD를 따로 만든다. KayKit 캐릭터는 아직 미적용.
 - [Lessons Learned] glb 안의 그림(bufferView)은 GLTFLoader가 blob: 주소로 읽는데, 미리보기 창 같은 환경은 이를 막아 "Couldn't load texture blob:" 오류가 난다 → import_nature.py가 그림을 data: 주소로 glb에 직접 넣는다. 테스트: /tmp처럼 URL.createObjectURL(image)를 막고 오류 0건 확인(test/blobblock 방식). 텍스처는 잎 256px·껍질 128px면 충분.
 - [Lessons Learned] 미리보기 환경은 fetch()로 data:/blob: 을 막는다(CSP connect-src). GLTFLoader가 ImageBitmapLoader(fetch)를 쓰면 그림 로딩 실패 → loadStatic에서 parse 동안 createImageBitmap을 꺼서 <img> 방식으로 읽게 한다. test/blobblock.py가 fetch 차단 환경을 흉내(수정 전 오류·나무 0, 수정 후 오류 0). "차단 환경 시뮬레이션이 실제 실패를 재현하는지" 먼저 확인할 것.
+- 바위(Rock_Medium_2, 244삼각형)·꽃(Flower_3_Single, 285삼각형)도 쿼터니우스로 교체(import_nature.py PROPS). rock_lo는 rock 복사. 풀 잎은 아직 코드 생성 그대로, KayKit은 미적용.

@@ -70,6 +70,27 @@ for name, g, leaf, H, ratio, hiratio, sxz in JOBS:
         print(name + suffix, 'tris', sum(len(p.vertices) - 2 for p in o.data.polygons))
         bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + suffix + '.glb'), export_format='GLB', export_image_format='AUTO', export_apply=True, export_yup=True)
 
+# ---- 바위·꽃(작은 소품): 단순 변환(줄이기 없음). rock_lo는 같은 모델 복사 ----
+small('Rocks_Diffuse.png', 'rock.png', 128); small('Leaves.png', 'leaves.png', 128); small('Flowers.png', 'flowers.png', 128)
+PROPS = [('rock', 'Rock_Medium_2', {'Rocks': 'rock.png'}, 0.95), ('flowers', 'Flower_3_Single', {'Leaves': 'leaves.png', 'Flowers': 'flowers.png'}, 0.55)]
+for name, g, texmap, H in PROPS:
+    j = json.load(open(os.path.join(SRC, g + '.gltf'))); shutil.copy(os.path.join(SRC, g + '.bin'), os.path.join(W, g + '.bin')); j['buffers'][0]['uri'] = g + '.bin'
+    for m in j['materials']:
+        m.pop('normalTexture', None); tex = j['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]; j['images'][tex['source']]['uri'] = texmap[m['name']]
+    p = os.path.join(W, name + '.gltf'); json.dump(j, open(p, 'w'))
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=p)
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    for o in meshes: o.parent = None
+    for o in [o for o in bpy.context.scene.objects if o.type != 'MESH']: bpy.data.objects.remove(o)
+    for o in meshes: bpy.context.view_layer.objects.active = o; o.select_set(True)
+    if len(meshes) > 1: bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active; top = max(v.co.z for v in o.data.vertices); lowz = min(v.co.z for v in o.data.vertices); k = H / (top - lowz)
+    o.scale = (k, k, k); bpy.ops.object.transform_apply(scale=True)
+    for v in o.data.vertices: v.co.z -= lowz * k   # 바닥을 0에 맞춤
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + '.glb'), export_format='GLB', export_image_format='AUTO', export_apply=True, export_yup=True)
+    if name == 'rock': shutil.copy(os.path.join(OUT, 'rock.glb'), os.path.join(OUT, 'rock_lo.glb'))
+    print(name, 'tris', sum(len(p.vertices) - 2 for p in o.data.polygons))
+
 # ---- 후처리: glb 속 그림(bufferView)을 data: 주소로 바꾼다. 일부 보기 환경(미리보기 창 등)은 blob: 주소를 막아서 나무 그림을 못 읽는다 ----
 import struct, base64
 def inline_images(path):
@@ -81,6 +102,8 @@ def inline_images(path):
     js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); binb += b'\0' * (-len(binb) % 4)
     out = b'glTF' + struct.pack('<II', 2, 12 + 8 + len(js) + 8 + len(binb)) + struct.pack('<I', len(js)) + b'JSON' + js + struct.pack('<I', len(binb)) + b'BIN\0' + binb
     open(path, 'wb').write(out)
-for name, *_ in JOBS:
-    for suffix in ('', '_lo'): inline_images(os.path.join(OUT, name + suffix + '.glb'))
+for name in [j[0] for j in JOBS] + ['rock', 'flowers']:
+    for suffix in ('', '_lo'):
+        f = os.path.join(OUT, name + suffix + '.glb')
+        if os.path.exists(f): inline_images(f)
 print('inlined')
