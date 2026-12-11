@@ -8547,7 +8547,7 @@ if (window.__MEMSTORE) console.log('메모리 저장소 사용: ' + window.__MEM
 window.addEventListener('error', function (e) { showErr((e.message || '오류') + ' @' + (e.lineno || '') + ':' + (e.colno || '')); }); window.addEventListener('unhandledrejection', function (e) { showErr('약속 오류: ' + (e.reason && e.reason.message || e.reason)); });
 try { renderer.debug.onShaderError = function (gl, prog, vs, fs) { showErr('SHADER: ' + String(gl.getProgramInfoLog(prog)).slice(0, 300)); }; } catch (e) { }
 const HEMI = new THREE.HemisphereLight(0xd6ecff, 0x8a8f50, 1.0); scene.add(HEMI); const sun = new THREE.DirectionalLight(0xffe0a8, 1.1); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
-const TG = (function () { const d = new Uint8Array([150, 205, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const TG = (function () { const d = new Uint8Array([178, 222, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const GLN = 'vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h3(vec3(i,1.)).x,b=h3(vec3(i+vec2(1,0),1.)).x,c=h3(vec3(i+vec2(0,1),1.)).x,d=h3(vec3(i+vec2(1,1),1.)).x;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}';
 const mTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG });
 mTerrain.onBeforeCompile = function (sh) {
@@ -8631,7 +8631,7 @@ function refreshGrass(px, pz, R) {
   grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 }
 /* ---- 플레이어 ---- */
-const hero = new THREE.Group(), HM = {}, OLM = new THREE.MeshBasicMaterial({ color: 0x1c1a24, side: THREE.BackSide });
+const hero = new THREE.Group(), HM = {}, OLM = new THREE.MeshBasicMaterial({ color: 0x4a3a3c, side: THREE.BackSide });
 (function () {
   const mk = function (g, c) { return new THREE.Mesh(g, new THREE.MeshToonMaterial({ gradientMap: TG,  color: c })); }, box = function (w, h, d, c, x, y, z, par) { const m = mk(new THREE.BoxGeometry(w, h, d), c); m.position.set(x, y, z); const ol = new THREE.Mesh(m.geometry, OLM); ol.scale.setScalar(1.12); m.add(ol); (par || hero).add(m); return m; };
   HM.body = box(0.5, 0.55, 0.3, 0x2f6fb8, 0, 0.78, 0); HM.belt = box(0.52, 0.08, 0.32, 0x5a3a1a, 0, 0.52, 0); box(0.46, 0.2, 0.28, 0x3a5a8a, 0, 0.38, 0);
@@ -8654,7 +8654,7 @@ const beacons = (function () { const g = new THREE.Group(), m = new THREE.MeshBa
 const OUTFIT = { top: 'hanbok_white', bottom: 'hanbok_white', shoes: 'beoseon_white', hair: 'sangtu_black' };
 const HJ = {}, HMESH = [];
 function setOutfit(slot, id) { if (id) OUTFIT[slot] = id; else delete OUTFIT[slot]; HMESH.forEach(function (m) { if (m.userData.slot === slot) m.visible = (m.userData.id === OUTFIT[slot]); }); }
-function olMat() { const m = new THREE.MeshBasicMaterial({ color: 0x1c1a24, side: THREE.BackSide }); m.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * 0.011;'); }; return m; }
+function olMat() { const m = new THREE.MeshBasicMaterial({ color: 0x4a3a3c, side: THREE.BackSide }); m.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * 0.011;'); }; return m; }
 function loadHero(buf) {
   new THREE.GLTFLoader().parse(buf, '', function (gltf) {
     const g = gltf.scene, OL = olMat(), groups = {};
@@ -9549,6 +9549,17 @@ function shaftUpdate(dt) {
   }
   SHAFT.list.forEach(function (s) { const want = s.on ? 0.09 + 0.03 * Math.sin(G3.t * 0.8 + s.ph) : 0, o = s.m.material.opacity + (want - s.m.material.opacity) * Math.min(1, dt * 1.5); s.m.material.opacity = o; s.m.visible = o > 0.004; });
 }
+
+
+/* ---- 수채화 화풍 통일: 부드러운 색(채도·대비 살짝 낮춤, 따뜻한 톤) + 종이 질감 + 가장자리 번짐(비네트). 모든 그림에 한꺼번에 적용 ---- */
+(function () {
+  const cv = document.getElementById('gl'); if (cv) cv.style.filter = 'saturate(0.95) contrast(0.97) brightness(1.03)';
+  const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 160, 160);
+  for (let i = 0; i < 260; i++) { const x = Math.random() * 160, y = Math.random() * 160, r = 6 + Math.random() * 18, a = 0.008 + Math.random() * 0.016; g.fillStyle = 'rgba(150,125,90,' + a + ')'; for (let ox = -160; ox <= 160; ox += 160) for (let oy = -160; oy <= 160; oy += 160) { g.beginPath(); g.arc(x + ox, y + oy, r, 0, 7); g.fill(); } }
+  for (let i = 0; i < 1800; i++) { g.fillStyle = 'rgba(110,95,70,' + (0.015 + Math.random() * 0.03) + ')'; g.fillRect(Math.random() * 160, Math.random() * 160, 1, 1); }
+  const d = document.createElement('div'); d.id = 'paper'; d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;mix-blend-mode:multiply;opacity:.4;background:url(' + c.toDataURL() + ') repeat;background-size:160px 160px'; document.body.appendChild(d);
+  const v = document.createElement('div'); v.id = 'vig'; v.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center, rgba(255,255,255,0) 62%, rgba(130,105,80,.14) 100%);mix-blend-mode:multiply'; document.body.appendChild(v);
+})();
 
 /* ===== 점프·활강(연): 높은 곳에서 점프 → 한 번 더 누르면 연을 펼쳐 천천히 내려오며 멀리 날아간다 ===== */
 const KITE = new THREE.Group(); KITE.visible = false;

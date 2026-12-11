@@ -88,3 +88,14 @@ function shaftUpdate(dt) {
   }
   SHAFT.list.forEach(function (s) { const want = s.on ? 0.09 + 0.03 * Math.sin(G3.t * 0.8 + s.ph) : 0, o = s.m.material.opacity + (want - s.m.material.opacity) * Math.min(1, dt * 1.5); s.m.material.opacity = o; s.m.visible = o > 0.004; });
 }
+
+
+/* ---- 수채화 화풍 통일: 부드러운 색(채도·대비 살짝 낮춤, 따뜻한 톤) + 종이 질감 + 가장자리 번짐(비네트). 모든 그림에 한꺼번에 적용 ---- */
+(function () {
+  const cv = document.getElementById('gl'); if (cv) cv.style.filter = 'saturate(0.95) contrast(0.97) brightness(1.03)';
+  const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 160, 160);
+  for (let i = 0; i < 260; i++) { const x = Math.random() * 160, y = Math.random() * 160, r = 6 + Math.random() * 18, a = 0.008 + Math.random() * 0.016; g.fillStyle = 'rgba(150,125,90,' + a + ')'; for (let ox = -160; ox <= 160; ox += 160) for (let oy = -160; oy <= 160; oy += 160) { g.beginPath(); g.arc(x + ox, y + oy, r, 0, 7); g.fill(); } }
+  for (let i = 0; i < 1800; i++) { g.fillStyle = 'rgba(110,95,70,' + (0.015 + Math.random() * 0.03) + ')'; g.fillRect(Math.random() * 160, Math.random() * 160, 1, 1); }
+  const d = document.createElement('div'); d.id = 'paper'; d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;mix-blend-mode:multiply;opacity:.4;background:url(' + c.toDataURL() + ') repeat;background-size:160px 160px'; document.body.appendChild(d);
+  const v = document.createElement('div'); v.id = 'vig'; v.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center, rgba(255,255,255,0) 62%, rgba(130,105,80,.14) 100%);mix-blend-mode:multiply'; document.body.appendChild(v);
+})();

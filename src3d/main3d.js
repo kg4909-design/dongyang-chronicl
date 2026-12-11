@@ -16,7 +16,7 @@ if (window.__MEMSTORE) console.log('메모리 저장소 사용: ' + window.__MEM
 window.addEventListener('error', function (e) { showErr((e.message || '오류') + ' @' + (e.lineno || '') + ':' + (e.colno || '')); }); window.addEventListener('unhandledrejection', function (e) { showErr('약속 오류: ' + (e.reason && e.reason.message || e.reason)); });
 try { renderer.debug.onShaderError = function (gl, prog, vs, fs) { showErr('SHADER: ' + String(gl.getProgramInfoLog(prog)).slice(0, 300)); }; } catch (e) { }
 const HEMI = new THREE.HemisphereLight(0xd6ecff, 0x8a8f50, 1.0); scene.add(HEMI); const sun = new THREE.DirectionalLight(0xffe0a8, 1.1); sun.position.set(-0.5, 0.85, 0.35); scene.add(sun);
-const TG = (function () { const d = new Uint8Array([150, 205, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const TG = (function () { const d = new Uint8Array([178, 222, 255]), t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat, THREE.UnsignedByteType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const GLN = 'vec3 h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);} float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=h3(vec3(i,1.)).x,b=h3(vec3(i+vec2(1,0),1.)).x,c=h3(vec3(i+vec2(0,1),1.)).x,d=h3(vec3(i+vec2(1,1),1.)).x;return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}';
 const mTerrain = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG });
 mTerrain.onBeforeCompile = function (sh) {
@@ -100,7 +100,7 @@ function refreshGrass(px, pz, R) {
   grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 }
 /* ---- 플레이어 ---- */
-const hero = new THREE.Group(), HM = {}, OLM = new THREE.MeshBasicMaterial({ color: 0x1c1a24, side: THREE.BackSide });
+const hero = new THREE.Group(), HM = {}, OLM = new THREE.MeshBasicMaterial({ color: 0x4a3a3c, side: THREE.BackSide });
 (function () {
   const mk = function (g, c) { return new THREE.Mesh(g, new THREE.MeshToonMaterial({ gradientMap: TG,  color: c })); }, box = function (w, h, d, c, x, y, z, par) { const m = mk(new THREE.BoxGeometry(w, h, d), c); m.position.set(x, y, z); const ol = new THREE.Mesh(m.geometry, OLM); ol.scale.setScalar(1.12); m.add(ol); (par || hero).add(m); return m; };
   HM.body = box(0.5, 0.55, 0.3, 0x2f6fb8, 0, 0.78, 0); HM.belt = box(0.52, 0.08, 0.32, 0x5a3a1a, 0, 0.52, 0); box(0.46, 0.2, 0.28, 0x3a5a8a, 0, 0.38, 0);
@@ -123,7 +123,7 @@ const beacons = (function () { const g = new THREE.Group(), m = new THREE.MeshBa
 const OUTFIT = { top: 'hanbok_white', bottom: 'hanbok_white', shoes: 'beoseon_white', hair: 'sangtu_black' };
 const HJ = {}, HMESH = [];
 function setOutfit(slot, id) { if (id) OUTFIT[slot] = id; else delete OUTFIT[slot]; HMESH.forEach(function (m) { if (m.userData.slot === slot) m.visible = (m.userData.id === OUTFIT[slot]); }); }
-function olMat() { const m = new THREE.MeshBasicMaterial({ color: 0x1c1a24, side: THREE.BackSide }); m.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * 0.011;'); }; return m; }
+function olMat() { const m = new THREE.MeshBasicMaterial({ color: 0x4a3a3c, side: THREE.BackSide }); m.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normal * 0.011;'); }; return m; }
 function loadHero(buf) {
   new THREE.GLTFLoader().parse(buf, '', function (gltf) {
     const g = gltf.scene, OL = olMat(), groups = {};
