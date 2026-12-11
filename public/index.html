@@ -8768,9 +8768,11 @@ function texModel(name, meshes) {
 }
 function loadStatic(name, b64) {
   const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { const tm = []; g.scene.traverse(function (o) { if (o.isMesh && o.material && o.material.map) tm.push(o); });
+  /* 일부 환경(미리보기 창 등)은 fetch()로 data:/blob: 그림을 읽는 것을 막아요 → createImageBitmap을 잠깐 꺼서 로더가 일반 <img> 방식으로 그림을 읽게 해요 */
+  const _cib = window.createImageBitmap; window.createImageBitmap = undefined;
+  try { new THREE.GLTFLoader().parse(u8.buffer, '', function (g) { const tm = []; g.scene.traverse(function (o) { if (o.isMesh && o.material && o.material.map) tm.push(o); });
     if (tm.length) { texModel(name, tm); staticReady(); return; }
-    g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); });
+    g.scene.traverse(function (o) { if (o.isMesh && !STPL[name]) { const at = o.geometry.attributes; if (at.color_1) { o.geometry.setAttribute('color', at.color_1); o.geometry.deleteAttribute('color_1'); } o.geometry.computeVertexNormals(); STPL[name] = o.geometry; } }); staticReady(); }, function (e) { console.error('static', name, e); }); } finally { window.createImageBitmap = _cib; }
 }
 const SMAT = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TG, side: THREE.DoubleSide, emissive: 0x15130f });
 const CUT = { uHero: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() } };
