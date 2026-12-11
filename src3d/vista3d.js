@@ -70,3 +70,21 @@ function skyUpdate(dt) {
   _tint.style.background = 'rgb(' + Math.round(255 * (0.25 + 0.75 * c[0])) + ',' + Math.round(255 * (0.25 + 0.75 * c[1])) + ',' + Math.round(255 * (0.25 + 0.75 * c[2])) + ')';
   HEMI.intensity = SKY.hemi0 * (0.55 + 0.45 * L); sun.intensity = SKY.sun0 * L; sun.color.setRGB(c[0], Math.min(1, c[1] * 0.95), c[2] * 0.9);
 }
+
+
+/* ---- 숲 빛줄기: 낮에 나무가 빽빽한 곳 위쪽에 연한 빛 기둥(눈 부담 없는 아주 옅은 색, 안개 영향 없음) ---- */
+const SHAFT = { list: [], t: 0, inited: false };
+function shaftUpdate(dt) {
+  if (!SHAFT.inited) { SHAFT.inited = true; const gm = new THREE.CylinderGeometry(0.35, 1.3, 12, 7, 1, true); for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(gm, new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.visible = false; m.frustumCulled = false; scene.add(m); SHAFT.list.push({ m: m, x: 0, z: 0, ph: i * 1.7, on: 0 }); } }
+  const hr = DY && DY.clockInfo ? DY.clockInfo().hr : 12, day = hr >= 7 && hr <= 17 ? 1 : 0;
+  SHAFT.t -= dt; if (SHAFT.t <= 0) {
+    SHAFT.t = 2.5; let k = 0; const used = [];
+    if (day && G3.q !== 0) for (let tries = 0; tries < 40 && k < SHAFT.list.length; tries++) {
+      const a = Math.random() * 6.283, r = 6 + Math.random() * 16, x = G3.x + Math.cos(a) * r, z = G3.z + Math.sin(a) * r; let n = 0;
+      for (let i = 0; i < TREES.length; i++) { const t = TREES[i]; if (Math.abs(t.x / TS - x) < 5 && Math.abs(t.y / TS - z) < 5) n++; if (n >= 7) break; }
+      if (n >= 7 && used.every(function (u) { return Math.hypot(u[0] - x, u[1] - z) > 7; })) { used.push([x, z]); SHAFT.list[k].x = x; SHAFT.list[k].z = z; SHAFT.list[k].m.position.set(x + 2.5, hgt(x, z) + 5.5, z); SHAFT.list[k].m.rotation.set(0, 0, 0.35); SHAFT.list[k].on = 1; k++; }
+    }
+    for (; k < SHAFT.list.length; k++) SHAFT.list[k].on = 0;
+  }
+  SHAFT.list.forEach(function (s) { const want = s.on ? 0.09 + 0.03 * Math.sin(G3.t * 0.8 + s.ph) : 0, o = s.m.material.opacity + (want - s.m.material.opacity) * Math.min(1, dt * 1.5); s.m.material.opacity = o; s.m.visible = o > 0.004; });
+}
