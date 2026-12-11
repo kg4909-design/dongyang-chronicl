@@ -183,7 +183,7 @@ function cbDoSwing(p, c) {
     if (f.hp <= 0 && f.type !== 'dummy') cbFoeDown(p, f);
   });
   CB.shake = Math.max(CB.shake, any ? 4 : 0); if (any) CB.stop = 0.05; if (real && pd.wk) wpWear(p, c, pd.wk, pd.c3 ? 2 : 1);
-  zeldaBarrelsSwing(p, c, pd); zeldaGrass(p, c);
+  zeldaBarrelsSwing(p, c, pd); zeldaGrass(p, c); if (!any) bldGather(p, c);
   CB.fx.push({ k: 'slash', x: p.x, y: p.y - 16, a: Math.atan2(c.aim.y, c.aim.x), r: pd.range, half: pd.half, t: 0, big: pd.c3 });
 }
 function cbRoll(p) {
@@ -241,7 +241,7 @@ function combatUpdate(dt0) {
     if (f.dead > 0) { f.dead -= dt; if (f.dead <= 0) { f.dead = -1; } return; }
     if (f.dead < 0) return;
     f.cd = Math.max(0, (f.cd || 0) - dt); f.stag = Math.max(0, f.stag - dt); f.t += dt; f.bang = Math.max(0, f.bang - dt);
-    zeldaFoeTick(f, dt, p);
+    zeldaFoeTick(f, dt, p); if (f.siege && bldFoeTick(f, dt, p)) return;
     const T0 = FTYPE[f.type], tgt = !p.boat && c.stunT <= 0 && nearNode(p, 250) === null;   // 마을 안은 안전
     const dx = px - f.x, dy = py - f.y, dd = Math.hypot(dx, dy) || 1, home = Math.hypot(f.hx - f.x, f.hy - f.y);
     if (d < 520 && f.st !== 'down') near++;

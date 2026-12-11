@@ -312,7 +312,7 @@ function update(dt) {
     stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt); zeldaUpdate(dt); fieldUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt); zeldaUpdate(dt); fieldUpdate(dt); bldUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -367,7 +367,7 @@ function spr(img, x, y, ox, oy) { ctx.drawImage(img, Math.round(x - ox * 2), Mat
 function shadow(x, y, rx, ry) { ctx.fillStyle = 'rgba(30,50,20,.26)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
 function drawObj(o, t) {
   switch (o.k) {
-    case 'tree': shadow(o.x, o.y - 5, 15, 6); spr(SPR.tree[o.v], o.x, o.y - 6, 9, 23); break;
+    case 'tree': if (o.cutT > S.t) { shadow(o.x, o.y - 5, 10, 4); ctx.fillStyle = '#7a5226'; ctx.fillRect(o.x - 5, o.y - 12, 10, 8); ctx.fillStyle = '#c8924a'; ctx.fillRect(o.x - 5, o.y - 12, 10, 3); break; } shadow(o.x, o.y - 5, 15, 6); spr(SPR.tree[o.v], o.x, o.y - 6, 9, 23); break;
     case 'mtn': shadow(o.x, o.y - 4, 44, 9); spr(SPR.mtn[o.v], o.x, o.y - 2, 25, 42); break;
     case 'baekdu': shadow(o.x, o.y - 2, 70, 10); spr(SPR.baekdu, o.x, o.y + 2, 42, 58); break;
     case 'gate': spr(SPR.gate, o.x, o.y + 6, 34, 46); break;
@@ -426,7 +426,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
-  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1); fieldItems(items, x0, y0, x1, y1);
+  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1); fieldItems(items, x0, y0, x1, y1); bldItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });
@@ -434,7 +434,7 @@ function render(t) {
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawAtmosphere(t); drawCombatScreen(); zeldaScreen();
+  drawAtmosphere(t); drawCombatScreen(); zeldaScreen(); bldScreen();
   NODES.forEach(function (n) {
     const X = sx(n.x), Y = sy(topY(n)) - 12;
     if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;

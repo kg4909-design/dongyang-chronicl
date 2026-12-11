@@ -4,7 +4,7 @@ import pathlib
 root = pathlib.Path(__file__).parent
 r = lambda p: (root / p).read_text(encoding='utf8')
 css, body = r('src/style.css'), r('src/body.html')
-game = '(function(){\n"use strict";\n' + r('src/data.js') + '\n' + r('src/geo.js') + '\n' + r('src/world.js') + '\n' + r('src/engine.js') + '\n' + r('src/explore.js') + '\n' + r('src/life.js') + '\n' + r('src/home.js') + '\n' + r('src/combat.js') + '\n' + r('src/zelda.js') + '\n' + r('src/field.js') + '\n' + r('src/ui.js') + '\n})();'
+game = '(function(){\n"use strict";\n' + r('src/data.js') + '\n' + r('src/geo.js') + '\n' + r('src/world.js') + '\n' + r('src/engine.js') + '\n' + r('src/explore.js') + '\n' + r('src/life.js') + '\n' + r('src/home.js') + '\n' + r('src/combat.js') + '\n' + r('src/zelda.js') + '\n' + r('src/field.js') + '\n' + r('src/build.js') + '\n' + r('src/ui.js') + '\n})();'
 html = f'''<!DOCTYPE html>
 <html lang="ko">
 <head>

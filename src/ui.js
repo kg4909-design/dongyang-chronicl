@@ -550,7 +550,7 @@ let down = null;
 cv.addEventListener('pointerdown', function (e) { if (S.view === 'teacher' || S.focus || M.open) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
 cv.addEventListener('pointerup', function (e) {
   if (!down) return; const d = down; down = null; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14 || performance.now() - d.t > 600) return;
-  const p = human(); let hit = null, bd = 90 * 90;
+  const p = human(); if (BLD.mode) { bldTap(e.clientX, e.clientY); return; } let hit = null, bd = 90 * 90;
   NODES.forEach(function (n) { const X = sx(n.x), Y = sy(n.y - 50); const dd = (X - e.clientX) * (X - e.clientX) + (Y - e.clientY) * (Y - e.clientY); if (dd < bd) { bd = dd; hit = n; } });
   if (hit) { if (Math.hypot(hit.x - p.x, hit.y - p.y) < 130) UI.openNode(hit.id); else GSM.dispatch('MOVE_TO', { slot: p.id, x: hit.x, y: hit.y + 60, node: hit.id }); }
   else GSM.dispatch('MOVE_TO', { slot: p.id, x: cam.x + (e.clientX - vw / 2) / cam.z, y: cam.y + (e.clientY - vh / 2) / cam.z });
