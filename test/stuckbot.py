@@ -3,7 +3,7 @@ import json
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':812,'height':375})
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(6000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(6000)
     r=pg.evaluate("""()=>{const D=window.__DYC,TS=D.TS,W=D.walkable,GW=D.GW,GH=D.GH;
       let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
       const fails=[];let runs=0,ok=0;

@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1280,'height':800}); e=[]
     pg.on('pageerror',lambda x:e.append(str(x)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(3000)
     pg.evaluate("(q)=>__G3.applyQ&&__G3.applyQ(q)", q); pg.wait_for_timeout(2500)
     print(pg.evaluate("""()=>{const g=__G3, sc=g.scene; const out=[];

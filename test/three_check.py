@@ -1,6 +1,6 @@
 import sys, json
 from playwright.sync_api import sync_playwright
-URL='file:///home/claude/dongyang-chronicle/public/index.html'
+URL='file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     for (w,h) in [(780,340),(812,375),(1280,720)]:

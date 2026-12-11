@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     for k,(w,h) in sizes.items():
         ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True); pg=ctx.new_page()
-        pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(6500)
+        pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(6500)
         pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(1500)
         pg.evaluate("()=>{const G=__G3.G3;G.x+=60;G.z+=60;const n=window.__DYC;}"); pg.wait_for_timeout(2500)
         r=pg.evaluate("""()=>{const ids=['hearts','tools','mmw3','clk3','joy','cbtns','bwj-badge','prompt3'];const rs=[];ids.forEach(i=>{const e=document.getElementById(i)||document.querySelector('.'+i);if(!e||e.hidden)return;const b=e.getBoundingClientRect();const cs=getComputedStyle(e);if(b.width<2||cs.display==='none')return;rs.push([i,b.left|0,b.top|0,b.right|0,b.bottom|0])});

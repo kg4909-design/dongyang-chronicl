@@ -3,7 +3,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1000,'height':560}); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2000)
     # 강가의 나무(물이 3칸 안에 있는) 찾기
     t=pg.evaluate("""()=>{const g=__G3;let best=null;for(const o of g.TREES){const x=o.x/32,z=o.y/32-0.25;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let w=0;for(let s=1.5;s<4;s+=1){const tt=g.terrAt((x+dx*s)*32,(z+dz*s)*32);if(tt<2&&tt>=0)w++}if(w>=1){best=[x,z,dx,dz];break}}if(best)break}return best}""")

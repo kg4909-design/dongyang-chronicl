@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1000,'height':560}); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2000)
     spot=pg.evaluate("""()=>{const g=__G3,G=g.G3,D=window.__DYC;const GW=632*0;let best=null;
       for(let z=30;z<750;z+=2)for(let x=30;x<600;x+=2){ if(!D.walkable(x*32,z*32))continue; const h=g.hgt(x,z); if(h<0.1)continue;

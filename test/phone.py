@@ -7,7 +7,7 @@ with sync_playwright() as p:
         ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True,device_scale_factor=2)
         pg=ctx.new_page(); errs=[]
         pg.on('pageerror',lambda e:errs.append(str(e)))
-        pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+        pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
         try: pg.click('button[data-act=job][data-j=mu]',timeout=3000); pg.wait_for_timeout(2500)
         except Exception as e: print(k,'nojob',str(e)[:60])
         pg.screenshot(path=f'/tmp/ph_{k}.png')

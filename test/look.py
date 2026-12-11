@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1100,'height':620}); errs=[]
     pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(8000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(8000)
     pg.evaluate("()=>{const b=document.querySelector('[data-act=job]');b&&b.click();document.querySelectorAll('#top,#bottom,#interact,#tools,#hearts,#mmw3,#joy,.bwj,#bwj-badge,#bwj-fb').forEach(e=>e.style.display='none');}")
     views=[('mtn',None),('mid',None)]
     # 시점 1: 마을 근처 평지, 시점 2: 산 쪽, 시점 3: 물가

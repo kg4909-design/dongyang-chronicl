@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1100,'height':620}); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2500)
     pg.evaluate("()=>{__G3.applyQ('mid');const g=__G3,G=g.G3,o=g.TREES[500];G.x=o.x/32-1.4;G.z=o.y/32-0.25;G.y=g.hgt(G.x,G.z);G.face=Math.atan2(1,0);G.yaw=-1.2;G.intro=1}"); pg.wait_for_timeout(2500)
     for i in range(6):

@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':760,'height':480}); errs=[]
     pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(6000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(6000)
     # 지형·식물 숨기고 동물만. 동물을 시험 위치에 직접 세운다
     pg.evaluate("""()=>{const A=__G3;A.scene.traverse(o=>{if(o.isInstancedMesh)o.visible=false});A.G3.started=0;A.hero.visible=false;A.CHUNKS.forEach(m=>m.visible=false);A.scene.traverse(o=>{if(o.geometry&&o.geometry.type==='PlaneGeometry')o.visible=false})}""")
     imgs=[]

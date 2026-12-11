@@ -3,7 +3,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1000,'height':560}); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2000)
     top=pg.evaluate("""()=>{const g=__G3,G=g.G3;let best=null;for(let z=20;z<700;z+=6)for(let x=20;x<560;x+=6){const h=g.hgt(x,z);if(h>7&&(!best||h>best[2])){G.x=x;G.z=z;G.y=g.hgt(x,z);if(true)best=[x,z,h]}}
       if(!best)return null;G.x=best[0];G.z=best[1];G.y=best[2];return best}""")

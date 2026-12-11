@@ -3,7 +3,7 @@ import json
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':812,'height':375})
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(6000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(6000)
     r=pg.evaluate("""()=>{const g=__G3,D=window.__DYC,TS=D.TS,GW=D.GW,GH=D.GH,T=D.T;
       const objs=new Set();D.WOBJ.forEach(o=>{objs.add(Math.floor(o.x/TS)+','+Math.floor((o.y-1)/TS))});
       const res={wallLow:[],bare:[],treeBlk:0,total:0,wallHigh:0,slopeOpen:0,openSteep:[]};

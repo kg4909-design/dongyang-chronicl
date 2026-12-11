@@ -3,7 +3,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1000,'height':560}); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2000)
     t=pg.evaluate("""()=>{const g=__G3;for(const o of g.TREES){const x=o.x/32,z=o.y/32-0.25;if(x<12||z<12||x>560||z>700)continue;
       for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){let deep=0,ok=true;for(let s=1.2;s<3.4;s+=0.5){const tt=g.terrAt((x+dx*s)*32,(z+dz*s)*32);if(tt===0||tt===5||tt===6)deep++;}

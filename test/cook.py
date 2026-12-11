@@ -3,7 +3,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':1000,'height':560}); e=[]
     pg.on('pageerror',lambda x:e.append(str(x)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(7000)
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(7000)
     pg.click('button[data-act=job][data-j=mu]'); pg.wait_for_timeout(2500)
     pg.evaluate("()=>{const g=__G3,G=g.G3,D=window.__DYC,p=D.human();p.loot=p.loot||{hide:0,meat:0};p.loot.meat=2;p.gather=p.gather||{};p.gather.mush=1;const c=D.CBT.cbOf(p);c.hp=2;c.wp={sword:0,axe:30};c.wood=1}"); pg.wait_for_timeout(700)
     # 불 없음 + 목재 1 → 모닥불 프롬프트(목재 부족 안내)

@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     pg=b.new_page(viewport={'width':700,'height':500}); errs=[]
     pg.on('pageerror',lambda e: errs.append(str(e)))
-    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html'); pg.wait_for_timeout(6000); pg.evaluate("()=>{const b=document.querySelector('[data-act=job]');b&&b.click();document.querySelectorAll('#top,#bottom,#interact').forEach(e=>e.style.display='none')}")
+    pg.goto('file:///home/claude/dongyang-chronicle/public/index.html?nocc=1'); pg.wait_for_timeout(6000); pg.evaluate("()=>{const b=document.querySelector('[data-act=job]');b&&b.click();document.querySelectorAll('#top,#bottom,#interact').forEach(e=>e.style.display='none')}")
     pg.evaluate("()=>{const A=__G3;A.scene.traverse(o=>{if(o.isInstancedMesh)o.visible=false});const G=A.G3;G.intro=1;G.dist=4.2;G.pitch=0.05;G.yaw=1.57}")
     import sys
     spd=float(sys.argv[1]) if len(sys.argv)>1 else 4.2
