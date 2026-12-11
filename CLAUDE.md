@@ -225,3 +225,4 @@
 - 캐릭터 꾸미기(`p.app`): `hat`(none/gat/satgat/band/duru/gwanmo), `bear`, `cl`(옷 색 6), `bd`(0/1/2 체형). 장식은 `kkHeroStyle`에서 머리뼈 로컬 좌표(Y=1.241)로 만든다. NPC는 이름 해시로 키만 조금 다르게.
 - [Lessons Learned] 다른 리그의 애니메이션 클립을 쓸 땐 대상에 없는 뼈 트랙을 clone 후 걸러 낸다(THREE.PropertyBinding 경고 방지).
 - [Lessons Learned] 파이썬 문자열 치환은 조용히 실패하므로 치환 뒤 grep으로 반영 여부를 확인한다.
+- 나무를 베면 40% 확률로 사과(기존 CB.apples 줍기, 하트 +1)가 떨어진다. 약초·섬유 드롭과 제련은 아직 없음.

@@ -91,6 +91,7 @@ function fellTree(o, c, p) {
   if (rec.bridge.length) rec.g.add(lg); rec.g.add(st, rg); scene.add(rec.g); FELL.push(rec); treeKey = '';
   if (!rec.bridge.length) { const tp = treeProp(o); if (tp) { ANIM.push({ k: 'fall', t: 0, g: tp, ax: new THREE.Vector3(dz, 0, -dx), life: 30, y0: tp.position.y }); } else rec.g.add(lg); }
   c.wood = (c.wood || 0) + 2; fxTxt(o.x, o.y - 80, '🪵 목재 +2', '#9be37a');
+  if (Math.random() < 0.4 && DY.CBT.CB.apples.length < 8) { DY.CBT.CB.apples.push({ x: o.x + 18, y: o.y + 10, t: 0 }); fxTxt(o.x, o.y - 120, '🍎 사과가 툭!', '#ff8a7a'); }
   if (rec.bridge.length) fxTxt(o.x, o.y - 100, '🌉 통나무 다리!', '#9be3ff');
   if (FELL.length > 24) regrow(FELL[0], true);
 }
