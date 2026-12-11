@@ -132,7 +132,7 @@ function campsUpdate(dt) {
     const x = cm.x / TS, z = cm.y / TS, d = Math.hypot(x - G3.x, z - G3.z); let o = CAMP3.get(cm);
     if (d > 70) { if (o) o.g.visible = false; return; }
     if (!o) { o = mkCamp(cm); o.g.position.set(x, hgt(x, z), z); cbRoot.add(o.g); CAMP3.set(cm, o); } o.g.visible = true;
-    o.fl.scale.set(1 + 0.2 * Math.sin(G3.t * 14 + x), 1 + 0.3 * Math.sin(G3.t * 11), 1); o.fl.visible = !cm.cleared; o.smoke.position.set(0, 1.2 + ((G3.t * 0.5) % 2), 0); o.smoke.visible = !cm.cleared; o.smoke.material.opacity = 0.45 * (1 - ((G3.t * 0.5) % 2) / 2);
+    o.fl.scale.set(1 + 0.2 * Math.sin(G3.t * 14 + x), 1 + 0.3 * Math.sin(G3.t * 11), 1); o.fl.visible = true; o.smoke.position.set(0, 1.2 + ((G3.t * 0.5) % 2), 0); o.smoke.visible = !cm.cleared; o.smoke.material.opacity = 0.45 * (1 - ((G3.t * 0.5) % 2) / 2);
   });
 }
 

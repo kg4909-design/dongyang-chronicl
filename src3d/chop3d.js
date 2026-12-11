@@ -73,7 +73,7 @@ function chopUpdate(dt) {
   const c = cbc(); if (!c || !DY || INS.on || G3.dead) return;
   if (!wEl) { const tl = document.getElementById('tools'); if (tl) { wEl = document.createElement('div'); wEl.id = 'wdur'; wEl.className = 'tb'; wEl.style.cssText = 'font-size:12px;pointer-events:none;white-space:nowrap'; tl.insertBefore(wEl, document.getElementById('fps')); } }
   wAcc += dt; if (wEl && wAcc > 0.25) { wAcc = 0; const w = DY.CBT.wpOf(c), W = DY.CBT.WPN; wEl.innerHTML = '🗡️' + wBar(w.sword, W.sword.max) + (w.sword <= 0 ? '💥' : '') + ' 🪓' + wBar(w.axe, W.axe.max) + (w.axe <= 0 ? '💥' : '') + ' 🪵' + (c.wood || 0); wEl.style.color = (w.sword <= 6 || w.axe <= 6) ? '#b0392b' : ''; }
-  gearLook(c); qkUpdate(dt, c);
+  gearLook(c); qkUpdate(dt, c); campfireTick(dt);
   const sw = c.swing > 0 ? 1 : 0; if (sw && !CH.prev) CH.t = 0.13; CH.prev = sw;
   if (CH.t >= 0) { CH.t -= dt; if (CH.t < 0) { CH.t = -1; chopSwing(); } }
   FELL.slice().forEach(function (r) { r.t -= dt; if (r.t <= 0 && !regrow(r)) r.t = 15; });
@@ -98,9 +98,29 @@ function qkUpdate(dt, c) {
   Array.prototype.forEach.call(qkEl.children, function (b) { const n = d[b.dataset.k]; b.lastChild.textContent = n; b.classList.toggle('has', n > 0); });
 }
 addEventListener('keydown', function (e) { if (e.repeat) return; const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code); if (i >= 0) eatQuick(['roast', 'mush', 'stew'][i]); });
-/* ---- 불가 요리 프롬프트: 마을 안이나 정리한 야영지 곁 ---- */
+/* ---- 요리는 불 곁에서만: 내가 피운 모닥불(목재 2, 150초) 또는 도적 야영지의 불 ---- */
+const CF = { g: null, x: 0, z: 0, t: 0, fl: null };
+const CF_REACH = 4;
+function campfireBuild() {
+  const c = cbc(); if (!c || G3.air || G3.swim > 0.3 || G3.climb) return;
+  if ((c.wood || 0) < 2) { DY.UI.toast('🪵 모닥불을 피우려면 목재 2개가 필요해요. (나무를 베면 얻어요)'); return; }
+  c.wood -= 2; if (CF.g) { scene.remove(CF.g); }
+  const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.8, 5), mkToon(0x8a5a2a)); lg.position.y = 0.1; lg.rotation.set(Math.PI / 2, 0, k * 0.8); g.add(lg); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.1, 5, 8), mkToon(0x8a8a8a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.08; g.add(ring);
+  const fl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 5), new THREE.MeshBasicMaterial({ color: 0xff9a2a })); fl.position.y = 0.55; g.add(fl);
+  const fx = G3.x - Math.sin(G3.face) * 1.6, fz = G3.z - Math.cos(G3.face) * 1.6; g.position.set(fx, hgt(fx, fz), fz); scene.add(g); CF.g = g; CF.x = fx; CF.z = fz; CF.t = 150; CF.fl = fl;
+  DY.UI.toast('🔥 모닥불을 피웠어요! 곁에서 요리할 수 있어요. (150초)');
+}
+function fireNear() {
+  if (CF.g && Math.hypot(CF.x - G3.x, CF.z - G3.z) < CF_REACH) return true;
+  let f = false; DY.CBT.CB.camps.forEach(function (cp) { if (Math.hypot(cp.x / TS - G3.x, cp.y / TS - G3.z) < CF_REACH + 1) f = true; }); return f;
+}
+function campfireTick(dt) {
+  if (!CF.g) return; CF.t -= dt; CF.fl.scale.set(1 + 0.2 * Math.sin(G3.t * 14), 1 + 0.3 * Math.sin(G3.t * 11), 1);
+  if (CF.t <= 0) { scene.remove(CF.g); CF.g = null; DY.UI.toast('모닥불이 꺼졌어요.'); }
+}
 function cookPrompt(nt) {
   if (!DY || INS.on || DY.M.open) return null; const p = DY.human(), k = DY.CBT.cookKind(p); if (!k) return null;
-  let fire = !!(nt && nt.n && nt.d < 14); if (!fire) DY.CBT.CB.camps.forEach(function (cp) { if (cp.cleared && Math.hypot(cp.x / TS - G3.x, cp.y / TS - G3.z) < 6) fire = true; });
-  return fire ? { label: '🍳 요리하기 (' + DY.CBT.DISH[k].n + ')', fn: function () { DY.CBT.cookIt(DY.human()); } } : null;
+  if (fireNear()) return { label: '🍳 요리하기 (' + DY.CBT.DISH[k].n + ')', fn: function () { DY.CBT.cookIt(DY.human()); } };
+  return { label: '🔥 모닥불 피우기 (목재 2)', fn: campfireBuild };
 }
