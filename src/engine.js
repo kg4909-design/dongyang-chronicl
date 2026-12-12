@@ -384,14 +384,14 @@ function drawPlayer(p, t) {
   if (p.boat) {
     const bob = Math.round(Math.sin(t * 3 + p.id) * 1) * 2; shadow(x, y + 4, 30, 8);
     { const bw = SPR.boat.width, bh = SPR.boat.height, w = NA.ready ? bw * 1.05 : 68, h = NA.ready ? bh * 1.05 : 52; ctx.drawImage(SPR.boat, x - w / 2, y - h + 2 + bob, w, h); }
-    const im = charSpr(p.color, p.job, dir === 1 ? 1 : 0, 0); ctx.drawImage(im, 0, NA.ready ? 8 : 0, 16, 14, x - 16 - (NA.ready ? 0 : 12), y - (NA.ready ? 34 : 44) + bob, 32, 28);
+    const im = pSpr(p, dir === 1 ? 1 : 0, 0); ctx.drawImage(im, 0, NA.ready ? 8 : 0, 16, 14, x - 16 - (NA.ready ? 0 : 12), y - (NA.ready ? 34 : 44) + bob, 32, 28);
     if (p.moving) { ctx.fillStyle = 'rgba(255,255,255,.75)'; const o = ((t * 6) | 0) % 3; ctx.fillRect(x - p.face * 36 - 6 + o * 4, y - 2, 8, 2); ctx.fillRect(x - p.face * 46 + o * 3, y + 4, 6, 2); }
     return;
   }
-  if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(charSpr(p.color, p.job, dir, 0), x - 16, y - 66, 32, 48); return; }
+  if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(pSpr(p, dir, 0), x - 16, y - 66, 32, 48); return; }
   if (combatDrawPlayer(p, t, x, y, dir, fr)) return;
   shadow(x, y + 1, 12, 5); if (NA.ready) naRing(x, y, p.color);
-  ctx.drawImage(charSpr(p.color, p.job, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
+  ctx.drawImage(pSpr(p, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
   combatDrawPlayerAfter(p, x, y);
 }
 function wv(a, tx, ty) { return a.length > 2 ? 2 * ((hash2(tx, ty, 9) * (a.length / 2)) | 0) : 0; }

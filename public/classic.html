@@ -1738,14 +1738,14 @@ function drawPlayer(p, t) {
   if (p.boat) {
     const bob = Math.round(Math.sin(t * 3 + p.id) * 1) * 2; shadow(x, y + 4, 30, 8);
     { const bw = SPR.boat.width, bh = SPR.boat.height, w = NA.ready ? bw * 1.05 : 68, h = NA.ready ? bh * 1.05 : 52; ctx.drawImage(SPR.boat, x - w / 2, y - h + 2 + bob, w, h); }
-    const im = charSpr(p.color, p.job, dir === 1 ? 1 : 0, 0); ctx.drawImage(im, 0, NA.ready ? 8 : 0, 16, 14, x - 16 - (NA.ready ? 0 : 12), y - (NA.ready ? 34 : 44) + bob, 32, 28);
+    const im = pSpr(p, dir === 1 ? 1 : 0, 0); ctx.drawImage(im, 0, NA.ready ? 8 : 0, 16, 14, x - 16 - (NA.ready ? 0 : 12), y - (NA.ready ? 34 : 44) + bob, 32, 28);
     if (p.moving) { ctx.fillStyle = 'rgba(255,255,255,.75)'; const o = ((t * 6) | 0) % 3; ctx.fillRect(x - p.face * 36 - 6 + o * 4, y - 2, 8, 2); ctx.fillRect(x - p.face * 46 + o * 3, y + 4, 6, 2); }
     return;
   }
-  if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(charSpr(p.color, p.job, dir, 0), x - 16, y - 66, 32, 48); return; }
+  if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(pSpr(p, dir, 0), x - 16, y - 66, 32, 48); return; }
   if (combatDrawPlayer(p, t, x, y, dir, fr)) return;
   shadow(x, y + 1, 12, 5); if (NA.ready) naRing(x, y, p.color);
-  ctx.drawImage(charSpr(p.color, p.job, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
+  ctx.drawImage(pSpr(p, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
   combatDrawPlayerAfter(p, x, y);
 }
 function wv(a, tx, ty) { return a.length > 2 ? 2 * ((hash2(tx, ty, 9) * (a.length / 2)) | 0) : 0; }
@@ -2379,7 +2379,7 @@ const DSPR = (function () { const c = mkc(26, 40), g = c.getContext('2d'); g.fil
 function cbBuild() {
   CB.era = S.era; CB.foes.length = 0; CB.camps.length = 0; CB.arrows.length = 0; CB.barrels.length = 0; CB.parrows.length = 0; CB.apples.length = 0;
   const rng = mkRng(5000 + S.era), towns = NODES.filter(function (n) { return n.t === 'town'; });
-  towns.forEach(function (n) {   // 마을마다 허수아비(연습용)
+  [].forEach(function (n) {   /* 허수아비는 없앴어요(2026-12-12) */
     for (let a = 0; a < 14; a++) { const x = n.x + 170 + (rng() - 0.5) * 60, y = n.y + 120 + (rng() - 0.5) * 50; if (walkable(x, y) && walkable(x - 14, y) && walkable(x + 14, y)) { CB.foes.push({ id: CB.foes.length, type: 'dummy', fk: 'bandit', x: x, y: y, hx: x, hy: y, hp: 9999, hpMax: 9999, st: 'idle', t: 0, wob: 0, flash: 0, camp: null, face: 1, dead: 0, aim: { x: 0, y: 1 } }); break; } }
   });
   for (let i = 0, tries = 0; i < 34 && tries < 3000; tries++) {
@@ -2658,8 +2658,8 @@ function drawFx(f) {
 /* 플레이어 그리기 보조: 구르기·무적 깜빡임·기절. 반환 true 면 직접 그린 것 */
 function combatDrawPlayer(p, t, x, y, dir, fr) {
   const c = p.cb; if (!c) return false;
-  if (c.stunT > 0) { shadow(x, y + 1, 14, 5); ctx.save(); ctx.translate(x, y - 8); ctx.rotate(1.45); ctx.drawImage(charSpr(p.color, p.job, 0, 0), -16, -24, 32, 48); ctx.restore(); ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) ctx.fillText('⭐', x + Math.cos(t * 6 + i * 2.1) * 16, y - 40 + Math.sin(t * 6 + i * 2.1) * 4); return true; }
-  if (c.rollT > 0) { shadow(x, y + 1, 12, 5); ctx.save(); ctx.translate(x, y - 14); ctx.rotate(t * 22 * (c.rx >= 0 ? 1 : -1)); ctx.drawImage(charSpr(p.color, p.job, dir, 1), -14, -18, 28, 36); ctx.restore(); return true; }
+  if (c.stunT > 0) { shadow(x, y + 1, 14, 5); ctx.save(); ctx.translate(x, y - 8); ctx.rotate(1.45); ctx.drawImage(pSpr(p, 0, 0), -16, -24, 32, 48); ctx.restore(); ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) ctx.fillText('⭐', x + Math.cos(t * 6 + i * 2.1) * 16, y - 40 + Math.sin(t * 6 + i * 2.1) * 4); return true; }
+  if (c.rollT > 0) { shadow(x, y + 1, 12, 5); ctx.save(); ctx.translate(x, y - 14); ctx.rotate(t * 22 * (c.rx >= 0 ? 1 : -1)); ctx.drawImage(pSpr(p, dir, 1), -14, -18, 28, 36); ctx.restore(); return true; }
   if (c.inv > 0 && ((t * 16) | 0) % 2) ctx.globalAlpha = 0.45;
   return false;
 }
@@ -3202,7 +3202,7 @@ function bldEvent(dt, p, b) {
   if (ev.st === 'war') {
     ev.t += dt; if (ev.t > 150) { CB.foes.forEach(function (f) { if (f.siege && !f.dead) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); } }); CB.foes = CB.foes.filter(function (f) { return !f.siege; }); } /* 안전장치: 150초가 지나면 남은 적은 물러나요 */ const alive = bldFoes(); let own = b.parts.some(function (q) { return q.k === 'banner' && q.hp > 0; });
     if (!own) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); b.lost++; ev.st = 'idle'; ev.cd = 150; showModal(card('🔥 본영이 무너졌어요', I.title, '<div class="say">적이 물러갔지만 건물이 무너졌어요. 괜찮아요, 역사 속에서도 사람들은 다시 일어섰어요! 🔨 수리 도구로 무너진 터를 고칠 수 있어요.</div><div class="row"><button class="btn pri" data-act="close">다시 일어서기</button></div>')); return; }
-    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils'))), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
+    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils'))), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
       showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>')); }
   }
 }
@@ -3324,9 +3324,11 @@ function skPick(p, id) {
 }
 function skQuizBonus(p) { const L = skLv(p, 'quiz'); if (L > 0) { bldGive(p, 2 * L, L); UI.toast('📚 박학다식! 목재 +' + 2 * L + ' · 돌 +' + L); } }
 function skMul(p, id, per) { return 1 + per * skLv(p, id); }
-function openGrowth() {
-  const p = human(); if (!p || S.view === 'teacher') return; const lv = lvOf(p), mx = lv >= LV_MAX;
-  let b = '<div class="chips"><span class="chip gold">Lv ' + lv + (mx ? ' (최고)' : '') + '</span><span class="chip">경험치 ' + (mx ? '가득' : (p.xp || 0) + ' / ' + lvNeed(lv)) + '</span><span class="chip">⭐ 스킬 포인트 ' + (p.sp || 0) + '</span><span class="chip">❤️ 최대 ' + pHpMax(p) + '</span></div>' + xpBarHtml(p);
+function openGrowth(tab) {
+  const p = human(); if (!p || S.view === 'teacher') return; const lv = lvOf(p), mx = lv >= LV_MAX; tab = tab || window.__gtab || 'skill'; window.__gtab = tab;
+  const tabs = '<div class="chips"><button class="btn' + (tab === 'skill' ? ' pri' : '') + '" data-act="gtab" data-t="skill">⭐ 스킬</button><button class="btn' + (tab === 'gear' ? ' pri' : '') + '" data-act="gtab" data-t="gear">🛡️ 장비</button></div>';
+  if (tab === 'gear') { showModal(card('🌟 성장', '장비', tabs + gearPanelHtml(p)), false); return; }
+  let b = tabs + '<div class="chips"><span class="chip gold">Lv ' + lv + (mx ? ' (최고)' : '') + '</span><span class="chip">경험치 ' + (mx ? '가득' : (p.xp || 0) + ' / ' + lvNeed(lv)) + '</span><span class="chip">⭐ 스킬 포인트 ' + (p.sp || 0) + '</span><span class="chip">❤️ 최대 ' + pHpMax(p) + '</span></div>' + xpBarHtml(p);
   b += '<div class="note">레벨 3·6·9·12·15·18에 ⭐을 1개 얻어요. 갈래마다 두 스킬 중 <b>하나만</b> 고르고, ⭐을 더 쏟으면 최대 3단계까지 강해져요.</div>';
   b += Object.keys(SK).map(function (k) {
     const a = SK[k][0], c = SK[k][1], la = skLv(p, a.id), lc = skLv(p, c.id);
@@ -3342,6 +3344,98 @@ function openGrowth() {
 }
 (function () { const h = document.getElementById('hudL'); if (h) h.addEventListener('click', function () { if (!M.open) openGrowth(); }); })();
 window.__GROW = { SK: SK, skLv: skLv, skPick: skPick, openGrowth: openGrowth, xpGive: xpGive, lvNeed: lvNeed, XPV: XPV, LV_MAX: LV_MAX };
+
+/* gear.js — 장비 3칸(투구·갑옷·장식) + 겹쳐 그리기 (성장 1c)
+   수치·이름은 GEAR 표에서만 바꿔요. 저장: p.gear = { own:[id…], eq:{head,body,orn}, auto:bool }
+   장식(orn)은 얻는 게 아니라 칭호 개수로 열려요. 그림은 pSpr(p, dir, fr) 하나로 겹쳐 그려요(NA 그림 전용, 나머지는 원래 그림). */
+const GEAR = {
+  head: [
+    { id: 'h1', ic: '🎀', n: '무명 머리띠', lv: 1, c: ['#f3e6c8', '#d9c79c', '#a89466'], k: 'band' },
+    { id: 'h2', ic: '⛑️', n: '청동 투구', lv: 5, c: ['#f0c27a', '#c98a3a', '#7a4a1c'], k: 'cap' },
+    { id: 'h3', ic: '🪖', n: '철 투구', lv: 9, c: ['#e4e9ee', '#9aa6b3', '#566170'], k: 'cap', ridge: 1 },
+    { id: 'h4', ic: '👑', n: '장군 투구', lv: 14, c: ['#ffe58a', '#e2b030', '#9a6a10'], k: 'cap', ridge: 1, plume: '#d62d2d' }
+  ],
+  body: [
+    { id: 'b1', ic: '👘', n: '무명 옷', lv: 1, c: ['#efe2c0', '#cdb98a', '#8f7d55'] },
+    { id: 'b2', ic: '🥋', n: '가죽 갑옷', lv: 5, c: ['#d9a066', '#a8683a', '#5e3a1e'] },
+    { id: 'b3', ic: '🛡️', n: '철갑', lv: 9, c: ['#e4e9ee', '#9aa6b3', '#566170'], pad: '#c9d3de' },
+    { id: 'b4', ic: '🏯', n: '장군 갑옷', lv: 14, c: ['#ff8a7a', '#c0392b', '#6e1c14'], pad: '#ffd24a' }
+  ],
+  orn: [
+    { id: 'o1', ic: '🧣', n: '갈래 목도리', need: 2, k: 'scarf' },
+    { id: 'o2', ic: '🪶', n: '영웅 깃털', need: 5, k: 'feather' }
+  ]
+};
+const GEAR_ORDER = ['h1', 'b1', 'h2', 'b2', 'h3', 'b3', 'h4', 'b4'];     /* 침입을 막을 때마다 이 순서로 한 개씩 */
+const GEAR_SLOT = { head: '투구', body: '갑옷', orn: '장식' };
+const BRANCH_COL = { mu: ['#ff7b7b', '#d62d2d', '#7a1010'], ji: ['#8fc4ff', '#3b78d8', '#1c3f84'], jeong: ['#9be58f', '#3fa24a', '#1b5a22'], mae: ['#ffe58a', '#e2b030', '#8a5e10'] };
+function gearById(id) { for (const s in GEAR) for (let i = 0; i < GEAR[s].length; i++) if (GEAR[s][i].id === id) return GEAR[s][i]; return null; }
+function gearSlotOf(id) { for (const s in GEAR) if (GEAR[s].some(function (g) { return g.id === id; })) return s; return null; }
+function gearInit(p) { if (!p.gear) p.gear = { own: ['h1', 'b1'], eq: { head: null, body: null, orn: null }, auto: true }; return p.gear; }
+function gearHas(p, g) { return g.need ? (p.titles || []).length >= g.need : gearInit(p).own.indexOf(g.id) >= 0; }
+function gearUsable(p, g) { return gearHas(p, g) && (g.lv || 0) <= lvOf(p); }
+function gearBest(p, slot) { let b = null; GEAR[slot].forEach(function (g) { if (gearUsable(p, g)) b = g; }); return b; }
+function gearEq(p) {           /* 지금 입고 있는 것 {head, body, orn} (자동이면 가장 좋은 것) */
+  const G = gearInit(p), out = {};
+  for (const s in GEAR) { let g = G.auto ? gearBest(p, s) : (G.eq[s] ? gearById(G.eq[s]) : null); if (g && !gearUsable(p, g)) g = null; out[s] = g; }
+  return out;
+}
+function gearGrant(p) {          /* 침입 방어 보상: 아직 없는 다음 장비 한 개 */
+  const G = gearInit(p); for (let i = 0; i < GEAR_ORDER.length; i++) if (G.own.indexOf(GEAR_ORDER[i]) < 0) { G.own.push(GEAR_ORDER[i]); return gearById(GEAR_ORDER[i]); }
+  return null;
+}
+function gearTop(p) { let b = 'mu', v = -1; ['mu', 'ji', 'jeong', 'mae'].forEach(function (k) { if ((p.stats[k] || 0) > v) { v = p.stats[k] || 0; b = k; } }); return b; }
+
+const GCH = {};
+function hex(c) { return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
+function shadeRegion(d, W, x0, x1, y0, y1, pal) {      /* 어두운 윤곽은 두고, 밝기에 따라 3색으로 칠해요 */
+  const P = pal.map(hex);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const i = (y * W + x) * 4; if (d[i + 3] < 200) continue; const l = (d[i] + d[i + 1] + d[i + 2]) / 3; if (l < 60) continue;
+    const c = l > 190 ? P[0] : l > 120 ? P[1] : P[2]; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+  }
+}
+function putPx(d, W, x, y, col) { if (x < 0 || y < 0 || x >= W || y >= 24) return; const c = hex(col), i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
+function pSpr(p, dir, fr) {
+  const base = charSpr(p.color, p.job, dir, fr);
+  if (!NA.ready) return base; gearInit(p);
+  const eq = gearEq(p), top = gearTop(p), key = 'g' + p.color + p.job + dir + fr + (eq.head ? eq.head.id : '-') + (eq.body ? eq.body.id : '-') + (eq.orn ? eq.orn.id + top : '-');
+  if (GCH[key]) return GCH[key];
+  const c = mkc(16, 24), g = c.getContext('2d'); g.drawImage(base, 0, 0);
+  const im = g.getImageData(0, 0, 16, 24), d = im.data, W = 16;
+  /* 머리: 그림에서 머리는 12~19째 줄(밑에서 8줄 아래로 내려 그려 둔 그림) */
+  if (eq.body) { shadeRegion(d, W, 0, 15, 20, 23, eq.body.c); if (eq.body.pad && dir < 2) { [20, 21].forEach(function (y) { [0, 1, 14, 15].forEach(function (x) { putPx(d, W, x, y, eq.body.pad); }); }); [0, 15].forEach(function (x) { putPx(d, W, x, 22, '#1b1b1b'); }); } if (eq.body.id === 'b2') for (let x = 3; x < 13; x++) putPx(d, W, x, 22, '#3d2412'); }
+  if (eq.head) {
+    const h = eq.head;
+    if (h.k === 'band') shadeRegion(d, W, 0, 15, 13, 13, h.c);
+    else { shadeRegion(d, W, 0, 15, 9, 12, h.c); if (h.ridge) for (let y = 9; y <= 12; y++) putPx(d, W, 7, y, h.c[0]), putPx(d, W, 8, y, h.c[0]); shadeRegion(d, W, 0, 15, 13, 13, [h.c[1], h.c[2], h.c[2]]); }
+    if (h.plume) { [[7, 7], [8, 6], [8, 7], [9, 7], [7, 8], [8, 8], [9, 8]].forEach(function (q) { putPx(d, W, q[0], q[1], h.plume); }); }
+  }
+  if (eq.orn) {
+    if (eq.orn.k === 'scarf') { const sc = BRANCH_COL[top].map(hex); for (let x = 3; x <= 12; x++) { const i = (20 * W + x) * 4; if (d[i + 3] < 200) continue; const cc = x % 3 === 0 ? sc[0] : sc[1]; d[i] = cc[0]; d[i + 1] = cc[1]; d[i + 2] = cc[2]; } }
+    else { const col = BRANCH_COL[top][1]; [[12, 9], [13, 8], [13, 9], [12, 10], [13, 10]].forEach(function (q) { putPx(d, W, q[0], q[1], col); }); }
+  }
+  g.putImageData(im, 0, 0); return GCH[key] = c;
+}
+
+function gearPanelHtml(p) {
+  const G = gearInit(p), eq = gearEq(p), lv = lvOf(p);
+  const prev = '<img alt="내 모습" style="width:96px;height:144px;image-rendering:pixelated;float:right;background:#8a9a50;border-radius:8px" src="' + pSpr(p, 0, 0).toDataURL() + '">';
+  let b = prev + '<div class="note">침입을 막으면 장비를 하나씩 얻어요. 장비마다 쓸 수 있는 <b>레벨</b>이 있어요. 장식은 <b>칭호</b>를 모으면 열려요(칭호 ' + (p.titles || []).length + '개).</div>';
+  b += '<div class="chips"><button class="btn' + (G.auto ? ' pri' : '') + '" data-act="gauto">' + (G.auto ? '✅ 자동으로 가장 좋은 장비' : '직접 고르는 중 (눌러서 자동으로)') + '</button></div><div style="clear:both"></div>';
+  for (const s in GEAR) {
+    b += '<h4>' + GEAR_SLOT[s] + '</h4><div class="skrow">' + GEAR[s].map(function (g) {
+      const has = gearHas(p, g), ok = gearUsable(p, g), on = eq[s] && eq[s].id === g.id;
+      const need = g.need ? '칭호 ' + g.need + '개' : 'Lv ' + g.lv;
+      const lab = on ? '입는 중' : !has ? (g.need ? '🔒 칭호 모으기' : '🔒 침입 방어 보상') : !ok ? '🔒 Lv ' + g.lv + ' 필요' : '입기';
+      return '<div class="skc' + (on ? ' on' : '') + (has ? '' : ' lock') + '"><div class="skn">' + g.ic + ' <b>' + (has ? g.n : '???') + '</b></div><div class="skd"><small>' + need + '</small></div><button class="btn' + (ok && !on ? ' pri' : ' dis') + '" data-act="gwear" data-s="' + s + '" data-g="' + g.id + '"' + (ok && !on ? '' : ' disabled') + '>' + lab + '</button></div>';
+    }).join('') + '</div>';
+  }
+  return b;
+}
+function gearWear(p, slot, id) { const G = gearInit(p), g = gearById(id); if (!g || !gearUsable(p, g)) return; G.auto = false; G.eq = Object.assign({ head: null, body: null, orn: null }, gearEq(p) && { head: gearEq(p).head && gearEq(p).head.id, body: gearEq(p).body && gearEq(p).body.id, orn: gearEq(p).orn && gearEq(p).orn.id }); G.eq[slot] = id; GSM.saveNow(); }
+function gearAutoToggle(p) { const G = gearInit(p); G.auto = !G.auto; if (!G.auto) { const e = gearEq({ gear: Object.assign({}, G, { auto: true }), lv: p.lv, titles: p.titles }); G.eq = { head: e.head && e.head.id, body: e.body && e.body.id, orn: e.orn && e.orn.id }; } GSM.saveNow(); }
+window.__GEAR = { GEAR: GEAR, gearGrant: gearGrant, gearEq: gearEq, gearInit: gearInit, gearUsable: gearUsable, pSpr: pSpr };
 
 /* drops.js — 바닥에 떨어진 재료(나무토막·돌조각)를 줍는 시스템 (디아블로식)
    나무를 베거나 돌을 캐면 조각이 튀어 나오고, 가까이 가면 자석처럼 끌려와 자동으로 주워져요.
@@ -3914,6 +4008,9 @@ document.addEventListener('click', function (ev) {
     case 'horse': if (GSM.dispatch('BUY_HORSE', { slot: p.id })) { UI.toast('🐴 말을 샀어요! 땅에서 빨리 달려요.'); } renderNode(); break;
     case 'gohome': homeEnter(); break;
     case 'skill': skPick(p, el.dataset.s); openGrowth(); break;
+    case 'gtab': openGrowth(el.dataset.t); break;
+    case 'gwear': gearWear(p, el.dataset.s, el.dataset.g); openGrowth('gear'); break;
+    case 'gauto': gearAutoToggle(p); openGrowth('gear'); break;
     case 'msell': { const r = GSM.dispatch('FSELL', { slot: p.id }); UI.toast(r && r.coin ? '💰 엽전 +' + r.coin : '팔 물건이 없어요.'); openMerchant(); break; }
     case 'mbuy': { const r = GSM.dispatch('FBUY', { slot: p.id, what: el.dataset.w }); UI.toast(r && r.ok ? '샀어요!' : r && r.need ? '엽전이 모자라요 (' + r.need + ' 필요)' : '이미 가득해요.'); openMerchant(); break; }
     case 'rescue': GSM.dispatch('RESCUE', { slot: p.id }); closeModal(true); UI.toast('가까운 마을로 왔어요!'); break;

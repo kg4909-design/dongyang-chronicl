@@ -515,6 +515,9 @@ document.addEventListener('click', function (ev) {
     case 'horse': if (GSM.dispatch('BUY_HORSE', { slot: p.id })) { UI.toast('🐴 말을 샀어요! 땅에서 빨리 달려요.'); } renderNode(); break;
     case 'gohome': homeEnter(); break;
     case 'skill': skPick(p, el.dataset.s); openGrowth(); break;
+    case 'gtab': openGrowth(el.dataset.t); break;
+    case 'gwear': gearWear(p, el.dataset.s, el.dataset.g); openGrowth('gear'); break;
+    case 'gauto': gearAutoToggle(p); openGrowth('gear'); break;
     case 'msell': { const r = GSM.dispatch('FSELL', { slot: p.id }); UI.toast(r && r.coin ? '💰 엽전 +' + r.coin : '팔 물건이 없어요.'); openMerchant(); break; }
     case 'mbuy': { const r = GSM.dispatch('FBUY', { slot: p.id, what: el.dataset.w }); UI.toast(r && r.ok ? '샀어요!' : r && r.need ? '엽전이 모자라요 (' + r.need + ' 필요)' : '이미 가득해요.'); openMerchant(); break; }
     case 'rescue': GSM.dispatch('RESCUE', { slot: p.id }); closeModal(true); UI.toast('가까운 마을로 왔어요!'); break;

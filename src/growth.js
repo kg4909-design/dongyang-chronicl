@@ -51,9 +51,11 @@ function skPick(p, id) {
 }
 function skQuizBonus(p) { const L = skLv(p, 'quiz'); if (L > 0) { bldGive(p, 2 * L, L); UI.toast('📚 박학다식! 목재 +' + 2 * L + ' · 돌 +' + L); } }
 function skMul(p, id, per) { return 1 + per * skLv(p, id); }
-function openGrowth() {
-  const p = human(); if (!p || S.view === 'teacher') return; const lv = lvOf(p), mx = lv >= LV_MAX;
-  let b = '<div class="chips"><span class="chip gold">Lv ' + lv + (mx ? ' (최고)' : '') + '</span><span class="chip">경험치 ' + (mx ? '가득' : (p.xp || 0) + ' / ' + lvNeed(lv)) + '</span><span class="chip">⭐ 스킬 포인트 ' + (p.sp || 0) + '</span><span class="chip">❤️ 최대 ' + pHpMax(p) + '</span></div>' + xpBarHtml(p);
+function openGrowth(tab) {
+  const p = human(); if (!p || S.view === 'teacher') return; const lv = lvOf(p), mx = lv >= LV_MAX; tab = tab || window.__gtab || 'skill'; window.__gtab = tab;
+  const tabs = '<div class="chips"><button class="btn' + (tab === 'skill' ? ' pri' : '') + '" data-act="gtab" data-t="skill">⭐ 스킬</button><button class="btn' + (tab === 'gear' ? ' pri' : '') + '" data-act="gtab" data-t="gear">🛡️ 장비</button></div>';
+  if (tab === 'gear') { showModal(card('🌟 성장', '장비', tabs + gearPanelHtml(p)), false); return; }
+  let b = tabs + '<div class="chips"><span class="chip gold">Lv ' + lv + (mx ? ' (최고)' : '') + '</span><span class="chip">경험치 ' + (mx ? '가득' : (p.xp || 0) + ' / ' + lvNeed(lv)) + '</span><span class="chip">⭐ 스킬 포인트 ' + (p.sp || 0) + '</span><span class="chip">❤️ 최대 ' + pHpMax(p) + '</span></div>' + xpBarHtml(p);
   b += '<div class="note">레벨 3·6·9·12·15·18에 ⭐을 1개 얻어요. 갈래마다 두 스킬 중 <b>하나만</b> 고르고, ⭐을 더 쏟으면 최대 3단계까지 강해져요.</div>';
   b += Object.keys(SK).map(function (k) {
     const a = SK[k][0], c = SK[k][1], la = skLv(p, a.id), lc = skLv(p, c.id);

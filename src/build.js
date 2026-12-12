@@ -133,7 +133,7 @@ function bldEvent(dt, p, b) {
   if (ev.st === 'war') {
     ev.t += dt; if (ev.t > 150) { CB.foes.forEach(function (f) { if (f.siege && !f.dead) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); } }); CB.foes = CB.foes.filter(function (f) { return !f.siege; }); } /* 안전장치: 150초가 지나면 남은 적은 물러나요 */ const alive = bldFoes(); let own = b.parts.some(function (q) { return q.k === 'banner' && q.hp > 0; });
     if (!own) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); b.lost++; ev.st = 'idle'; ev.cd = 150; showModal(card('🔥 본영이 무너졌어요', I.title, '<div class="say">적이 물러갔지만 건물이 무너졌어요. 괜찮아요, 역사 속에서도 사람들은 다시 일어섰어요! 🔨 수리 도구로 무너진 터를 고칠 수 있어요.</div><div class="row"><button class="btn pri" data-act="close">다시 일어서기</button></div>')); return; }
-    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils'))), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
+    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils'))), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
       showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>')); }
   }
 }

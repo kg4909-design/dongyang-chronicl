@@ -67,7 +67,7 @@ const DSPR = (function () { const c = mkc(26, 40), g = c.getContext('2d'); g.fil
 function cbBuild() {
   CB.era = S.era; CB.foes.length = 0; CB.camps.length = 0; CB.arrows.length = 0; CB.barrels.length = 0; CB.parrows.length = 0; CB.apples.length = 0;
   const rng = mkRng(5000 + S.era), towns = NODES.filter(function (n) { return n.t === 'town'; });
-  towns.forEach(function (n) {   // 마을마다 허수아비(연습용)
+  [].forEach(function (n) {   /* 허수아비는 없앴어요(2026-12-12) */
     for (let a = 0; a < 14; a++) { const x = n.x + 170 + (rng() - 0.5) * 60, y = n.y + 120 + (rng() - 0.5) * 50; if (walkable(x, y) && walkable(x - 14, y) && walkable(x + 14, y)) { CB.foes.push({ id: CB.foes.length, type: 'dummy', fk: 'bandit', x: x, y: y, hx: x, hy: y, hp: 9999, hpMax: 9999, st: 'idle', t: 0, wob: 0, flash: 0, camp: null, face: 1, dead: 0, aim: { x: 0, y: 1 } }); break; } }
   });
   for (let i = 0, tries = 0; i < 34 && tries < 3000; tries++) {
@@ -346,8 +346,8 @@ function drawFx(f) {
 /* 플레이어 그리기 보조: 구르기·무적 깜빡임·기절. 반환 true 면 직접 그린 것 */
 function combatDrawPlayer(p, t, x, y, dir, fr) {
   const c = p.cb; if (!c) return false;
-  if (c.stunT > 0) { shadow(x, y + 1, 14, 5); ctx.save(); ctx.translate(x, y - 8); ctx.rotate(1.45); ctx.drawImage(charSpr(p.color, p.job, 0, 0), -16, -24, 32, 48); ctx.restore(); ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) ctx.fillText('⭐', x + Math.cos(t * 6 + i * 2.1) * 16, y - 40 + Math.sin(t * 6 + i * 2.1) * 4); return true; }
-  if (c.rollT > 0) { shadow(x, y + 1, 12, 5); ctx.save(); ctx.translate(x, y - 14); ctx.rotate(t * 22 * (c.rx >= 0 ? 1 : -1)); ctx.drawImage(charSpr(p.color, p.job, dir, 1), -14, -18, 28, 36); ctx.restore(); return true; }
+  if (c.stunT > 0) { shadow(x, y + 1, 14, 5); ctx.save(); ctx.translate(x, y - 8); ctx.rotate(1.45); ctx.drawImage(pSpr(p, 0, 0), -16, -24, 32, 48); ctx.restore(); ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; for (let i = 0; i < 3; i++) ctx.fillText('⭐', x + Math.cos(t * 6 + i * 2.1) * 16, y - 40 + Math.sin(t * 6 + i * 2.1) * 4); return true; }
+  if (c.rollT > 0) { shadow(x, y + 1, 12, 5); ctx.save(); ctx.translate(x, y - 14); ctx.rotate(t * 22 * (c.rx >= 0 ? 1 : -1)); ctx.drawImage(pSpr(p, dir, 1), -14, -18, 28, 36); ctx.restore(); return true; }
   if (c.inv > 0 && ((t * 16) | 0) % 2) ctx.globalAlpha = 0.45;
   return false;
 }
