@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>HD-2D 연출 샘플</title>
+<style>
+html,body{margin:0;background:#000}
+#w{position:relative;width:1400px;height:860px;overflow:hidden}
+#w>*{position:absolute;inset:0}
+iframe{border:0;width:1400px;height:860px;display:block}
+.base{filter:saturate(1.18) contrast(1.06) sepia(.12) brightness(1.02)}
+.tilt{filter:blur(4px) saturate(1.2);-webkit-mask-image:linear-gradient(#000 0,#000 20%,transparent 40%,transparent 68%,#000 90%);mask-image:linear-gradient(#000 0,#000 20%,transparent 40%,transparent 68%,#000 90%)}
+.bloom{filter:blur(14px) brightness(.9) contrast(1.8) saturate(1.4);mix-blend-mode:screen;opacity:.22}
+.grade{background:linear-gradient(180deg,rgba(255,190,110,.35),rgba(255,150,90,.0) 45%,rgba(30,40,120,.38));mix-blend-mode:soft-light}
+.warm{background:radial-gradient(ellipse 60% 55% at 40% 62%,rgba(255,226,160,.16),transparent 70%);mix-blend-mode:screen}
+.rays{background:repeating-linear-gradient(105deg,rgba(255,236,180,.0) 0 90px,rgba(255,236,180,.07) 120px,rgba(255,236,180,0) 170px);-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%);mix-blend-mode:screen;filter:blur(8px)}
+.vig{background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(10,10,40,.55) 100%)}
+canvas{pointer-events:none}
+</style>
+<div id="w">
+<iframe class="base" src="sample2.html"></iframe>
+<iframe class="tilt" src="sample2.html"></iframe>
+<iframe class="bloom" src="sample2.html"></iframe>
+<div class="grade"></div><div class="warm"></div><div class="rays"></div>
+<canvas id="p" width="1400" height="860"></canvas>
+<div class="vig"></div>
+</div>
+<script>
+const c=document.getElementById('p').getContext('2d');let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+for(let i=0;i<90;i++){const x=r()*1400,y=r()*860,z=r();const g=c.createRadialGradient(x,y,0,x,y,2+z*9);
+g.addColorStop(0,'rgba(255,240,190,'+(.35+z*.5)+')');g.addColorStop(1,'rgba(255,240,190,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,2+z*9,0,7);c.fill();}
+</script>
