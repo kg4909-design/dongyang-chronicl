@@ -74,6 +74,11 @@ CHARS = {'mu': 'FighterRed', 'ji': 'Monk2', 'jeong': 'Noble', 'mae': 'Villager4'
 for k, name in CHARS.items():
     SPRITES['c_' + k] = Image.open(PACK / 'Actor/Character' / name / 'SpriteSheet.png').convert('RGBA')
 
+for nm in ['Samurai', 'GladiatorBlue', 'Hunter', 'NinjaGreen', 'NinjaBlue', 'NinjaYellow', 'NinjaRed', 'NinjaDark', 'NinjaGray', 'Knight']:
+    SPRITES['c_f_' + nm] = Image.open(PACK / 'Actor/Character' / nm / 'SpriteSheet.png').convert('RGBA')
+for k, pth in {'a_wolf': 'Animal/Hyena/SpriteSheet.png', 'a_boar': 'Animal/WildBoar/SpriteSheet.png', 'a_tiger': 'Animal/CatOrange/SpriteSheet.png', 'a_bear': 'Monster/Bear/SpriteSheet.png'}.items():
+    SPRITES[k] = Image.open(PACK / 'Actor' / pth).convert('RGBA')
+
 def tile(sh, c, r): return sh.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))
 TILES = {}
 for i, (c, r) in enumerate([(0, 12), (1, 12), (2, 12), (3, 12), (4, 12), (2, 11), (3, 11)]): TILES['grass%d' % i] = tile(flo, c, r)

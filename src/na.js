@@ -28,7 +28,7 @@ const NA = { ready: false, img: null, lv: 2, auto: true, cache: {}, ms: 16, slow
     HGT.hut = SPR.hut.height; HGT.hanok = hk.kr.height; HGT.hall = SPR.hall.kr.height;
     NA.deco = []; for (let i = 0; i < 6; i++) NA.deco.push(cut('t_deco' + i));
     NA.sheet = {}; Object.keys(NA_POS).forEach(function (k) { if (k.indexOf('c_') === 0) NA.sheet[k.slice(2)] = NA_POS[k]; });
-    NA.cache = {}; CHARC_RESET();
+    NA.cache = {}; CHARC_RESET(); for (const k in FSPR) delete FSPR[k];
     naFxInit();
   }
   function CHARC_RESET() { for (const k in CHARC) delete CHARC[k]; }
@@ -68,6 +68,24 @@ charSpr = function (color, job, dir, fr) {
   const r = NA_POS['c_' + (NA.sheet[job] ? job : nm)], row = fr === 1 ? 1 : fr === 2 ? 3 : 0, c = mkc(16, 24), g = c.getContext('2d');
   g.drawImage(NA.img, r[0] + dir * 16, r[1] + row * 16, 16, 16, 0, 8, 16, 16);
   return CHARC[key] = c;
+};
+
+/* ---- 적·짐승: 같은 팩의 사람·동물 그림으로 (그리는 크기는 combat.js 가 정해요) ---- */
+const NA_FOE = { bandit: 'NinjaGray', han: 'Samurai', tang: 'GladiatorBlue', xiongnu: 'Hunter', malgal: 'NinjaGreen', khitan: 'NinjaBlue', jurchen: 'NinjaYellow', huangjin: 'NinjaYellow', red: 'NinjaRed', waegu: 'NinjaDark' };
+const foeSprOld = foeSpr, beastSprOld = beastSpr;
+foeSpr = function (fk, type, fr) {
+  if (!NA.ready) return foeSprOld(fk, type, fr);
+  const key = 'nf' + fk + type + fr; if (FSPR[key]) return FSPR[key];
+  const brute = type === 'brute', r = NA_POS['c_f_' + (brute ? 'Knight' : NA_FOE[fk] || 'NinjaGray')], z = brute ? 30 : 22, c = mkc(z, z), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(NA.img, r[0] + 48, r[1] + (fr ? 1 : 0) * 16, 16, 16, 0, 0, z, z); return FSPR[key] = c;
+};
+beastSpr = function (type, fr) {
+  if (!NA.ready) return beastSprOld(type, fr);
+  const key = 'nb' + type + fr; if (FSPR[key]) return FSPR[key];
+  const r = NA_POS['a_' + type] || NA_POS.a_bear, k = 1.54; let sw, sh, sx, sy;
+  if (type === 'bear' || !NA_POS['a_' + type]) { sw = sh = 16; sx = r[0] + 48; sy = r[1] + (fr ? 16 : 0); }   /* 곰: 오른쪽 보는 줄 */
+  else { sh = r[3]; sw = r[2] / 2; sx = r[0] + (fr ? sw : 0); sy = r[1]; }                                      /* 늑대·멧돼지·호랑이: 가로로 2칸 */
+  const c = mkc(Math.round(sw * k), Math.round(sh * k)), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(NA.img, sx, sy, sw, sh, 0, 0, c.width, c.height); return FSPR[key] = c;
 };
 
 /* ---- 빛 연출 ----
