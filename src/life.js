@@ -177,5 +177,9 @@ function drawAtmosphere(t) {
     NODES.forEach(function (n) { const X = sx(n.x), Y = sy(n.y + 30); if (X < -260 || X > vw + 260 || Y < -260 || Y > vh + 260) return; const r = 170 * cam.z, g = ctx.createRadialGradient(X, Y, 8, X, Y, r); g.addColorStop(0, 'rgba(255,190,90,.34)'); g.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = g; ctx.fillRect(X - r, Y - r, r * 2, r * 2); });
     ctx.restore();
   }
-  const f = festToday(); if (f) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '20px sans-serif'; NODES.forEach(function (n) { if (n.t !== 'town') return; const X = sx(n.x), Y = sy(topY(n)) - 40; if (X < -60 || X > vw + 60 || Y < -40 || Y > vh + 40) return; ctx.fillText('🏮', X - 22, Y + Math.sin(t * 2 + n.x) * 1.5); ctx.fillText(f.f.ic, X, Y - 4); ctx.fillText('🏮', X + 22, Y + Math.sin(t * 2 + n.y) * 1.5); }); }
+  const f = festToday(); if (f) { ctx.textBaseline = 'middle'; NODES.forEach(function (n) {   /* 축제: 이모지 대신 도트 등롱 두 개 + 이름표 */
+    if (n.t !== 'town') return; const X = Math.round(sx(n.x)), Y = Math.round(sy(topY(n))) - 40; if (X < -80 || X > vw + 80 || Y < -40 || Y > vh + 40) return;
+    [-26, 26].forEach(function (dx, k) { const by = Y + Math.round(Math.sin(t * 2 + n.x + k) * 1.5); ctx.fillStyle = '#14181b'; ctx.fillRect(X + dx - 7, by - 10, 14, 20); ctx.fillStyle = '#d83a2a'; ctx.fillRect(X + dx - 5, by - 8, 10, 16); ctx.fillStyle = '#ff8a5a'; ctx.fillRect(X + dx - 3, by - 6, 3, 10); ctx.fillStyle = '#e2b030'; ctx.fillRect(X + dx - 4, by - 10, 8, 2); ctx.fillRect(X + dx - 4, by + 8, 8, 2); });
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; const w = ctx.measureText(f.f.n).width + 12; ctx.fillStyle = 'rgba(20,24,27,.8)'; roundRect(ctx, X - w / 2, Y - 11, w, 20, 5); ctx.fill(); ctx.fillStyle = '#ffe9a8'; ctx.fillText(f.f.n, X, Y - 1);
+  }); }
 }
