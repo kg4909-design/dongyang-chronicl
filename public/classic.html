@@ -2529,7 +2529,7 @@ function cbFaint(p, c) { c.stunT = 2.4; c.guard = false; c.rollT = 0; UI.toast('
 function cbWake(p, c) { GSM.dispatch('RESCUE', { slot: p.id }); c.hp = pHpMax(p); c.stunT = 0; c.inv = 1.5; UI.emit('hud'); }
 function cbFoeDown(p, f) {
   f.dead = 1.1; f.st = 'down'; fxNum(f.x, f.y - 52, '물러났다!', '#ffe07a');
-  if (f.elite) { fxNum(f.x, f.y - 90, '⭐ ' + f.nm + ' 물리침!', '#ffd24a'); for (let q = 0; q < 2; q++) GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk }); CB.apples.push({ x: f.x + 14, y: f.y, t: 0 }, { x: f.x - 14, y: f.y + 6, t: 0 }); const cc = cbOf(p); wpOf(cc); cc.wood += 3; fxNum(f.x, f.y - 108, '🪵+3 🍎🍎', '#9be37a'); }
+  if (f.elite) { fxNum(f.x, f.y - 90, '⭐ ' + f.nm + ' 물리침!', '#ffd24a'); for (let q = 0; q < 2; q++) GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk }); CB.apples.push({ x: f.x + 14, y: f.y, t: 0 }, { x: f.x - 14, y: f.y + 6, t: 0 }); woodAdd(p, 3); fxNum(f.x, f.y - 108, '🪵+3 🍎🍎', '#9be37a'); }
   const rw = GSM.dispatch('FOE_DOWN', { slot: p.id, kind: f.type, fk: f.fk }); if (rw && rw.loot) fxNum(f.x, f.y - 70, '🟫+' + rw.loot.hide + (rw.loot.meat ? ' 🥩+' + rw.loot.meat : ''), '#ffe9a0');
   const camp = f.camp; if (camp && !camp.claimed && camp.foes.every(function (q) { return q.dead || q.hp <= 0; })) { camp.cleared = true; camp.claimed = true; zeldaAmmo(p, 8); camp.reAt = S.t + 240; const r = GSM.dispatch('CAMP_CLEAR', { slot: p.id }); if (r) UI.toast('🏕️ ' + FACS[camp.fac].n + ' 야영지를 정리했어요! 엽전 +' + r.coin + (r.title ? ' · 칭호 「' + r.title + '」' : '')); }
 }
@@ -2639,8 +2639,8 @@ function drawFoe(f, t) {
   if (f.burn > 0) { ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔥', f.x, f.y - 70 * T0.size + Math.sin(S.t * 14) * 2); }
   if (f.bang > 0) { ctx.fillStyle = '#ffdf4a'; ctx.strokeStyle = '#7a1a10'; ctx.lineWidth = 3; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText('!', f.x, f.y - 66 * T0.size); ctx.fillText('!', f.x, f.y - 66 * T0.size); }
   if (f.st === 'stag' || down) { ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; const sa = S.t * 7; for (let i = 0; i < 3; i++) ctx.fillText('⭐', f.x + Math.cos(sa + i * 2.1) * 14, f.y - 56 * T0.size + Math.sin(sa + i * 2.1) * 4); }
-  if (!down && f.hp < f.hpMax && f.hp > 0) { const w = 34 * T0.size; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(f.x - w / 2, f.y - 58 * T0.size, w, 5); ctx.fillStyle = '#e0503a'; ctx.fillRect(f.x - w / 2 + 1, f.y - 58 * T0.size + 1, (w - 2) * f.hp / f.hpMax, 3); }
-  if (f.st !== 'idle' || f.hp < f.hpMax) { ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3; const nm = ((T0.beast ? '' : FACS[f.fk].n) + (T0.n ? ' ' + T0.n : '')).trim(); ctx.strokeText(nm, f.x, f.y - 62 * T0.size - 6); ctx.fillText(nm, f.x, f.y - 62 * T0.size - 6); }
+  if (!down && (f.hp < f.hpMax || f.cmd || f.dep) && f.hp > 0) { const w = 34 * T0.size; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(f.x - w / 2, f.y - 58 * T0.size, w, 5); ctx.fillStyle = '#e0503a'; ctx.fillRect(f.x - w / 2 + 1, f.y - 58 * T0.size + 1, (w - 2) * f.hp / f.hpMax, 3); }
+  if (f.st !== 'idle' || f.hp < f.hpMax || f.cmd || f.dep || f.eng) { ctx.font = f.cmd ? 'bold 14px sans-serif' : '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = f.cmd ? '#ffe14a' : '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3; const nm = f.cmd ? '👑 ' + f.nm : f.dep ? '📦 ' + f.nm : f.eng ? '🛠 ' + f.nm : ((T0.beast ? '' : FACS[f.fk].n) + (T0.n ? ' ' + T0.n : '')).trim(); ctx.strokeText(nm, f.x, f.y - 62 * T0.size - 6); ctx.fillText(nm, f.x, f.y - 62 * T0.size - 6); }
 }
 function drawCampfire(cm, t) {
   ctx.fillStyle = 'rgba(30,20,10,.35)'; ctx.beginPath(); ctx.ellipse(cm.x, cm.y + 2, 18, 7, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(cm.x - 14, cm.y - 3, 28, 5);
@@ -3078,19 +3078,36 @@ const BPART = {
   banner: { n: '본영 깃발', ic: '🚩', wood: 3, stone: 0, hp: 20, val: 2, one: 1, tip: '내 마을의 중심이에요. 하나만 세울 수 있고, 적은 여기를 노려요' },
   fence: { n: '목책', ic: '🪵', wood: 2, stone: 0, hp: 6, val: 1, tip: '나무 울타리. 싸고 빨리 지어요' },
   gate: { n: '대문', ic: '⛩️', wood: 3, stone: 0, hp: 8, val: 1, tip: '울타리 사이에 세우는 문. 나는 지나갈 수 있어요(🔄로 방향 돌리기)' },
+  spike: { n: '마름쇠', ic: '📌', wood: 2, stone: 1, hp: 5, val: 0, trap: 1, tip: '밟은 적이 느려지고 다쳐요. 문 앞 길목에 뿌려요 (5번 쓰면 사라져요)' },
+  pot: { n: '화염 단지', ic: '🏺', wood: 3, stone: 2, hp: 1, val: 0, trap: 1, tip: '적이 가까이 오면 한 번 터져 주변 적을 태워요 (1회용)' },
   wall: { n: '돌성벽', ic: '🧱', wood: 0, stone: 3, hp: 16, val: 2, tip: '튼튼한 성벽. 적을 오래 막아요' },
   tower: { n: '망루', ic: '🗼', wood: 4, stone: 2, hp: 12, val: 3, tip: '가까운 적에게 화살을 쏴요' },
   house: { n: '초가집', ic: '🏠', wood: 6, stone: 1, hp: 10, val: 3, tip: '마을이 커져요(마을 등급)' }
 };
-const BORDER = ['banner', 'fence', 'gate', 'wall', 'tower', 'house'];
+const BORDER = ['banner', 'fence', 'gate', 'wall', 'tower', 'house', 'spike', 'pot'];
+const BWAVES = 3, BPREP = 25;   /* 한 판 = 3파, 파도 사이 정비 시간(초). 수치는 여기서만 */
+function bldLay(lvl, wave) {      /* 파도별 구성: 1파 정찰대 · 2파 본대 · 3파 지휘관과 호위 */
+  const lay = [], add = function (t, n) { for (let i = 0; i < n; i++) lay.push(t); };
+  if (wave === 1) { add('melee', 1 + Math.ceil(lvl / 2)); if (lvl >= 3) add('archer', 1); }
+  else if (wave === 2) { add('melee', 2 + lvl); add('archer', 1 + (lvl >> 1)); if (lvl % 3 === 0) add('brute', 1); }
+  else { add('melee', 1 + lvl); add('archer', 1 + (lvl >> 1)); if (lvl >= 4) add('brute', 1); add('cmd', 1); }
+  lay.length = Math.min(lay.length, 14); return lay;
+}
 const BLEVEL = [[0, '움막 터'], [8, '작은 마을'], [20, '번성한 마을'], [38, '성읍']];
 /* 시대별 침입: 군대 이름표(FACS 키) · 알림 · 승리 때 보여 줄 역사 이야기 (사실만 쉽게 풀어 썼어요) */
 const BINV = {
-  1: { fk: 'han', who: '한나라 군대', title: '한나라의 고조선 침입', text: '한나라 무제는 기원전 109년경부터 고조선을 공격해 왕검성을 오래 에워쌌어요. 고조선은 1년 가까이 버텼지만 기원전 108년에 무너졌어요. 게임에서는 우리가 마을을 지켜 본 거예요.' },
-  2: { fk: 'tang', who: '당나라 군대', title: '당 태종의 고구려 침입(645년)', text: '당 태종이 대군을 이끌고 고구려를 공격했어요. 안시성 사람들은 몇 달 동안 성을 지켜 냈고, 결국 당나라 군대는 물러났어요. 성을 지킨 성주는 후대에 양만춘이라고 전해져요.' },
-  3: { fk: 'mongol', who: '몽골 군대', title: '몽골의 고려 침입(1231년~)', text: '몽골은 1231년부터 여러 차례 고려를 침입했어요. 고려 조정은 강화도로 옮겨 오래 맞섰고, 백성들은 곳곳에서 힘을 모아 버텼어요.' },
-  4: { fk: 'wae', who: '일본군', title: '임진왜란(1592년)', text: '1592년 일본군이 조선에 쳐들어왔어요. 이순신의 수군과 각지의 의병, 백성들이 힘을 모아 나라를 지켜 냈어요.' }
+  1: { cmd: '한나라 장수', fk: 'han', who: '한나라 군대', title: '한나라의 고조선 침입', text: '한나라 무제는 기원전 109년경부터 고조선을 공격해 왕검성을 오래 에워쌌어요. 고조선은 1년 가까이 버텼지만 기원전 108년에 무너졌어요. 게임에서는 우리가 마을을 지켜 본 거예요.' },
+  2: { cmd: '당나라 장수', fk: 'tang', who: '당나라 군대', title: '당 태종의 고구려 침입(645년)', text: '당 태종이 대군을 이끌고 고구려를 공격했어요. 안시성 사람들은 몇 달 동안 성을 지켜 냈고, 결국 당나라 군대는 물러났어요. 성을 지킨 성주는 후대에 양만춘이라고 전해져요.' },
+  3: { cmd: '몽골 장수', fk: 'mongol', who: '몽골 군대', title: '몽골의 고려 침입(1231년~)', text: '몽골은 1231년부터 여러 차례 고려를 침입했어요. 고려 조정은 강화도로 옮겨 오래 맞섰고, 백성들은 곳곳에서 힘을 모아 버텼어요.' },
+  4: { cmd: '일본군 장수', fk: 'wae', who: '일본군', title: '임진왜란(1592년)', text: '1592년 일본군이 조선에 쳐들어왔어요. 이순신의 수군과 각지의 의병, 백성들이 힘을 모아 나라를 지켜 냈어요.' }
 };
+const BSURV = 180;   /* 1시대: 깃발을 지키며 버텨야 하는 시간(초) */
+const BMOUND_R = 340, BMOUND_RATE = 2.5;   /* 2시대: 공병이 본영 가까이에서 토산을 쌓는 범위(px)·속도(%/초, 공병 1명) */
+/* 시대별 규칙 안내 문구 */
+BINV[1].rule = '⏳ 깃발이 서 있는 채로 ' + BSURV + '초를 버텨요'; BINV[2].rule = '⛰ 적 공병이 토산을 다 쌓기 전에 공병을 쓰러뜨려요'; BINV[3].rule = '👑 적 장수 살리타를 쓰러뜨리면 몽골군이 물러나요'; BINV[4].rule = '📦 군량 창고를 부수면 일본군이 약해져요';
+BINV[3].cmd = '살리타'; BINV[3].cmdText = '승려 김윤후와 처인성 사람들이 몽골 장수 살리타를 쓰러뜨리자, 장수를 잃은 몽골군은 물러갔어요. (1232년 처인성 전투)';
+BINV[2].eng = '당나라 공병'; BINV[4].dep = '군량 창고';
+BINV[4].helpText = '곽재우 같은 의병장들이 각지에서 일어나 일본군을 막아 냈어요.';
 const BLD = { rot: 0, mode: false, tool: 'build', sel: 'fence', hover: null, ev: { st: 'idle', t: 0, cd: 100, n: 0 }, fx: [], sig: '', camp: { id: -9, x: 0, y: 0, foes: [], cleared: true, claimed: true, fac: 'bandit' }, fid: 9000, shotT: 0, tip: 0 };
 function bld(p) { if (!p.base) p.base = { parts: [], n: 0, lost: 0 }; return p.base; }
 function bldPartAt(b, tx, ty) { for (let i = 0; i < b.parts.length; i++) if (b.parts[i].tx === tx && b.parts[i].ty === ty) return b.parts[i]; return null; }
@@ -3100,7 +3117,7 @@ function bldStone(p) { return (p.gather && p.gather.stone) || 0; }
 function bldWood(p) { return woodGet(p); }
 function bldPay(p, w, s) { woodAdd(p, -w); if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) - s; } UI.emit('hud'); }
 function bldGive(p, w, s) { woodAdd(p, w); if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) + s; } UI.emit('hud'); }
-function bldBlk(q) { const id = q.ty * GW + q.tx; if (id >= 0 && id < blk.length) blk[id] = (q.hp > 0 && q.k !== 'gate') ? 1 : 0; }
+function bldBlk(q) { const id = q.ty * GW + q.tx; if (id >= 0 && id < blk.length) blk[id] = (q.hp > 0 && q.k !== 'gate' && !BPART[q.k].trap) ? 1 : 0; }
 function bldMsg(t) { UI.toast(t); }
 
 /* ---------- 재료 모으기: 가까운 나무는 두 번 베면 쓰러지고(목재), 산은 돌을 네 번 캘 수 있어요 ---------- */
@@ -3147,7 +3164,7 @@ function bldTap(cx, cy) {
     b.parts.splice(b.parts.indexOf(part), 1); blk[ty * GW + tx] = 0; if (rf) { bldGive(p, Math.floor(P.wood / 2), Math.floor(P.stone / 2)); bldMsg('🔨 허물었어요 (재료 절반 돌려받음)'); } else bldMsg('무너진 터를 치웠어요'); CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.7) * TS, t: 0 }); return;
   }
   if (BLD.tool === 'rotate') {
-    if (!part) { bldMsg('돌릴 건물을 눌러요 (울타리·성벽·대문·집)'); return; } if (part.k === 'banner' || part.k === 'tower') { bldMsg('이 건물은 돌릴 필요가 없어요'); return; }
+    if (!part) { bldMsg('돌릴 건물을 눌러요 (울타리·성벽·대문·집)'); return; } if (part.k === 'banner' || part.k === 'tower' || BPART[part.k].trap) { bldMsg('이 건물은 돌릴 필요가 없어요'); return; }
     part.r = ((part.r | 0) + 1) % 4; GSM.saveNow(); CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.7) * TS, t: 0 }); return;
   }
   if (BLD.tool === 'fix') {
@@ -3163,24 +3180,31 @@ function bldTap(cx, cy) {
 }
 
 /* ---------- 침입 이벤트 ---------- */
-function bldFoes() { return CB.foes.filter(function (f) { return f.siege && !f.dead; }); }
-function bldSpawn(p, b, lvl) {
+function bldFoes() { return CB.foes.filter(function (f) { return f.siege && !f.dead && !f.dep; }); }
+function bldSpawn(p, b, lvl, wave) {
   const bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0]; if (!bn) return 0; const cx = (bn.tx + 0.5) * TS, cy = (bn.ty + 0.5) * TS, I = BINV[S.era] || BINV[2];
   let sx = 0, sy = 0, ok = false; const a0 = Math.random() * 6.283;
   for (let r = 640; r >= 300 && !ok; r -= 60) for (let i = 0; i < 24 && !ok; i++) { const a = a0 + i * 0.26; sx = cx + Math.cos(a) * r; sy = cy + Math.sin(a) * r; if (isLand(sx, sy) && walkable(sx, sy) && nearNode({ x: sx, y: sy }, 200) === null) ok = true; }
   if (!ok) return 0;
-  const lay = []; for (let i = 0; i < 2 + lvl; i++) lay.push('melee'); for (let i = 0; i < 1 + (lvl >> 1); i++) lay.push('archer'); if (lvl % 3 === 0) lay.push('brute'); lay.length = Math.min(lay.length, 13);
+  const lay = bldLay(lvl, wave || 2);
+  if (S.era === 4 && BLD.ev.cut) { const hasC = lay.indexOf('cmd') >= 0, rest = lay.filter(function (t) { return t !== 'cmd'; }); rest.length = Math.max(1, rest.length - BLD.ev.cut); lay.length = 0; rest.forEach(function (t) { lay.push(t); }); if (hasC) lay.push('cmd'); }   /* 군량 창고를 부순 만큼 적이 줄어요(장수는 그대로) */
+  if (S.era === 2 && wave >= 2) { lay.push('eng'); lay.push('eng'); }   /* 공병이 토산을 쌓으러 와요 */
+  if (S.era === 4 && wave === 1) { lay.push('dep'); lay.push('dep'); }   /* 군량 창고 2곳 */
   BLD.camp.fac = I.fk; let n = 0;
-  lay.forEach(function (tp) {
-    for (let a = 0; a < 25; a++) { const x = sx + (Math.random() - 0.5) * 120, y = sy + (Math.random() - 0.5) * 120; if (!walkable(x, y) || !isLand(x, y)) continue; const T0 = FTYPE[tp], hp = T0.hp + (lvl >= 4 ? 1 : 0);
-      const f = { id: ++BLD.fid, type: tp, fk: I.fk, x: x, y: y, hx: cx, hy: cy, hp: hp, hpMax: hp, st: 'chase', t: 0, wob: 0, flash: 0, camp: BLD.camp, face: 1, dead: 0, cd: 1.5 + Math.random(), idleT: 1, aim: { x: 0, y: 1 }, stag: 0, bang: 0, vx: 0, vy: 0, siege: true }; CB.foes.push(f); n++; break; }
+  lay.forEach(function (tp0) {
+    const isCmd = tp0 === 'cmd', tp = isCmd ? 'brute' : (tp0 === 'eng' || tp0 === 'dep') ? 'melee' : tp0;
+    for (let a = 0; a < 25; a++) { const x = sx + (Math.random() - 0.5) * 120, y = sy + (Math.random() - 0.5) * 120; if (!walkable(x, y) || !isLand(x, y)) continue; const T0 = FTYPE[tp]; let hp = T0.hp + (lvl >= 4 ? 1 : 0); if (isCmd) hp = Math.round((T0.hp * 3 + lvl * 2) * [0.6, 1, 1.5][CB.diff == null ? 1 : CB.diff]);
+      const f = { id: ++BLD.fid, type: tp, fk: I.fk, x: x, y: y, hx: cx, hy: cy, hp: hp, hpMax: hp, st: 'chase', t: 0, wob: 0, flash: 0, camp: BLD.camp, face: 1, dead: 0, cd: 1.5 + Math.random(), idleT: 1, aim: { x: 0, y: 1 }, stag: 0, bang: 0, vx: 0, vy: 0, siege: true }; if (isCmd) { f.cmd = 1; f.nm = I.cmd; f.dm = 1; } if (tp0 === 'eng') { f.eng = 1; f.nm = I.eng; } if (tp0 === 'dep') { f.dep = 1; f.nm = I.dep; f.hp = f.hpMax = 6; } CB.foes.push(f); n++; break; }
   });
   return n;
 }
+/* 적 종류별 노리는 건물(곱할수록 가깝게 느낌): 일반병은 문, 궁수는 망루, 두목·장수는 문과 성벽 */
+const BPREF = { melee: { gate: 0.45 }, archer: { tower: 0.5, gate: 0.8 }, brute: { gate: 0.4, wall: 0.7 } };
 function bldFoeTick(f, dt, p) {   /* 침입군: 내가 가까이 있으면 나와 싸우고(기존 AI), 아니면 가장 가까운 건물을 부숴요. true면 여기서 처리 끝 */
-  if (!f.siege || f.dead || f.stag > 0) return false; const b = bld(p);
+  if (f.dep && !f.dead) return true;   /* 군량 창고는 가만히 서 있어요 */
+  if (!f.siege || f.dead || f.stag > 0) return false; const b = bld(p); if (f.slowT > 0) f.slowT -= dt;
   if (!p.boat && nearNode(p, 250) === null && Math.hypot(p.x - f.x, p.y - f.y) < 210) return false;
-  if (!f.tp || f.tp.hp <= 0 || (f.tpT = (f.tpT || 0) - dt) <= 0) { f.tpT = 0.7; let bd = 1e9, bp = null; b.parts.forEach(function (q) { if (q.hp <= 0) return; const d = Math.hypot((q.tx + 0.5) * TS - f.x, (q.ty + 0.5) * TS - f.y); if (d < bd) { bd = d; bp = q; } }); f.tp = bp; }
+  if (!f.tp || f.tp.hp <= 0 || (f.tpT = (f.tpT || 0) - dt) <= 0) { f.tpT = 0.7; let bd = 1e9, bp = null; b.parts.forEach(function (q) { if (q.hp <= 0 || BPART[q.k].trap) return; let d = Math.hypot((q.tx + 0.5) * TS - f.x, (q.ty + 0.5) * TS - f.y); d *= BPREF[f.type] && BPREF[f.type][q.k] || 1; if (d < bd) { bd = d; bp = q; } }); if (bp !== f.tp) { f.tp = bp; f.way = null; if (bp) { const w = findPath(f.x, f.y, (bp.tx + 0.5) * TS, (bp.ty + 0.5) * TS); if (w && w.length) f.way = w; } } }
   if (!f.tp) return true;
   const T0 = FTYPE[f.type], q = f.tp, qx = (q.tx + 0.5) * TS, qy = (q.ty + 0.5) * TS, dx = qx - f.x, dy = qy - f.y, d = Math.hypot(dx, dy) || 1, reach = f.type === 'archer' ? 190 : 38;
   if (f.st === 'wind' || f.st === 'rec') f.st = 'chase';
@@ -3190,7 +3214,7 @@ function bldFoeTick(f, dt, p) {   /* 침입군: 내가 가까이 있으면 나�
       f.sx = f.x; f.sy = f.y; f.sT = 0;
     }
     let gx = qx, gy = qy, gd = d; if (f.way && f.way.length) { const w = f.way[0]; gx = w.x; gy = w.y; gd = Math.hypot(gx - f.x, gy - f.y) || 1; if (gd < 14) { f.way.shift(); gd = 1; } } if (d < 60) f.way = null;
-    const ddx = gx - f.x, ddy = gy - f.y; const nx = f.x + ddx / gd * T0.sp * dt, ny = f.y + ddy / gd * T0.sp * dt; if (walkable(nx, f.y) && isLand(nx, f.y)) f.x = nx; if (walkable(f.x, ny) && isLand(f.x, ny)) f.y = ny; if (Math.abs(dx) > 1) f.face = dx > 0 ? 1 : -1; }
+    const ddx = gx - f.x, ddy = gy - f.y; const spd = T0.sp * (f.slowT > 0 ? 0.45 : 1) * (S.era === 4 ? 1 - 0.1 * (BLD.ev.cut || 0) : 1), nx = f.x + ddx / gd * spd * dt, ny = f.y + ddy / gd * spd * dt; if (walkable(nx, f.y) && isLand(nx, f.y)) f.x = nx; if (walkable(f.x, ny) && isLand(f.x, ny)) f.y = ny; if (Math.abs(dx) > 1) f.face = dx > 0 ? 1 : -1; }
   else if (f.cd <= 0) {
     f.cd = f.type === 'archer' ? 1.8 : 1.2; const dm = T0.dmg + (f.dm || 0); q.hp = Math.max(0, q.hp - dm); q.flash = 0.25; fxNum(qx, q.ty * TS - 4, '-' + dm, '#ff8a6a'); CB.shake = Math.max(CB.shake, 2);
     if (f.type === 'archer') BLD.fx.push({ x1: f.x, y1: f.y - 18, x2: qx, y2: qy - 10, t: 0, c: '#d9c08a' }); else CB.fx.push({ k: 'dust', x: qx, y: qy, t: 0 });
@@ -3200,16 +3224,39 @@ function bldFoeTick(f, dt, p) {   /* 침입군: 내가 가까이 있으면 나�
 }
 function bldEvent(dt, p, b) {
   const ev = BLD.ev, I = BINV[S.era] || BINV[2], bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0];
+  const startWave = function (w) {
+    const n = bldSpawn(p, b, ev.lvl, w); ev.wave = w; ev.t = 0; ev.st = 'war';
+    if (n) UI.toast(w === BWAVES ? '👑 ' + I.cmd + '이(가) 나타났어요! 장수를 쓰러뜨리면 군대가 물러나요' : '⚔️ ' + w + '번째 파도 · ' + I.who + ' ' + n + '명!');
+    if (w === BWAVES) ev.cmdUp = CB.foes.some(function (f) { return f.cmd && !f.dead; }); if (S.era === 4 && w === 1) ev.depN = CB.foes.filter(function (f) { return f.dep && !f.dead; }).length; return n;
+  };
   if (ev.st === 'idle') {
     if (!bn || b.parts.length < 5) return; ev.cd -= dt; if (ev.cd > 0 || M.open) return;
-    ev.st = 'warn'; ev.t = 45; UI.toast('📯 ' + I.who + '이(가) 몰려와요! 45초 안에 성벽·망루를 점검해요'); return;
+    ev.st = 'warn'; ev.t = 45; UI.toast('📯 ' + I.who + '이(가) 몰려와요! 45초 안에 성벽·망루를 점검해요 (총 ' + BWAVES + '번의 파도) · ' + I.rule); return;
   }
-  if (ev.st === 'warn') { ev.t -= dt; if (ev.t > 0 || M.open) return; if (!bn) { ev.st = 'idle'; ev.cd = 120; return; } const lvl = Math.min(6, 1 + b.n + (bldScore(b) / 16 | 0)); ev.lvl = lvl; const n = bldSpawn(p, b, lvl); if (!n) { ev.cd = 40; ev.st = 'idle'; return; } ev.st = 'war'; ev.t = 0; UI.toast('⚔️ ' + I.who + ' ' + n + '명이 쳐들어왔어요!'); return; }
+  if (ev.st === 'warn') { ev.t -= dt; if (ev.t > 0 || M.open) return; if (!bn) { ev.st = 'idle'; ev.cd = 120; return; } ev.lvl = Math.min(6, 1 + b.n + (bldScore(b) / 16 | 0)); ev.cmdUp = false; ev.cmdKill = false; ev.tot = 0; ev.mound = 0; ev.cut = 0; ev.depN = 0; if (!startWave(1)) { ev.cd = 40; ev.st = 'idle'; } return; }
+  if (ev.st === 'prep') {
+    if (M.open) return; ev.tot = (ev.tot || 0) + dt; ev.t -= dt; if (ev.t > 0) return;
+    if (!bn || bn.hp <= 0) { ev.st = 'war'; return; } if (!startWave(ev.wave + 1)) { ev.wave--; ev.st = 'prep'; ev.t = 3; } return;   /* 적 자리를 못 찾으면 3초 뒤 다시 */
+  }
   if (ev.st === 'war') {
-    ev.t += dt; if (ev.t > 150) { CB.foes.forEach(function (f) { if (f.siege && !f.dead) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); } }); CB.foes = CB.foes.filter(function (f) { return !f.siege; }); } /* 안전장치: 150초가 지나면 남은 적은 물러나요 */ const alive = bldFoes(); let own = b.parts.some(function (q) { return q.k === 'banner' && q.hp > 0; });
+    ev.tot = (ev.tot || 0) + dt; ev.t += dt; if (ev.t > 150) { CB.foes.forEach(function (f) { if (f.siege && !f.dead) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); } }); CB.foes = CB.foes.filter(function (f) { return !f.siege; }); } /* 안전장치: 한 파도 150초가 지나면 남은 적은 물러나요 */
+    let alive = bldFoes(); const era = S.era;
+    if (era === 4) { const dn = (ev.depN || 0) - CB.foes.filter(function (f) { return f.dep && !f.dead; }).length; if (dn > (ev.cut || 0)) { ev.cut = dn; UI.toast('📦 군량 창고를 부쉈어요! 일본군이 약해져요 (' + dn + '/' + ev.depN + ')'); } }
+    if (era === 2) { alive.forEach(function (f) { if (f.eng && Math.hypot(f.x - (bn.tx + 0.5) * TS, f.y - (bn.ty + 0.5) * TS) < BMOUND_R) ev.mound = Math.min(100, (ev.mound || 0) + BMOUND_RATE * dt); }); }
+    const own = b.parts.some(function (q) { return q.k === 'banner' && q.hp > 0; });
     if (!own) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); b.lost++; ev.st = 'idle'; ev.cd = 150; showModal(card('🔥 본영이 무너졌어요', I.title, '<div class="say">적이 물러갔지만 건물이 무너졌어요. 괜찮아요, 역사 속에서도 사람들은 다시 일어섰어요! 🔨 수리 도구로 무너진 터를 고칠 수 있어요.</div><div class="row"><button class="btn pri" data-act="close">다시 일어서기</button></div>')); return; }
-    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils'))), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
-      showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>')); }
+    if (era === 2 && (ev.mound || 0) >= 100) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); ev.st = 'idle'; ev.cd = 150; ev.mound = 0; b.lost++; showModal(card('⛰ 토산이 완성됐어요', I.title, '<div class="say">공병들이 토산을 다 쌓았어요! 실제 안시성에서는 당나라가 60일 동안 토산을 쌓았지만 그 토산이 무너졌고, 고구려군이 그 틈에 토산을 차지했어요. 다음엔 공병부터 막아 봐요!</div><div class="row"><button class="btn pri" data-act="close">다시 도전</button></div>')); return; }
+    if (ev.cmdUp && !alive.some(function (f) { return f.cmd; })) {   /* 지휘관이 쓰러지면 남은 군대는 물러나요 (2시대 공병은 계속 남아요) */
+      const go = alive.filter(function (f) { return era !== 2 || !f.eng; });
+      if (go.length) { go.forEach(function (f) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); }); CB.foes = CB.foes.filter(function (f) { return !f.siege || (era === 2 && f.eng) || f.dep; }); alive = bldFoes(); }
+      ev.cmdKill = !!ev.cmdKill || ev.t < 149;
+    }
+    if (era === 1 && ev.wave >= BWAVES && ev.tot >= BSURV) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); alive = []; }
+    else if (era === 1 && ev.wave >= BWAVES && !alive.length) return;   /* 적을 다 막아도 시간이 찰 때까지 버텨요 */
+    if (alive.length) return;
+    if (ev.wave < BWAVES) { ev.st = 'prep'; ev.t = BPREP; UI.toast('🛠 ' + ev.wave + '번째 파도를 막았어요! 정비 시간 ' + BPREP + '초 — 무너진 곳을 🔨 고치고 더 지어요'); return; }
+    b.n++; ev.st = 'idle'; ev.cd = 160; const cmdK = ev.cmdKill, coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils')) * (cmdK ? 1.5 : 1)), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl * (cmdK ? 1.5 : 1)); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
+    showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + (cmdK ? (I.cmdText ? I.cmdText + '<br>' : '👑 ' + I.cmd + '을(를) 물리쳐서 군대가 물러났어요!<br>') : '') + (S.era === 4 && ev.cut ? I.helpText + '<br>' : '') + '3번의 파도를 모두 버텨 냈어요.<br><br>' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>'));
   }
 }
 function bldUpdate(dt) {
@@ -3222,6 +3269,13 @@ function bldUpdate(dt) {
     if (foes.length) b.parts.forEach(function (q) { if (q.k !== 'tower' || q.hp <= 0) return; const qx = (q.tx + 0.5) * TS, qy = (q.ty + 0.5) * TS; let bf = null, bd = 270 + skLv(p, 'tower') * 40; foes.forEach(function (f) { const d = Math.hypot(f.x - qx, f.y - qy); if (d < bd) { bd = d; bf = f; } });
       if (bf) { bf.hp -= 1; bf.flash = 0.18; bf.wob = 0.25; BLD.fx.push({ x1: qx, y1: qy - 34, x2: bf.x, y2: bf.y - 18, t: 0, c: '#fff3c0' }); fxNum(bf.x, bf.y - 40, '🗼1', '#fff3c0'); if (bf.hp <= 0 && !bf.dead) cbFoeDown(p, bf); } });
   }
+  const foes2 = bldFoes();
+  if (foes2.length) b.parts.slice().forEach(function (q) {   /* 설치물: 마름쇠(밟으면 느려지고 다침) · 화염 단지(가까이 오면 한 번 터짐) */
+    if (!BPART[q.k].trap || q.hp <= 0) return; const qx = (q.tx + 0.5) * TS, qy = (q.ty + 0.5) * TS;
+    if (q.k === 'spike') { foes2.forEach(function (f) { if (q.hp <= 0 || Math.hypot(f.x - qx, f.y - qy) > 24) return; f.slowT = 1.5; f.trapT = (f.trapT || 0) - dt; if (f.trapT > 0) return; f.trapT = 0.9; f.hp -= 1; f.flash = 0.18; f.wob = 0.25; q.hp--; q.flash = 0.2; fxNum(f.x, f.y - 40, '📌1', '#e6d9a0'); if (f.hp <= 0 && !f.dead) cbFoeDown(p, f); }); }
+    else if (q.k === 'pot') { if (!foes2.some(function (f) { return Math.hypot(f.x - qx, f.y - qy) < 60; })) return; CB.fx.push({ k: 'boom', x: qx, y: qy, t: 0 }); CB.shake = Math.max(CB.shake, 3); foes2.forEach(function (f) { if (Math.hypot(f.x - qx, f.y - qy) < 100) { f.hp -= 3; f.flash = 0.25; f.burn = 3; f.stag = Math.max(f.stag || 0, 0.5); fxNum(f.x, f.y - 40, '🔥3', '#ffb04a'); if (f.hp <= 0 && !f.dead) cbFoeDown(p, f); } }); q.hp = 0; }
+    if (q.hp <= 0) { b.parts.splice(b.parts.indexOf(q), 1); }
+  });
   bldEvent(dt, p, b);
 }
 
@@ -3271,6 +3325,8 @@ function bldDrawPart(q, t, ghost) {
     else { RO('#5c3b2a', 22, -13, 6, 13); RO('#8fb7d9', 8, -14, 7, 6); }              /* 오른쪽 문 */
     if (hurt) { R('#3a2a1a', 20, -24, 5, 10); }
   }
+  else if (q.k === 'spike') { [[6, -8], [14, -12], [22, -7], [10, -4], [18, -3]].forEach(function (a) { RO('#cfd6dc', a[0], a[1], 4, 8); R('#8a949c', a[0] + 2, a[1], 2, 8); }); }
+  else if (q.k === 'pot') { RO('#c98a3a', 8, -22, 16, 22); R('#e6b45a', 8, -22, 16, 4); R('#96533f', 8, -8, 16, 3); R('#14181b', 12, -26, 8, 4); RO('#ff7a2a', 13, -32, 6, 7); R('#ffd24a', 15, -30, 2, 4); }
   else if (q.k === 'banner') { RO('#96533f', 14, -50, 4, 50); RO('#c0392b', 18, -50, 20, 14); R('#ffd24a', 22, -46, 8, 6); RO('#a39a8c', 10, -4, 12, 4); }
   ctx.globalAlpha = 1;
   if (!ghost && q.hp < bldMax(q)) { const w = 26 * q.hp / bldMax(q); R('rgba(0,0,0,.55)', 3, -(q.k === 'tower' ? 70 : q.k === 'banner' ? 58 : 46), 26, 5); R(q.hp / bldMax(q) > 0.5 ? '#5ec96a' : '#e5584a', 4, -(q.k === 'tower' ? 69 : q.k === 'banner' ? 57 : 45), w - 2, 3); }
@@ -3284,7 +3340,8 @@ function bldItems(items, x0, y0, x1, y1) {
 function bldScreen() {
   if (S.view === 'teacher' || M.open) return; const ev = BLD.ev, I = BINV[S.era] || BINV[2], p = human(), b = bld(p); let line = '', col = '';
   if (ev.st === 'warn') { line = '📯 ' + I.who + '이(가) 몰려와요! 준비 ' + Math.ceil(ev.t) + '초'; col = 'rgba(180,90,20,.94)'; }
-  else if (ev.st === 'war') { const bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0]; line = '⚔️ 침입! 남은 적 ' + bldFoes().length + (bn ? ' · 🚩 ' + Math.max(0, Math.ceil(bn.hp)) + '/' + BPART.banner.hp : ''); col = 'rgba(170,40,30,.94)'; }
+  else if (ev.st === 'prep') { line = '🛠 정비 시간 ' + Math.ceil(ev.t) + '초 · 다음은 ' + (ev.wave + 1) + '/' + BWAVES + '번째 파도'; col = 'rgba(50,100,130,.94)'; }
+  else if (ev.st === 'war') { const bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0]; line = '⚔️ ' + ev.wave + '/' + BWAVES + '파 · 남은 적 ' + bldFoes().length + (S.era === 1 ? ' · ⏳ ' + Math.max(0, Math.ceil(BSURV - (ev.tot || 0))) + '초' : S.era === 2 && ev.mound > 0 ? ' · ⛰ 토산 ' + Math.floor(ev.mound) + '%' : S.era === 4 && ev.depN ? ' · 📦 창고 ' + (ev.depN - (ev.cut || 0)) + '/' + ev.depN : '') + (bn ? ' · 🚩 ' + Math.max(0, Math.ceil(bn.hp)) + '/' + BPART.banner.hp : ''); col = 'rgba(170,40,30,.94)'; }
   else if (BLD.mode) { line = '🏗️ 건축 모드 — 땅을 눌러 지어요 · ' + BLEVEL[bldLevel(b)][1]; col = 'rgba(40,90,60,.92)'; }
   if (!line) return; ctx.font = 'bold 15px "Malgun Gothic",sans-serif'; const w = ctx.measureText(line).width + 28, X = vw / 2 - w / 2, Y = 62;
   ctx.fillStyle = col; roundRect(ctx, X, Y, w, 30, 14); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(line, vw / 2, Y + 15);
