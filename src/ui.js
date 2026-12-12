@@ -78,7 +78,7 @@ function marketHtml(n, p) {
   const gs = Object.keys(p.inv);
   h += gs.length ? gs.map(function (g) { const pr = price(g, reg, false, p), lb = p.lastBuy && p.lastBuy[g]; return '<div class="trow"><span class="ti">' + GOODS[g].ic + '</span><span class="tn"><b>' + GOODS[g].n + ' ×' + p.inv[g] + '</b><small>' + (lb ? '산 값 ' + lb + '냥' : '') + '</small></span><span class="tp">' + pr + '냥 <small>' + (lb ? (pr > lb ? '이익!' : pr < lb ? '손해' : '본전') : '') + '</small></span><button class="btn" data-act="sell" data-g="' + g + '">팔기</button></div>'; }).join('') : '<div class="note">가진 물건이 없어요. 다른 나라의 특산물을 사 와서 비싸게 팔아 보세요!</div>';
   if (reg === 'kr') {
-    h += '<h4>🐴 말</h4>' + (p.horse ? '<div class="note">🐴 말을 타고 달려요! (땅에서 걷는 속도가 빨라져요)</div>' : '<div class="note">말을 사면 땅에서 훨씬 빨리 달려요. 150냥</div><button class="btn pri" data-act="horse"' + (p.coin < 150 ? ' disabled' : '') + '>🐴 말 사기 (150냥)</button>');
+    h += hrStableHtml(p);
     const needs = craftNeeds();
     h += '<h4>🏺 가문의 보물(가보) 만들기</h4><div class="note">재료 ' + needs.map(function (g) { return GOODS[g].ic + GOODS[g].n + (p.inv[g] ? '✅' : '❌'); }).join(' + ') + ' + 엽전 100 → 후손의 모든 능력치 +1 (시대마다 1개)</div><button class="btn pri" data-act="craft"' + (p.crafted ? ' disabled' : '') + '>' + (p.crafted ? '이번 시대 가보 완성 ✅' : '🏺 가보 만들기') + '</button>';
   }
@@ -239,7 +239,7 @@ function openMainMenu() {
   const T = S.view === 'teacher', three = !!window.__menu3d;
   const B = function (id, ic, t, sm) { return '<button class="btn big mnb" data-mn="' + id + '"><span class="mi">' + ic + '</span>' + t + (sm ? '<small>' + sm + '</small>' : '') + '</button>'; };
   showModal(card('☰ 메뉴', '지금 하던 게임은 자동으로 저장돼요',
-    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('guide', '🧭', '길 안내', '가까운 마을까지 자동으로') + (three ? B('ride', '🐴', window.__G3.G3.ride ? '말에서 내리기' : '말 타기', pl().horse ? '땅에서 훨씬 빨라요' : '마구간·들판에서 말을 구해요') : '') + B('emote', '😀', '표현하기', '이모티콘') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
+    '<div class="grid2 mnu">' + B('bag', '🎒', '가방') + B('quest', '📜', '의뢰') + B('map', '🗺️', '지도', '내 위치 보기') + B('chron', '🏯', '연대기') + B('guide', '🧭', '길 안내', '가까운 마을까지 자동으로') + B('hrs', '🐴', '말 도감', '야생마·명마·특수마 · 꾸미기') + (three ? B('ride', '🐴', window.__G3.G3.ride ? '말에서 내리기' : '말 타기', pl().horse ? '땅에서 훨씬 빨라요' : '마구간·들판에서 말을 구해요') : '') + B('emote', '😀', '표현하기', '이모티콘') + B('fuse', '🔧', '즉석 합성', '나뭇가지+돌·광석') +
     (three ? B('char', '🧑', '캐릭터 꾸미기', '이름·머리·피부색') : '') + B('set', '⚙️', '설정', '화질·난이도·조작') + B('help', '❓', '도움말', '조작법·게임 방법') + B('home', '🏠', '처음 화면으로', '저장·다시 시작') + '</div>' +
     '<div class="row"><button class="btn pri" data-act="close">▶ 게임으로 돌아가기</button></div>'));
 }
@@ -512,7 +512,10 @@ document.addEventListener('click', function (ev) {
     case 'buy': GSM.dispatch('BUY', { slot: p.id, good: el.dataset.g }); break;
     case 'sell': GSM.dispatch('SELL', { slot: p.id, good: el.dataset.g }); break;
     case 'craft': GSM.dispatch('CRAFT', { slot: p.id }); break;
-    case 'horse': if (GSM.dispatch('BUY_HORSE', { slot: p.id })) { UI.toast('🐴 말을 샀어요! 땅에서 빨리 달려요.'); } renderNode(); break;
+    case 'horse': case 'hbuy': if (hrBuy(p, el.dataset.h || 'b1')) { renderNode(); } break;
+    case 'hrs': openHorses(); break;
+    case 'hride': { const H = hrInit(p); hrEquip(p, H.cur === el.dataset.h ? null : el.dataset.h); GSM.saveNow(); openHorses(); break; }
+    case 'hsty': { hrInit(p).sty[el.dataset.k] = +el.dataset.i; GSM.saveNow(); openHorses(); break; }
     case 'gohome': homeEnter(); break;
     case 'skill': skPick(p, el.dataset.s); openGrowth(); break;
     case 'gtab': openGrowth(el.dataset.t); break;

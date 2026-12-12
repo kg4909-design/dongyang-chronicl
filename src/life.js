@@ -117,7 +117,6 @@ function fishCatch(p, water) {
   if (first && (kinds === 6 || kinds === 12)) { r.title = kinds === 6 ? '낚시 새내기' : '강과 바다의 낚시왕'; p.titles.push({ era: S.era, name: r.title }); p.stats.jeong += 1; }
   if (first) p.deeds.push({ era: S.era, text: josaEul(f.n) + ' 처음 낚았어요' }); GSM.saveNow(); UI.emit('hud'); return r;
 }
-function buyHorse(p) { if (p.horse || p.coin < 150) return false; p.coin -= 150; p.horse = true; p.deeds.push({ era: S.era, text: '말을 샀어요' }); GSM.saveNow(); UI.emit('hud'); return true; }
 
 /* ---------- 축제 줍기 · 탐험 칭호 ---------- */
 function festPick(p, id) {

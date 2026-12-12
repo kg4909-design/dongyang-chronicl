@@ -216,7 +216,7 @@ function stepPlayer(p, dt) {
   const mag = Math.hypot(vx, vy);
   if (mag > 0.01) {
     if (mag > 1) { vx /= mag; vy /= mag; }
-    const sp = (isLand(p.x, p.y) ? (p.horse ? 285 : 190) : 200) * GSM.buffs().speed * (p.cb && p.cb.guard ? 0.45 : 1) * (p.cb && p.cb.atkT > 0 ? 0.65 : 1); const stepLen = Math.min(sp * dt, 40);
+    const sp = (isLand(p.x, p.y) ? (p.horse ? hrSpeed(p) : 190) : 200) * GSM.buffs().speed * (p.cb && p.cb.guard ? 0.45 : 1) * (p.cb && p.cb.atkT > 0 ? 0.65 : 1); const stepLen = Math.min(sp * dt, 40);
     const ox = p.x, oy = p.y, nx = clamp(p.x + vx * stepLen, 10, W - 10), ny = clamp(p.y + vy * stepLen, 10, H - 10);
     if (walkable(nx, p.y)) p.x = nx; if (walkable(p.x, ny)) p.y = ny;
     const real = Math.hypot(p.x - ox, p.y - oy); p.moving = real > 0.01; p.moved += real;
@@ -312,7 +312,7 @@ function update(dt) {
     stepPlayer(p, dt); fogReveal(p);
     if (p.speech && S.t > p.spUntil) p.speech = '';
   });
-  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); combatUpdate(dt); zeldaUpdate(dt); fieldUpdate(dt); bldUpdate(dt); dropUpdate(dt);
+  crisisUpdate(dt); coopUpdate(dt); exploreUpdate(dt); lifeUpdate(dt); hrUpdate(dt); combatUpdate(dt); zeldaUpdate(dt); fieldUpdate(dt); bldUpdate(dt); dropUpdate(dt);
   // 시세 변동(20초마다)
   if (((S.t / 20) | 0) !== (((S.t - dt) / 20) | 0)) { Object.keys(S.mul).forEach(function (k) { S.mul[k] = clamp(S.mul[k] + rnd(-0.07, 0.07), 0.88, 1.12); }); UI.emit('market'); }
   if (((S.t / 2.5) | 0) !== (((S.t - dt) / 2.5) | 0)) groupsTick();
@@ -388,7 +388,7 @@ function drawPlayer(p, t) {
     if (p.moving) { ctx.fillStyle = 'rgba(255,255,255,.75)'; const o = ((t * 6) | 0) % 3; ctx.fillRect(x - p.face * 36 - 6 + o * 4, y - 2, 8, 2); ctx.fillRect(x - p.face * 46 + o * 3, y + 4, 6, 2); }
     return;
   }
-  if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(pSpr(p, dir, 0), x - 16, y - 66, 32, 48); return; }
+  if (p.horse) { hrDrawRider(p, t, x, y, dir); return; }
   if (combatDrawPlayer(p, t, x, y, dir, fr)) return;
   shadow(x, y + 1, 12, 5); if (NA.ready) naRing(x, y, p.color);
   ctx.drawImage(pSpr(p, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
@@ -427,7 +427,7 @@ function render(t) {
   // 세워진 것 + 사람을 y 순서로
   const items = [];
   for (let i = 0; i < WOBJ.length; i++) { const o = WOBJ[i]; if (o.x > x0 - 160 && o.x < x1 + 160 && o.y > y0 - 40 && o.y < y1 + 200) items.push(o); }
-  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1); fieldItems(items, x0, y0, x1, y1); bldItems(items, x0, y0, x1, y1); dropItems(items, x0, y0, x1, y1);
+  exploreItems(items, x0, y0, x1, y1); lifeItems(items, x0, y0, x1, y1); combatItems(items, x0, y0, x1, y1); zeldaItems(items, x0, y0, x1, y1); fieldItems(items, x0, y0, x1, y1); bldItems(items, x0, y0, x1, y1); hrItems(items, x0, y0, x1, y1); dropItems(items, x0, y0, x1, y1);
   S.players.forEach(function (p) { if (p.x > x0 - 60 && p.x < x1 + 60 && p.y > y0 - 60 && p.y < y1 + 90) items.push({ k: 'p', p: p, y: p.y + 1 }); });
   items.sort(function (a, b) { return a.y - b.y; });
   items.forEach(function (o) { if (o.k === 'p') drawPlayer(o.p, t); else drawObj(o, t); });

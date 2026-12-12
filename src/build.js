@@ -185,7 +185,7 @@ function bldEvent(dt, p, b) {
     else if (era === 1 && ev.wave >= BWAVES && !alive.length) return;   /* 적을 다 막아도 시간이 찰 때까지 버텨요 */
     if (alive.length) return;
     if (ev.wave < BWAVES) { ev.st = 'prep'; ev.t = BPREP; UI.toast('🛠 ' + ev.wave + '번째 파도를 막았어요! 정비 시간 ' + BPREP + '초 — 무너진 곳을 🔨 고치고 더 지어요'); return; }
-    b.n++; ev.st = 'idle'; ev.cd = 160; const cmdK = ev.cmdKill, coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils')) * (cmdK ? 1.5 : 1)), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl * (cmdK ? 1.5 : 1)); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
+    b.n++; ev.st = 'idle'; ev.cd = 160; const cmdK = ev.cmdKill; if (cmdK && S.era === 3) hrInit(p).mong = 1; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils')) * (cmdK ? 1.5 : 1)), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl * (cmdK ? 1.5 : 1)); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
     showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + (cmdK ? (I.cmdText ? I.cmdText + '<br>' : '👑 ' + I.cmd + '을(를) 물리쳐서 군대가 물러났어요!<br>') : '') + (S.era === 4 && ev.cut ? I.helpText + '<br>' : '') + '3번의 파도를 모두 버텨 냈어요.<br><br>' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>'));
   }
 }
