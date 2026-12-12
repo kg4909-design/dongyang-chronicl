@@ -44,7 +44,7 @@ function cbOf(p) {
   if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; if (q.stk != null) p.cb.stick = q.stk; if (q.fz) p.cb.fz = q.fz; }
   if (p.cb.hp < 0) p.cb.hp = pHpMax(p); return p.cb;
 }
-function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
+function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)) + lvHeart(p); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
 
 /* ---------- 그림 ---------- */
 const FSPR = {};
@@ -358,9 +358,9 @@ function drawCombatScreen() {
   const p = human(), c = p.cb; if (c && c.stunT > 0) { ctx.fillStyle = 'rgba(10,10,30,.45)'; ctx.fillRect(0, 0, vw, vh); ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('😵 기절했어요… 마을에서 깨어나요', vw / 2, vh / 2); }
 }
 function heartsHtml(p) { const c = cbOf(p), mx = pHpMax(p); let s = ''; for (let i = 0; i < mx; i++) s += i < c.hp ? '❤️' : '🖤'; return '<div class="hp" id="hpRow">' + s + '</div>'; }
-function rewardFoe(p, kind) { const T0 = FTYPE[kind]; if (!T0) return null; const c = GSM.gain(p, { coin: T0.coin }); p.foeN = (p.foeN || 0) + 1; return { coin: c, loot: T0.beast ? lootAdd(p, kind) : null }; }
+function rewardFoe(p, kind) { const T0 = FTYPE[kind]; if (!T0) return null; const c = GSM.gain(p, { coin: T0.coin }); p.foeN = (p.foeN || 0) + 1; xpGive(p, T0.beast ? XPV.beast : (XPV[kind] || XPV.foe)); return { coin: c, loot: T0.beast ? lootAdd(p, kind) : null }; }
 function rewardCamp(p) {
-  const r = { coin: GSM.gain(p, { coin: 35 }), title: null }; p.camps = (p.camps || 0) + 1; const T3 = [[1, '야영지 정리꾼'], [5, '변경의 파수꾼'], [12, '이름난 용사']];
+  const r = { coin: GSM.gain(p, { coin: 35 }), title: null }; p.camps = (p.camps || 0) + 1; xpGive(p, XPV.camp); const T3 = [[1, '야영지 정리꾼'], [5, '변경의 파수꾼'], [12, '이름난 용사']];
   T3.forEach(function (t) { if (p.camps === t[0]) { r.title = t[1]; p.titles.push({ era: S.era, name: t[1] }); p.stats.mu += 1; p.deeds.push({ era: S.era, text: '「' + t[1] + '」이(가) 됐어요 (야영지 ' + p.camps + '곳 정리)' }); GSM.logAdd(p.fam + '가문이 야영지 ' + p.camps + '곳을 정리했어요'); } });
   GSM.saveNow(); UI.emit('hud'); return r;
 }

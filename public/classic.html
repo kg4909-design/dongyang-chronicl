@@ -191,6 +191,7 @@ body.simmin #hudL{top:60px}
 .mnu .mnb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:78px;font-size:17px}.mnu .mi{font-size:28px;line-height:1}.mnu small{font-size:12px;font-weight:600;opacity:.75}
 .seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.seg .btn{flex:1 1 70px;min-height:46px;font-size:15px}
 .hl{margin:4px 0 8px;padding-left:20px;line-height:1.55;font-size:14.5px}.note.bad{background:#ffe3e0;border-color:#c0392b}
+.lvbar{margin:1px 0 3px}.lvbar .xpb{display:block;height:5px;background:#e7d5ad;border:1px solid #b99a5a;border-radius:4px;overflow:hidden}.lvbar .xpb i{display:block;height:100%;background:linear-gradient(#7fd6ff,#2e9bd8);transition:width .4s}.spt{font-style:normal;font-weight:700;color:#c26a00}
 
 </style>
 </head>
@@ -1209,7 +1210,7 @@ function newPlayer(i) {
   return { id: i, fam: f.name, color: f.color, job: f.job, gen: 1, stats: st, coin: 100, inv: {}, x: 0, y: 0, dest: null, arrive: null, moving: false, boat: false, face: 1, joy: null,
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
-    found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
+    lv: 1, xp: 0, sp: 0, found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
     camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
 }
 const S = {
@@ -1342,13 +1343,13 @@ function questDone(p, qid, first) {
   const q = questById(qid); if (!q || p.quests.indexOf(qid) < 0) return;
   p.quests.splice(p.quests.indexOf(qid), 1); p.done.push(qid);
   const r = Object.assign({}, q.r); if (!first) { r.coin = Math.round(r.coin * 0.5); r.amt = 0; }
-  const c = GSM.gain(p, r); p.deeds.push({ era: S.era, text: q.title }); if (p.tut < 4) p.tut = 4;
+  const c = GSM.gain(p, r); xpGive(p, XPV.quest); p.deeds.push({ era: S.era, text: q.title }); if (p.tut < 4) p.tut = 4;
   GSM.logAdd(p.fam + '가문이 의뢰를 마쳤어요: ' + q.title); GSM.saveNow(); Net.send('quest_done', { slot: p.id, qid: qid }, true);
   UI.toast('의뢰 완료! 엽전 +' + c + (r.amt ? ' · ' + STATS[r.stat].n + ' +' + r.amt : '')); UI.emit('hud');
 }
 function trainDone(p, stat, key, first) {
   if (p.seen[key] === 'done') return; p.seen[key] = 'done';
-  const r = { coin: first ? 20 : 5, stat: stat, amt: first ? 1 : 0 }; const c = GSM.gain(p, r);
+  const r = { coin: first ? 20 : 5, stat: stat, amt: first ? 1 : 0 }; const c = GSM.gain(p, r); xpGive(p, XPV.train);
   if (p.tut < 3) p.tut = 3; UI.toast('단련 성공! ' + (first ? STATS[stat].n + ' +1 · ' : '') + '엽전 +' + c); UI.emit('hud');
 }
 
@@ -2191,7 +2192,7 @@ function cbOf(p) {
   if (!p.cb) p.cb = { hp: -1, atkT: 0, swing: 0, combo: 0, comboT: 0, rollT: 0, rollCd: 0, rx: 0, ry: 0, guard: false, guardT: 0, inv: 0, stunT: 0, lastHit: 0, fight: 0, aim: { x: 0, y: 1 }, down: 0, sta: 100, staLock: 0, staFlash: 0, ammo: 20, bowCd: 0, rush: 0, rushT: 0, jdCd: 0, appleCd: 0, menu: 0, kt: 0, kvx: 0, kvy: 0, ammoT: 0 }; if (p.cbs) { const q = p.cbs; if (q.wp) p.cb.wp = q.wp; if (q.wood != null) p.cb.wood = q.wood; if (q.dish) p.cb.dish = q.dish; if (q.ammo != null) p.cb.ammo = q.ammo; if (q.wl) p.cb.wl = q.wl; if (q.stk != null) p.cb.stick = q.stk; if (q.fz) p.cb.fz = q.fz; }
   if (p.cb.hp < 0) p.cb.hp = pHpMax(p); return p.cb;
 }
-function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
+function pHpMax(p) { return Math.min(8, 4 + Math.floor((p.stats.mu || 0) / 5)) + Math.min(2, Math.floor(((p.trialH || []).length) / 3)) + lvHeart(p); }   // 수수께끼 도전 3번마다 하트 +1(최대 +2)
 
 /* ---------- 그림 ---------- */
 const FSPR = {};
@@ -2505,9 +2506,9 @@ function drawCombatScreen() {
   const p = human(), c = p.cb; if (c && c.stunT > 0) { ctx.fillStyle = 'rgba(10,10,30,.45)'; ctx.fillRect(0, 0, vw, vh); ctx.fillStyle = '#fff'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('😵 기절했어요… 마을에서 깨어나요', vw / 2, vh / 2); }
 }
 function heartsHtml(p) { const c = cbOf(p), mx = pHpMax(p); let s = ''; for (let i = 0; i < mx; i++) s += i < c.hp ? '❤️' : '🖤'; return '<div class="hp" id="hpRow">' + s + '</div>'; }
-function rewardFoe(p, kind) { const T0 = FTYPE[kind]; if (!T0) return null; const c = GSM.gain(p, { coin: T0.coin }); p.foeN = (p.foeN || 0) + 1; return { coin: c, loot: T0.beast ? lootAdd(p, kind) : null }; }
+function rewardFoe(p, kind) { const T0 = FTYPE[kind]; if (!T0) return null; const c = GSM.gain(p, { coin: T0.coin }); p.foeN = (p.foeN || 0) + 1; xpGive(p, T0.beast ? XPV.beast : (XPV[kind] || XPV.foe)); return { coin: c, loot: T0.beast ? lootAdd(p, kind) : null }; }
 function rewardCamp(p) {
-  const r = { coin: GSM.gain(p, { coin: 35 }), title: null }; p.camps = (p.camps || 0) + 1; const T3 = [[1, '야영지 정리꾼'], [5, '변경의 파수꾼'], [12, '이름난 용사']];
+  const r = { coin: GSM.gain(p, { coin: 35 }), title: null }; p.camps = (p.camps || 0) + 1; xpGive(p, XPV.camp); const T3 = [[1, '야영지 정리꾼'], [5, '변경의 파수꾼'], [12, '이름난 용사']];
   T3.forEach(function (t) { if (p.camps === t[0]) { r.title = t[1]; p.titles.push({ era: S.era, name: t[1] }); p.stats.mu += 1; p.deeds.push({ era: S.era, text: '「' + t[1] + '」이(가) 됐어요 (야영지 ' + p.camps + '곳 정리)' }); GSM.logAdd(p.fam + '가문이 야영지 ' + p.camps + '곳을 정리했어요'); } });
   GSM.saveNow(); UI.emit('hud'); return r;
 }
@@ -2943,11 +2944,11 @@ function bldGather(p, c) {
   if (o.k === 'tree') {
     o.hits = (o.hits || 0) + 1; CB.fx.push({ k: 'dust', x: o.x, y: o.y - 6, t: 0 }); CB.shake = Math.max(CB.shake, 3);
     if (o.hits < 2) { fxNum(o.x, o.y - 50, '툭!', '#e8d9a8'); return true; }
-    o.hits = 0; o.cutT = S.t + 150; const n = (c.wp && c.wp.axe > 0) ? 3 : 2; bldGive(p, n, 0); fxNum(o.x, o.y - 56, '🪵 +' + n, '#ffe9a0'); UI.toast('🪵 나무를 베었어요 (목재 ' + bldWood(p) + ')'); return true;
+    o.hits = 0; o.cutT = S.t + 150; const n = (c.wp && c.wp.axe > 0) ? 3 : 2; bldGive(p, n, 0); xpGive(p, XPV.tree, 'tree', o.x, o.y - 76); fxNum(o.x, o.y - 56, '🪵 +' + n, '#ffe9a0'); UI.toast('🪵 나무를 베었어요 (목재 ' + bldWood(p) + ')'); return true;
   }
   if (o.stk === undefined || (o.stk <= 0 && S.t > o.stkT)) o.stk = 4;
   if (o.stk <= 0) { fxNum(o.x, o.y - 70, '돌이 다 떨어졌어요', '#ddd'); return true; }
-  o.stk--; if (o.stk <= 0) o.stkT = S.t + 120; bldGive(p, 0, 1); CB.fx.push({ k: 'dust', x: p.x + ax * 30, y: p.y + ay * 30, t: 0 }); fxNum(o.x, o.y - 70, '🪨 +1', '#e6e6e6'); UI.toast('🪨 돌을 캤어요 (돌 ' + bldStone(p) + ')'); return true;
+  o.stk--; if (o.stk <= 0) o.stkT = S.t + 120; bldGive(p, 0, 1); xpGive(p, XPV.stone); CB.fx.push({ k: 'dust', x: p.x + ax * 30, y: p.y + ay * 30, t: 0 }); fxNum(o.x, o.y - 70, '🪨 +1', '#e6e6e6'); UI.toast('🪨 돌을 캤어요 (돌 ' + bldStone(p) + ')'); return true;
 }
 
 /* ---------- 짓기 · 고치기 · 허물기 ---------- */
@@ -2975,10 +2976,10 @@ function bldTap(cx, cy) {
   if (BLD.tool === 'fix') {
     if (!part) { bldMsg('고칠 건물을 눌러요'); return; } const P = BPART[part.k]; if (part.hp >= P.hp) { bldMsg('멀쩡해요'); return; }
     const w = Math.ceil(P.wood / 2), s = Math.ceil(P.stone / 2); if (bldWood(p) < w || bldStone(p) < s) { bldMsg('수리 재료가 모자라요 (🪵' + w + (s ? ' 🪨' + s : '') + ')'); return; }
-    bldPay(p, w, s); part.hp = P.hp; bldBlk(part); fxNum((tx + 0.5) * TS, ty * TS, '🔨 수리!', '#9be37a'); return;
+    bldPay(p, w, s); xpGive(p, XPV.fix); part.hp = P.hp; bldBlk(part); fxNum((tx + 0.5) * TS, ty * TS, '🔨 수리!', '#9be37a'); return;
   }
   const k = BLD.sel, why = bldCheck(p, b, k, tx, ty); if (why) { bldMsg('🚫 ' + why); return; }
-  const P = BPART[k]; bldPay(p, P.wood, P.stone); const q = { k: k, tx: tx, ty: ty, hp: P.hp }; b.parts.push(q); bldBlk(q);
+  const P = BPART[k]; bldPay(p, P.wood, P.stone); b.xpd = b.xpd || {}; if (!b.xpd[ty * GW + tx]) { b.xpd[ty * GW + tx] = 1; xpGive(p, XPV.build * P.val); } /* 같은 칸은 한 번만(짓고 허물기 반복 방지) */ const q = { k: k, tx: tx, ty: ty, hp: P.hp }; b.parts.push(q); bldBlk(q);
   CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.8) * TS, t: 0 }); fxNum((tx + 0.5) * TS, ty * TS - 8, P.ic + ' 완성!', '#ffe9a0');
   if (k === 'banner') bldMsg('🚩 내 마을의 시작이에요! 이제 목책·성벽·망루·집을 지어 키워 봐요. 일정 시간이 지나면 적이 쳐들어와요.');
   bldRefresh();
@@ -3030,7 +3031,7 @@ function bldEvent(dt, p, b) {
   if (ev.st === 'war') {
     ev.t += dt; if (ev.t > 150) { CB.foes.forEach(function (f) { if (f.siege && !f.dead) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); } }); CB.foes = CB.foes.filter(function (f) { return !f.siege; }); } /* 안전장치: 150초가 지나면 남은 적은 물러나요 */ const alive = bldFoes(); let own = b.parts.some(function (q) { return q.k === 'banner' && q.hp > 0; });
     if (!own) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); b.lost++; ev.st = 'idle'; ev.cd = 150; showModal(card('🔥 본영이 무너졌어요', I.title, '<div class="say">적이 물러갔지만 건물이 무너졌어요. 괜찮아요, 역사 속에서도 사람들은 다시 일어섰어요! 🔨 수리 도구로 무너진 터를 고칠 수 있어요.</div><div class="row"><button class="btn pri" data-act="close">다시 일어서기</button></div>')); return; }
-    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = 30 * ev.lvl, wd = 2 + ev.lvl; p.coin += coin; bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
+    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = 30 * ev.lvl, wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
       showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>')); }
   }
 }
@@ -3098,6 +3099,39 @@ function bldMode(on) {
 (function () { const b = document.getElementById('bBuild'); if (b) b.addEventListener('click', function () { bldMode(!BLD.mode); }); })();
 setInterval(function () { if (BLD.mode && !M.open) bldRefresh(); }, 700);
 window.__BLD = { BLD: BLD, bld: bld, force: function () { BLD.ev.cd = 0; BLD.ev.t = 0; }, mode: bldMode, tap: bldTap, gather: bldGather, cam: cam, GW: GW, GH: GH, terr: terr, blk: blk, vwh: function () { return [vw, vh]; } };
+
+/* growth.js — 총 레벨·경험치 (Lv 1~20). 경험치는 xpGive(p, 양, 이유, x, y) 하나로만 올려요.
+   수치는 XPV(행동별 경험치)·lvNeed(필요 경험치) 표에서만 바꿔요. 저장: p.lv, p.xp, p.sp(스킬 포인트) */
+const LV_MAX = 20;
+const XPV = { foe: 7, archer: 8, brute: 16, beast: 9, elite: 30, camp: 30, tree: 3, stone: 2, build: 2, defend: 25, quest: 20, train: 10, fix: 1 };
+function lvNeed(lv) { return 24 + 16 * lv; }          /* Lv1→2: 40, Lv2→3: 56 ... */
+function lvOf(p) { return p.lv || 1; }
+function lvHeart(p) { return Math.floor((lvOf(p) - 1) / 6); }   /* Lv7·13·19에 하트 +1 */
+function xpGive(p, n, why, x, y) {
+  if (!p || !(n > 0) || S.view === 'teacher') return;
+  if (p.lv == null) { p.lv = 1; p.xp = 0; p.sp = 0; }
+  if (p.lv >= LV_MAX) return;
+  p.xp = (p.xp || 0) + n;
+  if (x != null) fxNum(x, y, '✨' + n, '#a8e6ff');
+  let up = 0;
+  while (p.lv < LV_MAX && p.xp >= lvNeed(p.lv)) { p.xp -= lvNeed(p.lv); p.lv++; up++; lvUp(p); }
+  if (p.lv >= LV_MAX) p.xp = 0;
+  UI.emit('hud'); if (up) GSM.saveNow();
+}
+function lvUp(p) {
+  if (p.lv % 3 === 0) p.sp = (p.sp || 0) + 1;
+  const c = cbOf(p); c.hp = pHpMax(p);
+  GSM.logAdd(p.fam + '가문이 Lv ' + p.lv + '이(가) 됐어요!');
+  if (p === human()) {
+    fxNum(p.x, p.y - 84, '⬆ Lv ' + p.lv + '!', '#ffe14a'); CB.shake = Math.max(CB.shake, 4); CB.fx.push({ k: 'boom', x: p.x, y: p.y - 10, t: 0 });
+    UI.toast('⬆️ 레벨 ' + p.lv + '!  체력이 가득 찼어요' + (p.lv % 3 === 0 ? ' · ⭐ 스킬 포인트 +1' : '') + (lvHeart(p) > lvHeart({ lv: p.lv - 1 }) ? ' · ❤️ 하트 +1' : ''));
+  }
+}
+function xpBarHtml(p) {
+  const lv = lvOf(p), mx = lv >= LV_MAX, pc = mx ? 100 : Math.min(100, Math.round((p.xp || 0) / lvNeed(lv) * 100));
+  return '<div class="lvbar" title="경험치 ' + (mx ? '최고 레벨' : (p.xp || 0) + ' / ' + lvNeed(lv)) + '"><span class="xpb"><i style="width:' + pc + '%"></i></span></div>';
+}
+window.__GROW = { xpGive: xpGive, lvNeed: lvNeed, XPV: XPV, LV_MAX: LV_MAX };
 
 /* ===================== UI ===================== */
 const $ = function (id) { return document.getElementById(id); };
@@ -3417,8 +3451,8 @@ function openEnding() {
 function locOf(p) { const n = nearNode(p, 210); return n ? n.n[S.era - 1] : (p.boat ? '바다 위 ⛵' : '들판'); }
 function updateHUD() {
   const p = human(), e = ERAS[S.era - 1];
-  $('hudL').innerHTML = '<div class="hl1"><b>' + p.fam + '가문</b> <span class="gen">' + p.gen + '대손 ' + JOBS[p.job].ic + '</span></div>' +
-    '<div class="era" style="background:' + e.color + '">' + e.short + ' · ' + e.name + '</div>' +
+  $('hudL').innerHTML = '<div class="hl1"><b>' + p.fam + '가문</b> <span class="gen">' + (p.gen > 1 ? p.gen + '대 ' : '') + 'Lv ' + lvOf(p) + ' ' + JOBS[p.job].ic + (p.sp > 0 ? ' <em class="spt">⭐' + p.sp + '</em>' : '') + '</span></div>' +
+    xpBarHtml(p) + '<div class="era" style="background:' + e.color + '">' + e.short + ' · ' + e.name + '</div>' +
     '<div class="sgrid">' + SKEYS.map(function (k) { return '<span title="' + STATS[k].n + '">' + STATS[k].ic + '<b>' + p.stats[k] + '</b></span>'; }).join('') + '</div>' + heartsHtml(p) + '<div class="coin">🪙 ' + p.coin + ' 엽전' + (p.horse ? ' 🐴' : '') + '</div><div class="clk" id="clk">' + clockText() + '</div>';
   const bf = GSM.buffs();
   $('party').innerHTML = S.players.map(function (q) {

@@ -19,7 +19,7 @@ function newPlayer(i) {
   return { id: i, fam: f.name, color: f.color, job: f.job, gen: 1, stats: st, coin: 100, inv: {}, x: 0, y: 0, dest: null, arrive: null, moving: false, boat: false, face: 1, joy: null,
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
-    found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
+    lv: 1, xp: 0, sp: 0, found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
     camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
 }
 const S = {
@@ -152,13 +152,13 @@ function questDone(p, qid, first) {
   const q = questById(qid); if (!q || p.quests.indexOf(qid) < 0) return;
   p.quests.splice(p.quests.indexOf(qid), 1); p.done.push(qid);
   const r = Object.assign({}, q.r); if (!first) { r.coin = Math.round(r.coin * 0.5); r.amt = 0; }
-  const c = GSM.gain(p, r); p.deeds.push({ era: S.era, text: q.title }); if (p.tut < 4) p.tut = 4;
+  const c = GSM.gain(p, r); xpGive(p, XPV.quest); p.deeds.push({ era: S.era, text: q.title }); if (p.tut < 4) p.tut = 4;
   GSM.logAdd(p.fam + '가문이 의뢰를 마쳤어요: ' + q.title); GSM.saveNow(); Net.send('quest_done', { slot: p.id, qid: qid }, true);
   UI.toast('의뢰 완료! 엽전 +' + c + (r.amt ? ' · ' + STATS[r.stat].n + ' +' + r.amt : '')); UI.emit('hud');
 }
 function trainDone(p, stat, key, first) {
   if (p.seen[key] === 'done') return; p.seen[key] = 'done';
-  const r = { coin: first ? 20 : 5, stat: stat, amt: first ? 1 : 0 }; const c = GSM.gain(p, r);
+  const r = { coin: first ? 20 : 5, stat: stat, amt: first ? 1 : 0 }; const c = GSM.gain(p, r); xpGive(p, XPV.train);
   if (p.tut < 3) p.tut = 3; UI.toast('단련 성공! ' + (first ? STATS[stat].n + ' +1 · ' : '') + '엽전 +' + c); UI.emit('hud');
 }
 

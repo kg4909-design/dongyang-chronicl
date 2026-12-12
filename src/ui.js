@@ -316,8 +316,8 @@ function openEnding() {
 function locOf(p) { const n = nearNode(p, 210); return n ? n.n[S.era - 1] : (p.boat ? '바다 위 ⛵' : '들판'); }
 function updateHUD() {
   const p = human(), e = ERAS[S.era - 1];
-  $('hudL').innerHTML = '<div class="hl1"><b>' + p.fam + '가문</b> <span class="gen">' + p.gen + '대손 ' + JOBS[p.job].ic + '</span></div>' +
-    '<div class="era" style="background:' + e.color + '">' + e.short + ' · ' + e.name + '</div>' +
+  $('hudL').innerHTML = '<div class="hl1"><b>' + p.fam + '가문</b> <span class="gen">' + (p.gen > 1 ? p.gen + '대 ' : '') + 'Lv ' + lvOf(p) + ' ' + JOBS[p.job].ic + (p.sp > 0 ? ' <em class="spt">⭐' + p.sp + '</em>' : '') + '</span></div>' +
+    xpBarHtml(p) + '<div class="era" style="background:' + e.color + '">' + e.short + ' · ' + e.name + '</div>' +
     '<div class="sgrid">' + SKEYS.map(function (k) { return '<span title="' + STATS[k].n + '">' + STATS[k].ic + '<b>' + p.stats[k] + '</b></span>'; }).join('') + '</div>' + heartsHtml(p) + '<div class="coin">🪙 ' + p.coin + ' 엽전' + (p.horse ? ' 🐴' : '') + '</div><div class="clk" id="clk">' + clockText() + '</div>';
   const bf = GSM.buffs();
   $('party').innerHTML = S.players.map(function (q) {
