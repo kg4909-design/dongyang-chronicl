@@ -152,13 +152,13 @@ function questDone(p, qid, first) {
   const q = questById(qid); if (!q || p.quests.indexOf(qid) < 0) return;
   p.quests.splice(p.quests.indexOf(qid), 1); p.done.push(qid);
   const r = Object.assign({}, q.r); if (!first) { r.coin = Math.round(r.coin * 0.5); r.amt = 0; }
-  const c = GSM.gain(p, r); xpGive(p, XPV.quest); p.deeds.push({ era: S.era, text: q.title }); if (p.tut < 4) p.tut = 4;
+  const c = GSM.gain(p, r); xpGive(p, XPV.quest); skQuizBonus(p); p.deeds.push({ era: S.era, text: q.title }); if (p.tut < 4) p.tut = 4;
   GSM.logAdd(p.fam + '가문이 의뢰를 마쳤어요: ' + q.title); GSM.saveNow(); Net.send('quest_done', { slot: p.id, qid: qid }, true);
   UI.toast('의뢰 완료! 엽전 +' + c + (r.amt ? ' · ' + STATS[r.stat].n + ' +' + r.amt : '')); UI.emit('hud');
 }
 function trainDone(p, stat, key, first) {
   if (p.seen[key] === 'done') return; p.seen[key] = 'done';
-  const r = { coin: first ? 20 : 5, stat: stat, amt: first ? 1 : 0 }; const c = GSM.gain(p, r); xpGive(p, XPV.train);
+  const r = { coin: first ? 20 : 5, stat: stat, amt: first ? 1 : 0 }; const c = GSM.gain(p, r); xpGive(p, XPV.train); skQuizBonus(p);
   if (p.tut < 3) p.tut = 3; UI.toast('단련 성공! ' + (first ? STATS[stat].n + ' +1 · ' : '') + '엽전 +' + c); UI.emit('hud');
 }
 
@@ -367,7 +367,7 @@ function spr(img, x, y, ox, oy) { ctx.drawImage(img, Math.round(x - ox * 2), Mat
 function shadow(x, y, rx, ry) { ctx.fillStyle = 'rgba(30,50,20,.26)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
 function drawObj(o, t) {
   switch (o.k) {
-    case 'tree': if (o.cutT > S.t) { shadow(o.x, o.y - 5, 10, 4); ctx.fillStyle = '#7a5226'; ctx.fillRect(o.x - 5, o.y - 12, 10, 8); ctx.fillStyle = '#c8924a'; ctx.fillRect(o.x - 5, o.y - 12, 10, 3); break; } shadow(o.x, o.y - 5, 15, 6); spr(SPR.tree[o.v], o.x, o.y - 6, 9, 23); break;
+    case 'tree': if (o.cutT > S.t) { shadow(o.x, o.y - 5, 10, 4); ctx.fillStyle = '#7a5226'; ctx.fillRect(o.x - 5, o.y - 12, 10, 8); ctx.fillStyle = '#c8924a'; ctx.fillRect(o.x - 5, o.y - 12, 10, 3); break; } shadow(o.x, o.y - 5, 15, 6); if (o.shk > S.t) { const sh = Math.sin((S.t - o.shk) * 60) * 3 * (o.shk - S.t) / 0.3; spr(SPR.tree[o.v], o.x + Math.round(sh), o.y - 6, 9, 23); } else spr(SPR.tree[o.v], o.x, o.y - 6, 9, 23); break;
     case 'mtn': shadow(o.x, o.y - 4, 44, 9); spr(SPR.mtn[o.v], o.x, o.y - 2, 25, 42); break;
     case 'baekdu': shadow(o.x, o.y - 2, 70, 10); spr(SPR.baekdu, o.x, o.y + 2, 42, 58); break;
     case 'gate': spr(SPR.gate, o.x, o.y + 6, 34, 46); break;

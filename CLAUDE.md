@@ -296,3 +296,12 @@
 - 시험: test/growth.py(레벨업·저장·상한), test/growth_b.py(실제 행동 경험치·건축 반복 방지).
 [Lessons Learned] 건축 경험치를 짓기마다 주면 "짓고 허물기" 반복으로 무한 획득 → 칸(타일)당 한 번만 b.xpd에 기록.
 [Lessons Learned] HUD 카드 높이를 키우면 짧은 가로 화면에서 아래 팝업과 겹친다 → 새 줄을 늘리지 말고 기존 줄에 합치기.
+
+## 캐릭터 성장 1b: 스킬 8종 + 재료 표시 (2026-12-12)
+- 스킬 표 `SK`(growth.js): 갈래마다 2택1, ⭐ 포인트를 쏟으면 최대 3단계(SK_MAX). p.skills={id:단계}. 성장 창은 왼쪽 위 HUD(레벨)를 눌러 연다(openGrowth).
+- 효과 연결 위치: riposte(cbRoll→cbAttack dmg), tower(bldUpdate 사거리), quiz(questDone·trainDone→skQuizBonus), thrift/sturdy/fixer(bldCost·bldHpNew·bldMax·수리비), haul(bldGather), spoils(침입 승리 엽전).
+- 건물 HP는 칸마다 q.mx(최대치)를 저장한다. P.hp를 직접 쓰지 말고 bldMax(q)를 쓴다.
+- 목재·돌은 HUD 엽전 줄(🪵🪨)과 가방 「건축 재료」에 보인다(예전엔 건축 막대에서만 보여서 "목재가 안 생긴다"로 오해됨). 나무는 맞으면 흔들리고 잎 조각이 튄다.
+- 시험: test/skills.py(수치 검증), test/chop2d.py(탭 이동 후 공격 버튼으로 벌목).
+[Lessons Learned] 재료를 한 곳(건축 막대)에서만 보여 주면 얻어도 "안 생겼다"고 느낀다 → 얻는 값은 항상 HUD·가방에 같이 표시.
+[Lessons Learned] 건물 최대 체력이 스킬로 달라지면 기준 상수(P.hp)로 비율·수리를 계산하면 어긋난다 → 칸별 최대치를 저장.

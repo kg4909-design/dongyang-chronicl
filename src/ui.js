@@ -138,6 +138,7 @@ function openBag() {
   const p = pl(); const gs = Object.keys(p.inv);
   let b = '<div class="chips">' + statsLine(p) + '</div><div class="rw">엽전 <b>' + p.coin + '</b> · 직업 ' + JOBS[p.job].ic + JOBS[p.job].n + ' · ' + p.gen + '대손</div>';
   b += '<h4>🎒 짐 (' + invCount(p) + '/' + CARRY + ')</h4>' + (gs.length ? '<div class="chips">' + gs.map(function (g) { return '<span class="chip">' + GOODS[g].ic + GOODS[g].n + ' ×' + p.inv[g] + '</span>'; }).join('') + '</div>' : '<div class="note">비어 있어요.</div>');
+  b += '<h4>🏗️ 건축 재료</h4><div class="chips"><span class="chip">🪵 목재 ×' + bldWood(p) + '</span><span class="chip">🪨 돌 ×' + bldStone(p) + '</span></div><div class="note">나무는 두 번 베면 목재, 산 가까이서 공격하면 돌이 나와요. 🏗️건축에서 써요.</div>';
   b += '<h4>🧺 채집품</h4><div class="chips">' + Object.keys(GKIND).map(function (k) { return '<span class="chip">' + GKIND[k].ic + GKIND[k].n + ' ×' + (p.gather[k] || 0) + '</span>'; }).join('') + '</div>';
   b += '<h4>🐾 사냥 전리품</h4><div class="chips"><span class="chip">🟫 가죽 ×' + ((p.loot || {}).hide || 0) + '</span><span class="chip">🥩 고기 ×' + ((p.loot || {}).meat || 0) + '</span></div><div class="note">떠돌이 상인(💰 수레)에게 팔 수 있어요.</div>';
   const rl = [1, 2, 3, 4].map(function (e) { return RELICS[e].map(function (r, i) { return p.relics.indexOf(e + ':' + i) >= 0 ? '<span class="chip gold">' + r.ic + ' ' + esc(r.n) + '</span>' : '<span class="chip">❔</span>'; }).join(''); });
@@ -318,7 +319,7 @@ function updateHUD() {
   const p = human(), e = ERAS[S.era - 1];
   $('hudL').innerHTML = '<div class="hl1"><b>' + p.fam + '가문</b> <span class="gen">' + (p.gen > 1 ? p.gen + '대 ' : '') + 'Lv ' + lvOf(p) + ' ' + JOBS[p.job].ic + (p.sp > 0 ? ' <em class="spt">⭐' + p.sp + '</em>' : '') + '</span></div>' +
     xpBarHtml(p) + '<div class="era" style="background:' + e.color + '">' + e.short + ' · ' + e.name + '</div>' +
-    '<div class="sgrid">' + SKEYS.map(function (k) { return '<span title="' + STATS[k].n + '">' + STATS[k].ic + '<b>' + p.stats[k] + '</b></span>'; }).join('') + '</div>' + heartsHtml(p) + '<div class="coin">🪙 ' + p.coin + ' 엽전' + (p.horse ? ' 🐴' : '') + '</div><div class="clk" id="clk">' + clockText() + '</div>';
+    '<div class="sgrid">' + SKEYS.map(function (k) { return '<span title="' + STATS[k].n + '">' + STATS[k].ic + '<b>' + p.stats[k] + '</b></span>'; }).join('') + '</div>' + heartsHtml(p) + '<div class="coin">🪙 ' + p.coin + ' · 🪵' + bldWood(p) + ' 🪨' + bldStone(p) + (p.horse ? ' 🐴' : '') + '</div><div class="clk" id="clk">' + clockText() + '</div>';
   const bf = GSM.buffs();
   $('party').innerHTML = S.players.map(function (q) {
     return '<div class="prow' + (q.id === humanSlot() ? ' me' : '') + '"><i style="background:' + q.color + '"></i><span class="pn">' + q.fam + ' ' + JOBS[q.job].ic + '</span><span class="pl">' + esc(locOf(q)) + '</span></div>';
@@ -513,6 +514,7 @@ document.addEventListener('click', function (ev) {
     case 'craft': GSM.dispatch('CRAFT', { slot: p.id }); break;
     case 'horse': if (GSM.dispatch('BUY_HORSE', { slot: p.id })) { UI.toast('🐴 말을 샀어요! 땅에서 빨리 달려요.'); } renderNode(); break;
     case 'gohome': homeEnter(); break;
+    case 'skill': skPick(p, el.dataset.s); openGrowth(); break;
     case 'msell': { const r = GSM.dispatch('FSELL', { slot: p.id }); UI.toast(r && r.coin ? '💰 엽전 +' + r.coin : '팔 물건이 없어요.'); openMerchant(); break; }
     case 'mbuy': { const r = GSM.dispatch('FBUY', { slot: p.id, what: el.dataset.w }); UI.toast(r && r.ok ? '샀어요!' : r && r.need ? '엽전이 모자라요 (' + r.need + ' 필요)' : '이미 가득해요.'); openMerchant(); break; }
     case 'rescue': GSM.dispatch('RESCUE', { slot: p.id }); closeModal(true); UI.toast('가까운 마을로 왔어요!'); break;

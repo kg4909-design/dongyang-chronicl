@@ -170,7 +170,8 @@ function cbAttack(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.atkT > 0 || c.guard || M.open || HM.open) return; c.menu = 0;
   c.combo = c.comboT > 0 ? c.combo + 1 : 1; if (c.combo > 3) c.combo = 1; c.comboT = 0.7; c.atkT = c.combo === 3 ? 0.42 : 0.3; c.swing = c.atkT; c.fight = 7;
   const mu = p.stats.mu || 0, wk = wpPick(c, false); c.wuse = wk; const dmg0 = 1 + (mu >= 8 ? 1 : 0) + (c.combo === 3 ? 1 : 0), dmg = wk ? dmg0 + (wk === 'sword' ? 0.5 * (wlOf(c).sword || 0) : 0) + (wk === 'stick' ? 0.3 + (c.fz && FUZ[c.fz] ? FUZ[c.fz].atk : 0) : 0) : Math.max(0.5, dmg0 * 0.5), range = c.combo === 3 ? 84 : 70, half = c.combo === 3 ? 1.35 : 1.05;
-  c.pend = { t: 0.1, dmg: dmg, range: range, half: half, c3: c.combo === 3, wk: wk };
+  let rip = 0; if (c.ripT > S.t && skLv(p, 'riposte') > 0) { rip = skLv(p, 'riposte'); c.ripT = 0; fxNum(p.x, p.y - 70, '🌀 반격!', '#9be3ff'); }
+  c.pend = { t: 0.1, dmg: dmg + rip, range: range, half: half, c3: c.combo === 3, wk: wk };
   zeldaRush(p, c);
 }
 function cbDoSwing(p, c) {
@@ -189,7 +190,7 @@ function cbDoSwing(p, c) {
 function cbRoll(p) {
   const c = cbOf(p); if (p.boat || c.stunT > 0 || c.rollT > 0 || c.rollCd > 0 || M.open || HM.open) return;
   if (c.staLock > 0 || c.sta < 25) { zeldaStaFail(p, c); return; } c.sta -= 25; if (c.sta <= 0.5) { c.sta = 0; c.staLock = 2; } c.menu = 0;
-  c.rollT = 0.34; c.rollCd = 0.55; c.inv = Math.max(c.inv, 0.32); c.rx = c.aim.x; c.ry = c.aim.y; c.guard = false; c.fight = 7; c.atkT = 0; c.pend = null;
+  c.rollT = 0.34; c.rollCd = 0.55; c.ripT = S.t + 1.6; c.inv = Math.max(c.inv, 0.32); c.rx = c.aim.x; c.ry = c.aim.y; c.guard = false; c.fight = 7; c.atkT = 0; c.pend = null;
   CB.fx.push({ k: 'dust', x: p.x, y: p.y, t: 0 });
 }
 function cbGuard(p, on) { const c = cbOf(p); if (on && (p.boat || c.stunT > 0 || c.rollT > 0 || M.open || HM.open)) return; if (on && (c.staLock > 0 || c.sta <= 0)) { zeldaStaFail(p, c); return; } if (on) c.menu = 0; if (on && !c.guard) c.guardT = 0; c.guard = on; if (on) c.fight = 7; }

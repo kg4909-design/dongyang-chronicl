@@ -41,16 +41,19 @@ function bldGather(p, c) {
   }
   if (!best) return false; const o = best;
   if (o.k === 'tree') {
-    o.hits = (o.hits || 0) + 1; CB.fx.push({ k: 'dust', x: o.x, y: o.y - 6, t: 0 }); CB.shake = Math.max(CB.shake, 3);
+    o.hits = (o.hits || 0) + 1; o.shk = S.t + 0.3; CB.fx.push({ k: 'dust', x: o.x, y: o.y - 6, t: 0 }); CB.fx.push({ k: 'dust', x: o.x - 10, y: o.y - 30, t: 0 }); CB.fx.push({ k: 'dust', x: o.x + 10, y: o.y - 36, t: 0 }); CB.shake = Math.max(CB.shake, 3);
     if (o.hits < 2) { fxNum(o.x, o.y - 50, '툭!', '#e8d9a8'); return true; }
-    o.hits = 0; o.cutT = S.t + 150; const n = (c.wp && c.wp.axe > 0) ? 3 : 2; bldGive(p, n, 0); xpGive(p, XPV.tree, 'tree', o.x, o.y - 76); fxNum(o.x, o.y - 56, '🪵 +' + n, '#ffe9a0'); UI.toast('🪵 나무를 베었어요 (목재 ' + bldWood(p) + ')'); return true;
+    o.hits = 0; o.cutT = S.t + 150; const n = ((c.wp && c.wp.axe > 0) ? 3 : 2) + skLv(p, 'haul'); bldGive(p, n, 0); xpGive(p, XPV.tree, 'tree', o.x, o.y - 76); fxNum(o.x, o.y - 56, '🪵 +' + n, '#ffe9a0'); UI.toast('🪵 나무를 베었어요 (목재 ' + bldWood(p) + ')'); return true;
   }
   if (o.stk === undefined || (o.stk <= 0 && S.t > o.stkT)) o.stk = 4;
   if (o.stk <= 0) { fxNum(o.x, o.y - 70, '돌이 다 떨어졌어요', '#ddd'); return true; }
-  o.stk--; if (o.stk <= 0) o.stkT = S.t + 120; bldGive(p, 0, 1); xpGive(p, XPV.stone); CB.fx.push({ k: 'dust', x: p.x + ax * 30, y: p.y + ay * 30, t: 0 }); fxNum(o.x, o.y - 70, '🪨 +1', '#e6e6e6'); UI.toast('🪨 돌을 캤어요 (돌 ' + bldStone(p) + ')'); return true;
+  o.stk--; if (o.stk <= 0) o.stkT = S.t + 120; const sn = 1 + skLv(p, 'haul'); bldGive(p, 0, sn); xpGive(p, XPV.stone); CB.fx.push({ k: 'dust', x: p.x + ax * 30, y: p.y + ay * 30, t: 0 }); fxNum(o.x, o.y - 70, '🪨 +' + sn, '#e6e6e6'); UI.toast('🪨 돌을 캤어요 (돌 ' + bldStone(p) + ')'); return true;
 }
 
 /* ---------- 짓기 · 고치기 · 허물기 ---------- */
+function bldCost(p, k) { const P = BPART[k], m = Math.max(0.4, 1 - 0.12 * skLv(p, 'thrift')); return { w: Math.max(P.wood ? 1 : 0, Math.round(P.wood * m)), s: P.stone ? Math.max(1, Math.round(P.stone * m)) : 0 }; }
+function bldHpNew(p, k) { return Math.round(BPART[k].hp * (1 + 0.2 * skLv(p, 'sturdy'))); }
+function bldMax(q) { return q.mx || BPART[q.k].hp; }
 function bldCheck(p, b, k, tx, ty) {
   if (tx < 1 || ty < 1 || tx >= GW - 1 || ty >= GH - 1) return '여기엔 지을 수 없어요';
   const id = ty * GW + tx, t = terr[id]; if (t !== T.GRASS && t !== T.SAND && t !== T.ROAD) return '물가·산·다리 위에는 지을 수 없어요';
@@ -61,7 +64,7 @@ function bldCheck(p, b, k, tx, ty) {
   const P = BPART[k]; if (P.one && b.parts.some(function (q) { return q.k === k; })) return '본영 깃발은 하나만 세울 수 있어요';
   if (k !== 'banner' && !b.parts.some(function (q) { return q.k === 'banner'; })) return '먼저 🚩 본영 깃발부터 세워요';
   if (b.parts.length >= 140) return '더 지을 수 없어요 (최대 140칸)';
-  if (bldWood(p) < P.wood || bldStone(p) < P.stone) return '재료가 모자라요 (🪵' + P.wood + (P.stone ? ' 🪨' + P.stone : '') + ')';
+  const CO = bldCost(p, k); if (bldWood(p) < CO.w || bldStone(p) < CO.s) return '재료가 모자라요 (🪵' + CO.w + (CO.s ? ' 🪨' + CO.s : '') + ')';
   return '';
 }
 function bldTap(cx, cy) {
@@ -73,12 +76,12 @@ function bldTap(cx, cy) {
     b.parts.splice(b.parts.indexOf(part), 1); blk[ty * GW + tx] = 0; if (rf) { bldGive(p, Math.floor(P.wood / 2), Math.floor(P.stone / 2)); bldMsg('🔨 허물었어요 (재료 절반 돌려받음)'); } else bldMsg('무너진 터를 치웠어요'); CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.7) * TS, t: 0 }); return;
   }
   if (BLD.tool === 'fix') {
-    if (!part) { bldMsg('고칠 건물을 눌러요'); return; } const P = BPART[part.k]; if (part.hp >= P.hp) { bldMsg('멀쩡해요'); return; }
-    const w = Math.ceil(P.wood / 2), s = Math.ceil(P.stone / 2); if (bldWood(p) < w || bldStone(p) < s) { bldMsg('수리 재료가 모자라요 (🪵' + w + (s ? ' 🪨' + s : '') + ')'); return; }
-    bldPay(p, w, s); xpGive(p, XPV.fix); part.hp = P.hp; bldBlk(part); fxNum((tx + 0.5) * TS, ty * TS, '🔨 수리!', '#9be37a'); return;
+    if (!part) { bldMsg('고칠 건물을 눌러요'); return; } const P = BPART[part.k]; if (part.hp >= bldMax(part)) { bldMsg('멀쩡해요'); return; }
+    const fm = Math.max(0.1, 1 - 0.3 * skLv(p, 'fixer')), w = Math.ceil(P.wood / 2 * fm), s = Math.ceil(P.stone / 2 * fm); if (bldWood(p) < w || bldStone(p) < s) { bldMsg('수리 재료가 모자라요 (🪵' + w + (s ? ' 🪨' + s : '') + ')'); return; }
+    bldPay(p, w, s); xpGive(p, XPV.fix); part.hp = bldMax(part); bldBlk(part); fxNum((tx + 0.5) * TS, ty * TS, '🔨 수리!', '#9be37a'); return;
   }
   const k = BLD.sel, why = bldCheck(p, b, k, tx, ty); if (why) { bldMsg('🚫 ' + why); return; }
-  const P = BPART[k]; bldPay(p, P.wood, P.stone); b.xpd = b.xpd || {}; if (!b.xpd[ty * GW + tx]) { b.xpd[ty * GW + tx] = 1; xpGive(p, XPV.build * P.val); } /* 같은 칸은 한 번만(짓고 허물기 반복 방지) */ const q = { k: k, tx: tx, ty: ty, hp: P.hp }; b.parts.push(q); bldBlk(q);
+  const P = BPART[k], CO = bldCost(p, k); bldPay(p, CO.w, CO.s); b.xpd = b.xpd || {}; if (!b.xpd[ty * GW + tx]) { b.xpd[ty * GW + tx] = 1; xpGive(p, XPV.build * P.val); } /* 같은 칸은 한 번만(짓고 허물기 반복 방지) */ const q = { k: k, tx: tx, ty: ty, hp: bldHpNew(p, k), mx: bldHpNew(p, k) }; b.parts.push(q); bldBlk(q);
   CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.8) * TS, t: 0 }); fxNum((tx + 0.5) * TS, ty * TS - 8, P.ic + ' 완성!', '#ffe9a0');
   if (k === 'banner') bldMsg('🚩 내 마을의 시작이에요! 이제 목책·성벽·망루·집을 지어 키워 봐요. 일정 시간이 지나면 적이 쳐들어와요.');
   bldRefresh();
@@ -130,7 +133,7 @@ function bldEvent(dt, p, b) {
   if (ev.st === 'war') {
     ev.t += dt; if (ev.t > 150) { CB.foes.forEach(function (f) { if (f.siege && !f.dead) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); } }); CB.foes = CB.foes.filter(function (f) { return !f.siege; }); } /* 안전장치: 150초가 지나면 남은 적은 물러나요 */ const alive = bldFoes(); let own = b.parts.some(function (q) { return q.k === 'banner' && q.hp > 0; });
     if (!own) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); b.lost++; ev.st = 'idle'; ev.cd = 150; showModal(card('🔥 본영이 무너졌어요', I.title, '<div class="say">적이 물러갔지만 건물이 무너졌어요. 괜찮아요, 역사 속에서도 사람들은 다시 일어섰어요! 🔨 수리 도구로 무너진 터를 고칠 수 있어요.</div><div class="row"><button class="btn pri" data-act="close">다시 일어서기</button></div>')); return; }
-    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = 30 * ev.lvl, wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
+    if (!alive.length) { b.n++; ev.st = 'idle'; ev.cd = 160; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils'))), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl); bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
       showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>')); }
   }
 }
@@ -141,7 +144,7 @@ function bldUpdate(dt) {
   BLD.fx = BLD.fx.filter(function (f) { f.t += dt; return f.t < 0.18; });
   BLD.shotT -= dt; if (BLD.shotT <= 0) {   /* 망루가 가까운 침입군을 쏴요 */
     BLD.shotT = 1.4; const foes = bldFoes();
-    if (foes.length) b.parts.forEach(function (q) { if (q.k !== 'tower' || q.hp <= 0) return; const qx = (q.tx + 0.5) * TS, qy = (q.ty + 0.5) * TS; let bf = null, bd = 270; foes.forEach(function (f) { const d = Math.hypot(f.x - qx, f.y - qy); if (d < bd) { bd = d; bf = f; } });
+    if (foes.length) b.parts.forEach(function (q) { if (q.k !== 'tower' || q.hp <= 0) return; const qx = (q.tx + 0.5) * TS, qy = (q.ty + 0.5) * TS; let bf = null, bd = 270 + skLv(p, 'tower') * 40; foes.forEach(function (f) { const d = Math.hypot(f.x - qx, f.y - qy); if (d < bd) { bd = d; bf = f; } });
       if (bf) { bf.hp -= 1; bf.flash = 0.18; bf.wob = 0.25; BLD.fx.push({ x1: qx, y1: qy - 34, x2: bf.x, y2: bf.y - 18, t: 0, c: '#fff3c0' }); fxNum(bf.x, bf.y - 40, '🗼1', '#fff3c0'); if (bf.hp <= 0 && !bf.dead) cbFoeDown(p, bf); } });
   }
   bldEvent(dt, p, b);
@@ -149,7 +152,7 @@ function bldUpdate(dt) {
 
 /* ---------- 그리기 ---------- */
 function bldDrawPart(q, t) {
-  const P = BPART[q.k], x = q.tx * TS, y = (q.ty + 1) * TS, R = function (c, a, b2, w, h) { ctx.fillStyle = c; ctx.fillRect(x + a, y + b2, w, h); }, hurt = q.hp < P.hp * 0.5;
+  const P = BPART[q.k], x = q.tx * TS, y = (q.ty + 1) * TS, R = function (c, a, b2, w, h) { ctx.fillStyle = c; ctx.fillRect(x + a, y + b2, w, h); }, hurt = q.hp < bldMax(q) * 0.5;
   if (q.hp <= 0) { R('rgba(30,30,20,.22)', 2, -6, 28, 6); R('#8a7a62', 4, -8, 8, 6); R('#6e6250', 14, -6, 9, 5); R('#9a8a70', 22, -9, 6, 6); R('#5a3f22', 8, -3, 14, 3); return; }
   ctx.fillStyle = 'rgba(30,50,20,.24)'; ctx.beginPath(); ctx.ellipse(x + 16, y - 2, 15, 5, 0, 0, 7); ctx.fill();
   if (q.flash > 0) ctx.globalAlpha = 0.6;
@@ -159,7 +162,7 @@ function bldDrawPart(q, t) {
   else if (q.k === 'house') { R('#d9c7a0', 3, -18, 26, 18); R('#b8a680', 3, -4, 26, 4); R('#4a2a14', 13, -13, 7, 13); R('#7a5a38', 2, -26, 28, 9); R('#5a4a3a', 5, -33, 22, 8); R('#3d3224', 9, -38, 14, 6); if (hurt) { R('#3a2a1a', 20, -24, 5, 10); } }
   else if (q.k === 'banner') { R('#5b4020', 14, -50, 4, 50); R('#c0392b', 18, -50, 20, 14); R('#e0b030', 22, -46, 8, 6); R('#8a6a3a', 10, -4, 12, 4); }
   ctx.globalAlpha = 1;
-  if (q.hp < P.hp) { const w = 26 * q.hp / P.hp; R('rgba(0,0,0,.55)', 3, -(q.k === 'tower' ? 70 : q.k === 'banner' ? 58 : 40), 26, 5); R(q.hp / P.hp > 0.5 ? '#5ec96a' : '#e5584a', 4, -(q.k === 'tower' ? 69 : q.k === 'banner' ? 57 : 39), w - 2, 3); }
+  if (q.hp < bldMax(q)) { const w = 26 * q.hp / bldMax(q); R('rgba(0,0,0,.55)', 3, -(q.k === 'tower' ? 70 : q.k === 'banner' ? 58 : 40), 26, 5); R(q.hp / bldMax(q) > 0.5 ? '#5ec96a' : '#e5584a', 4, -(q.k === 'tower' ? 69 : q.k === 'banner' ? 57 : 39), w - 2, 3); }
 }
 function bldItems(items, x0, y0, x1, y1) {
   if (S.view === 'teacher') return; const b = bld(human());
@@ -189,7 +192,7 @@ function bldScreen() {
 })();
 function bldRefresh() { try { const bt = document.getElementById('bottom'), r = bt ? bt.getBoundingClientRect() : null, bb = (r && r.height > 0 && getComputedStyle(bt).display !== 'none') ? Math.ceil(innerHeight - r.top + 6) : 0; BLD.bar.style.bottom = '92px'; BLD.bar.style.visibility = bb ? 'hidden' : 'visible'; } catch (e) { } /* 아래 메뉴줄이 보이면 그 위로 */
   const p = human(), b = bld(p), w = bldWood(p), s = bldStone(p);
-  BLD.bar.innerHTML = '<div class="bb res"><span>🎒</span>🪵' + w + ' 🪨' + s + '</div>' + BORDER.map(function (k) { const P = BPART[k], ok = w >= P.wood && s >= P.stone; return '<button class="bb' + (BLD.tool === 'build' && BLD.sel === k ? ' on' : '') + (ok ? '' : ' no') + '" data-b="' + k + '" title="' + P.tip + '"><span>' + P.ic + '</span>' + P.n + '<small>🪵' + P.wood + (P.stone ? ' 🪨' + P.stone : '') + '</small></button>'; }).join('') +
+  BLD.bar.innerHTML = '<div class="bb res"><span>🎒</span>🪵' + w + ' 🪨' + s + '</div>' + BORDER.map(function (k) { const P = BPART[k], CO = bldCost(p, k), ok = w >= CO.w && s >= CO.s; return '<button class="bb' + (BLD.tool === 'build' && BLD.sel === k ? ' on' : '') + (ok ? '' : ' no') + '" data-b="' + k + '" title="' + P.tip + '"><span>' + P.ic + '</span>' + P.n + '<small>🪵' + P.wood + (P.stone ? ' 🪨' + P.stone : '') + '</small></button>'; }).join('') +
     '<button class="bb' + (BLD.tool === 'fix' ? ' on' : '') + '" data-b="fix"><span>🔨</span>수리</button><button class="bb' + (BLD.tool === 'remove' ? ' on' : '') + '" data-b="remove"><span>🗑️</span>허물기</button><button class="bb" data-b="close"><span>✖</span>닫기</button>';
 }
 function bldMode(on) {
