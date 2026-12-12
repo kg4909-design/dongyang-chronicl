@@ -487,7 +487,7 @@ function puzAct(el) {
   renderPuz();
 }
 /* 시뮬레이터 바 접기: 교사 화면에서는 항상 펼침 */
-let simMin = window.matchMedia && window.matchMedia('(max-height:480px)').matches;   // 폰 가로에서는 처음부터 작게 접어 화면을 넓게
+let simMin = !(function () { try { return localStorage.getItem('dycSim') === '1'; } catch (e) { return false; } })();   /* 수업 시뮬레이터 바는 개발·시연용이라 처음부터 접어 둔다(🛠 ▶ 로 펼침). 2026-12-12 사용자 결정 */
 function applySimMin() { const m = simMin && S.view !== 'teacher'; document.body.classList.toggle('simmin', m); $('simTg').textContent = m ? '🛠 ▶' : '🛠 ◀'; }
 $('simTg').addEventListener('click', function () { simMin = !simMin; applySimMin(); });
 /* ---- 이벤트 위임 ---- */

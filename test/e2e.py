@@ -31,7 +31,7 @@ OVERLAP_JS = """() => {
 async def setup(p, w, h):
     b = await p.chromium.launch()
     ctx = await b.new_context(viewport={'width':w,'height':h}, has_touch=False)
-    pg = await ctx.new_page()
+    await ctx.add_init_script("try{localStorage.setItem('dycSim','1')}catch(e){}"); pg = await ctx.new_page()
     pg.errs = []
     pg.on('console', lambda m: pg.errs.append(m.text) if m.type=='error' else None)
     pg.on('pageerror', lambda e: pg.errs.append('PAGEERR '+str(e)))
