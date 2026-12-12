@@ -20,7 +20,7 @@ function newPlayer(i) {
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
     lv: 1, xp: 0, sp: 0, found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
-    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
+    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homes: {}, homeOwn: {}, homeMig: 0, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
 }
 const S = {
   v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
@@ -90,8 +90,10 @@ const GSM = {
       case 'FSELL': return sellLoot(p);
       case 'FBUY': return buySupply(p, a.what);
       case 'RELIC': return relicTake(p, a.id);
-      case 'HOME_PLACE': return homePlace(p, a.room, a.c, a.r, a.id);
-      case 'HOME_TAKE': return homeTake(p, a.room, a.c, a.r);
+      case 'HOME_PLACE': return homePlace(p, a.node, a.c, a.r, a.id);
+      case 'HOME_FLIP': return homeFlip(p, a.node, a.c, a.r);
+      case 'HOME_BUY': return homeBuy(p, a.node);
+      case 'HOME_TAKE': return homeTake(p, a.node, a.c, a.r);
       case 'BUY_HORSE': return buyHorse(p);
       case 'FISH': return fishCatch(p, a.water);
       case 'FEED': return feedAnimal(p, a.id);
@@ -435,7 +437,7 @@ function render(t) {
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawAtmosphere(t); naFx(t); drawCombatScreen(); zeldaScreen(); bldScreen();
+  drawAtmosphere(t); naFx(t); drawCombatScreen(); zeldaScreen(); bldScreen(); evwScreen();
   NODES.forEach(function (n) {
     const X = sx(n.x), Y = sy(topY(n)) - 12;
     if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;

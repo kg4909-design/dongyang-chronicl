@@ -136,6 +136,8 @@ def _quad(kind):
         a[e > 0] = K; out.paste(Image.fromarray(a), (f * W, 0))
     return out
 _st = Image.new('RGBA', (46, 42), (0, 0, 0, 0)); _st.alpha_composite(hou.crop((256, 236, 302, 252)), (0, 0)); _st.alpha_composite(hou.crop((256, 254, 302, 280)), (0, 16)); SPRITES['stall'] = _st
+_inf = Image.open(PACK / 'Backgrounds/Tilesets/Interior/TilesetInteriorFloor.png').convert('RGBA')
+for _k, (_c, _r) in {'in_f0': (7, 1), 'in_f1': (8, 1), 'in_f2': (8, 7)}.items(): SPRITES[_k] = _inf.crop((_c * 16, _r * 16, _c * 16 + 16, _r * 16 + 16))   # 집 안 바닥(벽돌무늬)
 SPRITES['z_deer'] = _quad('deer'); SPRITES['z_horse'] = _quad('horse')
 
 def tile(sh, c, r): return sh.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))

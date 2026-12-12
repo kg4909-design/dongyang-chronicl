@@ -15,6 +15,7 @@ const BPART = {
   house: { n: '초가집', ic: '🏠', wood: 6, stone: 1, hp: 10, val: 3, tip: '마을이 커져요(마을 등급)' }
 };
 const BORDER = ['banner', 'fence', 'gate', 'wall', 'tower', 'house', 'spike', 'pot'];
+const BPRE = 75, BWARN = 60;   /* 침입 몇 초 전에 정찰 보고를 하는지, 그 뒤 준비 시간(초) */
 const BWAVES = 3, BPREP = 25;   /* 한 판 = 3파, 파도 사이 정비 시간(초). 수치는 여기서만 */
 function bldLay(lvl, wave) {      /* 파도별 구성: 1파 정찰대 · 2파 본대 · 3파 지휘관과 호위 */
   const lay = [], add = function (t, n) { for (let i = 0; i < n; i++) lay.push(t); };
@@ -111,11 +112,15 @@ function bldTap(cx, cy) {
 
 /* ---------- 침입 이벤트 ---------- */
 function bldFoes() { return CB.foes.filter(function (f) { return f.siege && !f.dead && !f.dep; }); }
+/* 침입이 올 곳: 본영에서 300~640px 떨어진 걸어갈 수 있는 땅. 미리 정해서 지도·화살표로 알려 줘요 */
+function bldPickSpawn(b) {
+  const bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0]; if (!bn) return null; const cx = (bn.tx + 0.5) * TS, cy = (bn.ty + 0.5) * TS, a0 = Math.random() * 6.283;
+  for (let r = 640; r >= 300; r -= 60) for (let i = 0; i < 24; i++) { const a = a0 + i * 0.26, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; if (isLand(x, y) && walkable(x, y) && nearNode({ x: x, y: y }, 200) === null) return { x: x, y: y, bx: cx, by: cy, dir: mapDir(x - cx, y - cy) }; }
+  return null;
+}
 function bldSpawn(p, b, lvl, wave) {
   const bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0]; if (!bn) return 0; const cx = (bn.tx + 0.5) * TS, cy = (bn.ty + 0.5) * TS, I = BINV[S.era] || BINV[2];
-  let sx = 0, sy = 0, ok = false; const a0 = Math.random() * 6.283;
-  for (let r = 640; r >= 300 && !ok; r -= 60) for (let i = 0; i < 24 && !ok; i++) { const a = a0 + i * 0.26; sx = cx + Math.cos(a) * r; sy = cy + Math.sin(a) * r; if (isLand(sx, sy) && walkable(sx, sy) && nearNode({ x: sx, y: sy }, 200) === null) ok = true; }
-  if (!ok) return 0;
+  const spn = BLD.ev.sp || bldPickSpawn(b); if (!spn) return 0; const sx = spn.x, sy = spn.y;   /* 미리 알려 준 방향에서 와요 */
   const lay = bldLay(lvl, wave || 2);
   if (S.era === 4 && BLD.ev.cut) { const hasC = lay.indexOf('cmd') >= 0, rest = lay.filter(function (t) { return t !== 'cmd'; }); rest.length = Math.max(1, rest.length - BLD.ev.cut); lay.length = 0; rest.forEach(function (t) { lay.push(t); }); if (hasC) lay.push('cmd'); }   /* 군량 창고를 부순 만큼 적이 줄어요(장수는 그대로) */
   if (S.era === 2 && wave >= 2) { lay.push('eng'); lay.push('eng'); }   /* 공병이 토산을 쌓으러 와요 */
@@ -152,6 +157,10 @@ function bldFoeTick(f, dt, p) {   /* 침입군: 내가 가까이 있으면 나�
   }
   return true;
 }
+function bldReport(I, ev) {   /* 정찰 보고 카드 */
+  const m = Math.ceil((ev.cd + BWARN) / 5) * 5, txt = '<div class="say">🔭 정찰병이 달려와 알려요.<br><br><b>' + ev.sp.dir + '쪽</b>에서 <b>' + I.who + '</b>이(가) 쳐들어올 거예요!<br>약 <b>' + m + '초 뒤</b>에 도착하고, <b>' + BWAVES + '번에 나누어</b> 와요. 마지막 파도에는 <b>' + I.cmd + '</b>이(가) 와요.</div><div class="note">🗺️ 지도와 화면 가장자리의 빨간 <b>화살표</b>가 오는 방향을 가리켜요.<br>' + I.rule + '</div><div class="row"><button class="btn pri" data-act="close">🛠 준비하러 가기</button></div>';
+  if (M.open || S.view === 'teacher') UI.toast('🔭 정찰 보고: ' + ev.sp.dir + '쪽에서 ' + I.who + ' 침입 예정!'); else showModal(card('🔭 정찰 보고', I.title, txt));
+}
 function bldEvent(dt, p, b) {
   const ev = BLD.ev, I = BINV[S.era] || BINV[2], bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0];
   const startWave = function (w) {
@@ -160,10 +169,12 @@ function bldEvent(dt, p, b) {
     if (w === BWAVES) ev.cmdUp = CB.foes.some(function (f) { return f.cmd && !f.dead; }); if (S.era === 4 && w === 1) ev.depN = CB.foes.filter(function (f) { return f.dep && !f.dead; }).length; return n;
   };
   if (ev.st === 'idle') {
-    if (!bn || b.parts.length < 5) return; ev.cd -= dt; if (ev.cd > 0 || M.open) return;
-    ev.st = 'warn'; ev.t = 45; UI.toast('📯 ' + I.who + '이(가) 몰려와요! 45초 안에 성벽·망루를 점검해요 (총 ' + BWAVES + '번의 파도) · ' + I.rule); return;
+    if (!bn || b.parts.length < 5) return; ev.cd -= dt;
+    if (ev.cd <= BPRE && ev.cd > 1 && !ev.sp && !M.open) { ev.sp = bldPickSpawn(b); if (ev.sp) bldReport(I, ev); }   /* 정찰 보고: 어디서 누가 올지 미리 알려요 */
+    if (ev.cd > 0 || M.open) return; if (!ev.sp) { ev.sp = bldPickSpawn(b); if (!ev.sp) { ev.cd = 30; return; } }
+    ev.st = 'warn'; ev.t = BWARN; UI.toast('📯 ' + ev.sp.dir + '쪽에서 ' + I.who + '이(가) 몰려와요! ' + BWARN + '초 안에 성벽·망루·설치물을 준비해요 · ' + I.rule); return;
   }
-  if (ev.st === 'warn') { ev.t -= dt; if (ev.t > 0 || M.open) return; if (!bn) { ev.st = 'idle'; ev.cd = 120; return; } ev.lvl = Math.min(6, 1 + b.n + (bldScore(b) / 16 | 0)); ev.cmdUp = false; ev.cmdKill = false; ev.tot = 0; ev.mound = 0; ev.cut = 0; ev.depN = 0; if (!startWave(1)) { ev.cd = 40; ev.st = 'idle'; } return; }
+  if (ev.st === 'warn') { ev.t -= dt; if (ev.t > 0 || M.open) return; if (!bn) { ev.st = 'idle'; ev.sp = null; ev.cd = 120; return; } ev.lvl = Math.min(6, 1 + b.n + (bldScore(b) / 16 | 0)); ev.cmdUp = false; ev.cmdKill = false; ev.tot = 0; ev.mound = 0; ev.cut = 0; ev.depN = 0; if (!startWave(1)) { ev.cd = 40; ev.st = 'idle'; } return; }
   if (ev.st === 'prep') {
     if (M.open) return; ev.tot = (ev.tot || 0) + dt; ev.t -= dt; if (ev.t > 0) return;
     if (!bn || bn.hp <= 0) { ev.st = 'war'; return; } if (!startWave(ev.wave + 1)) { ev.wave--; ev.st = 'prep'; ev.t = 3; } return;   /* 적 자리를 못 찾으면 3초 뒤 다시 */
@@ -174,8 +185,8 @@ function bldEvent(dt, p, b) {
     if (era === 4) { const dn = (ev.depN || 0) - CB.foes.filter(function (f) { return f.dep && !f.dead; }).length; if (dn > (ev.cut || 0)) { ev.cut = dn; UI.toast('📦 군량 창고를 부쉈어요! 일본군이 약해져요 (' + dn + '/' + ev.depN + ')'); } }
     if (era === 2) { alive.forEach(function (f) { if (f.eng && Math.hypot(f.x - (bn.tx + 0.5) * TS, f.y - (bn.ty + 0.5) * TS) < BMOUND_R) ev.mound = Math.min(100, (ev.mound || 0) + BMOUND_RATE * dt); }); }
     const own = b.parts.some(function (q) { return q.k === 'banner' && q.hp > 0; });
-    if (!own) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); b.lost++; ev.st = 'idle'; ev.cd = 150; showModal(card('🔥 본영이 무너졌어요', I.title, '<div class="say">적이 물러갔지만 건물이 무너졌어요. 괜찮아요, 역사 속에서도 사람들은 다시 일어섰어요! 🔨 수리 도구로 무너진 터를 고칠 수 있어요.</div><div class="row"><button class="btn pri" data-act="close">다시 일어서기</button></div>')); return; }
-    if (era === 2 && (ev.mound || 0) >= 100) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); ev.st = 'idle'; ev.cd = 150; ev.mound = 0; b.lost++; showModal(card('⛰ 토산이 완성됐어요', I.title, '<div class="say">공병들이 토산을 다 쌓았어요! 실제 안시성에서는 당나라가 60일 동안 토산을 쌓았지만 그 토산이 무너졌고, 고구려군이 그 틈에 토산을 차지했어요. 다음엔 공병부터 막아 봐요!</div><div class="row"><button class="btn pri" data-act="close">다시 도전</button></div>')); return; }
+    if (!own) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); b.lost++; ev.st = 'idle'; ev.sp = null; ev.cd = 150; showModal(card('🔥 본영이 무너졌어요', I.title, '<div class="say">적이 물러갔지만 건물이 무너졌어요. 괜찮아요, 역사 속에서도 사람들은 다시 일어섰어요! 🔨 수리 도구로 무너진 터를 고칠 수 있어요.</div><div class="row"><button class="btn pri" data-act="close">다시 일어서기</button></div>')); return; }
+    if (era === 2 && (ev.mound || 0) >= 100) { CB.foes = CB.foes.filter(function (f) { return !f.siege; }); ev.st = 'idle'; ev.sp = null; ev.cd = 150; ev.mound = 0; b.lost++; showModal(card('⛰ 토산이 완성됐어요', I.title, '<div class="say">공병들이 토산을 다 쌓았어요! 실제 안시성에서는 당나라가 60일 동안 토산을 쌓았지만 그 토산이 무너졌고, 고구려군이 그 틈에 토산을 차지했어요. 다음엔 공병부터 막아 봐요!</div><div class="row"><button class="btn pri" data-act="close">다시 도전</button></div>')); return; }
     if (ev.cmdUp && !alive.some(function (f) { return f.cmd; })) {   /* 지휘관이 쓰러지면 남은 군대는 물러나요 (2시대 공병은 계속 남아요) */
       const go = alive.filter(function (f) { return era !== 2 || !f.eng; });
       if (go.length) { go.forEach(function (f) { fxNum(f.x, f.y - 30, '후퇴!', '#ddd'); }); CB.foes = CB.foes.filter(function (f) { return !f.siege || (era === 2 && f.eng) || f.dep; }); alive = bldFoes(); }
@@ -185,7 +196,7 @@ function bldEvent(dt, p, b) {
     else if (era === 1 && ev.wave >= BWAVES && !alive.length) return;   /* 적을 다 막아도 시간이 찰 때까지 버텨요 */
     if (alive.length) return;
     if (ev.wave < BWAVES) { ev.st = 'prep'; ev.t = BPREP; UI.toast('🛠 ' + ev.wave + '번째 파도를 막았어요! 정비 시간 ' + BPREP + '초 — 무너진 곳을 🔨 고치고 더 지어요'); return; }
-    b.n++; ev.st = 'idle'; ev.cd = 160; const cmdK = ev.cmdKill; if (cmdK && S.era === 3) hrInit(p).mong = 1; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils')) * (cmdK ? 1.5 : 1)), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl * (cmdK ? 1.5 : 1)); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
+    b.n++; ev.st = 'idle'; ev.sp = null; ev.cd = 160; const cmdK = ev.cmdKill; if (cmdK && S.era === 3) hrInit(p).mong = 1; const coin = Math.round(30 * ev.lvl * (1 + 0.3 * skLv(p, 'spoils')) * (cmdK ? 1.5 : 1)), wd = 2 + ev.lvl; p.coin += coin; xpGive(p, XPV.defend * ev.lvl * (cmdK ? 1.5 : 1)); { const gg = gearGrant(p); if (gg && p === human()) UI.toast('🎁 새 장비: ' + gg.ic + ' ' + gg.n + ' (Lv ' + gg.lv + ' 부터 · 왼쪽 위 레벨 → 장비)'); } bldGive(p, wd, ev.lvl >> 1); UI.emit('hud'); GSM.saveNow();
     showModal(card('🏆 침입을 막아냈어요!', I.title, '<div class="say">' + (cmdK ? (I.cmdText ? I.cmdText + '<br>' : '👑 ' + I.cmd + '을(를) 물리쳐서 군대가 물러났어요!<br>') : '') + (S.era === 4 && ev.cut ? I.helpText + '<br>' : '') + '3번의 파도를 모두 버텨 냈어요.<br><br>' + I.text + '</div><div class="note">게임 속 이야기는 실제 역사를 쉽게 풀어 쓴 거예요.</div><div class="rw">엽전 +' + coin + ' · 목재 +' + wd + (ev.lvl >> 1 ? ' · 돌 +' + (ev.lvl >> 1) : '') + '</div><div class="row"><button class="btn pri" data-act="close">확인</button></div>'));
   }
 }
@@ -269,7 +280,8 @@ function bldItems(items, x0, y0, x1, y1) {
 }
 function bldScreen() {
   if (S.view === 'teacher' || M.open) return; const ev = BLD.ev, I = BINV[S.era] || BINV[2], p = human(), b = bld(p); let line = '', col = '';
-  if (ev.st === 'warn') { line = '📯 ' + I.who + '이(가) 몰려와요! 준비 ' + Math.ceil(ev.t) + '초'; col = 'rgba(180,90,20,.94)'; }
+  if (ev.st === 'idle' && ev.sp) { line = '🔭 ' + ev.sp.dir + '쪽에서 ' + I.who + ' 침입 예정 · ' + Math.max(0, Math.ceil(ev.cd + BWARN)) + '초 뒤'; col = 'rgba(160,110,20,.94)'; }
+  else if (ev.st === 'warn') { line = '📯 ' + ev.sp.dir + '쪽에서 ' + I.who + '! 준비 ' + Math.ceil(ev.t) + '초'; col = 'rgba(180,90,20,.94)'; }
   else if (ev.st === 'prep') { line = '🛠 정비 시간 ' + Math.ceil(ev.t) + '초 · 다음은 ' + (ev.wave + 1) + '/' + BWAVES + '번째 파도'; col = 'rgba(50,100,130,.94)'; }
   else if (ev.st === 'war') { const bn = b.parts.filter(function (q) { return q.k === 'banner'; })[0]; line = '⚔️ ' + ev.wave + '/' + BWAVES + '파 · 남은 적 ' + bldFoes().length + (S.era === 1 ? ' · ⏳ ' + Math.max(0, Math.ceil(BSURV - (ev.tot || 0))) + '초' : S.era === 2 && ev.mound > 0 ? ' · ⛰ 토산 ' + Math.floor(ev.mound) + '%' : S.era === 4 && ev.depN ? ' · 📦 창고 ' + (ev.depN - (ev.cut || 0)) + '/' + ev.depN : '') + (bn ? ' · 🚩 ' + Math.max(0, Math.ceil(bn.hp)) + '/' + BPART.banner.hp : ''); col = 'rgba(170,40,30,.94)'; }
   else if (BLD.mode) { line = '🏗️ 건축 모드 — 땅을 눌러 지어요 · ' + BLEVEL[bldLevel(b)][1]; col = 'rgba(40,90,60,.92)'; }

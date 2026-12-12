@@ -16,6 +16,7 @@ const NA = { ready: false, img: null, lv: 2, auto: true, cache: {}, ms: 16, slow
   function naBuild() {
     /* 바닥 풀: 기존 6개 자리(0이 제일 자주 나옴)를 새 풀 타일로 */
     const g = []; for (let i = 0; i < 7; i++) g.push(cut('t_grass' + i)); TILE.grass = [g[0], g[5], g[2], g[3], g[1], g[4]];
+    SPR.inF = [cut('in_f0'), cut('in_f1'), cut('in_f2')];   /* 집 안 바닥 */
     /* 나무: 0=둥근, 1=소나무(밑동이 o.y 에 닿게) */
     const tr = function (k) { const c = cut(k); c.ax = c.width / 2; c.ay = c.height - 3; return c; };
     SPR.tree = [tr('round'), tr('pine')]; NA.treeX = { cherry_s: tr('cherry_s'), pinegrp: tr('pinegrp'), big: tr('big'), cherry: tr('cherry'), big2: tr('big2') };

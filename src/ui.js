@@ -44,7 +44,7 @@ UI.openNode = function (id, tab) {
 function renderNode() {
   const n = NODEMAP[M.node], p = pl(); if (!n) return;
   const tabs = nodeTabs(n, p); if (M.tab !== 'info' && !tabs.some(function (t) { return t[0] === M.tab; })) M.tab = tabs.length ? tabs[0][0] : 'info';
-  let body = '<p class="lore">' + n.d + '</p>' + (n.t === 'town' ? '<div class="row"><button class="btn pri" data-act="gohome">🏠 우리 집 들어가기</button></div>' : '');
+  let body = '<p class="lore">' + n.d + '</p>' + (n.t === 'town' ? '<div class="row">' + (homeOf(p, n.id) ? '<button class="btn pri" data-act="gohome" data-node="' + n.id + '">🏠 우리 집 들어가기</button>' : '<button class="btn pri" data-act="buyhome" data-node="' + n.id + '">' + (HM.buyAsk === n.id ? '정말 살까요? 한 번 더 눌러요 (' + homeNextPrice(p) + '냥)' : '🏡 이 도시에 집 사기 (' + homeNextPrice(p) + '냥)') + '</button>') + '</div>' : '');
   if (tabs.length) body += '<div class="tabs">' + tabs.map(function (t) { return '<button class="btn tab' + (t[0] === M.tab ? ' on' : '') + '" data-act="tab" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
   if (M.quiz) body += quizHtml();
   else if (M.tab === 'tavern') body += tavernHtml(n, p);
@@ -194,8 +194,8 @@ function drawBigMap() {
     if (!seenN(n)) return; const q = m(n.x, n.y); if (q[0] < 0 || q[1] < 0 || q[0] > w || q[1] > hh) return; const town = n.t === 'town';
     g.fillStyle = '#fff'; g.strokeStyle = '#3b2a14'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], town ? R : R - 1.5, 0, 7); g.fill(); g.stroke(); near.push([n, q]);
   });
-  zeldaMarks(g, m, w, hh, 2);
-  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y), pl2 = 0.5 + 0.5 * Math.sin(S.t * 6); g.fillStyle = '#d62828'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 7 + pl2 * 3, 0, 7); g.fill(); g.stroke(); }
+  zeldaMarks(g, m, w, hh, 2); evwMarks(g, m, 0, w, hh);
+  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (false) { const q = m(cn.x, cn.y), pl2 = 0.5 + 0.5 * Math.sin(S.t * 6); g.fillStyle = '#d62828'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 7 + pl2 * 3, 0, 7); g.fill(); g.stroke(); }
   /* 마을 이름: 겹치지 않는 것만(가까운 마을 먼저) */
   const my = m(p.x, p.y); near.sort(function (a, b) { return Math.hypot(a[1][0] - my[0], a[1][1] - my[1]) - Math.hypot(b[1][0] - my[0], b[1][1] - my[1]); });
   near.forEach(function (e) {
@@ -224,8 +224,8 @@ function drawMiniTo(c) {
   const m = drawMapTo(g, w, hh, 0, Math.max(0, Math.round((GH - sh) / 2)), sw, Math.min(sh, GH), true);
   g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   NODES.forEach(function (n) { const q = m(n.x, n.y); const hs = humanSlot(), seen = hs < 0 ? S.players.some(function (pp) { return fogOf(pp)[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; }) : fogOf(S.players[hs])[Math.floor(n.y / TS / FC) * FGW + Math.floor(n.x / TS / FC)]; if (!seen) return; g.fillStyle = '#fff'; g.strokeStyle = '#3b2a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 7); g.fill(); g.stroke(); if (n.t === 'town') { g.fillStyle = '#fff6dc'; g.strokeStyle = 'rgba(40,24,6,.85)'; g.lineWidth = 3; g.strokeText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); g.fillText(n.n[S.era - 1].replace(/\(.*\)/, ''), q[0], q[1] - 11); } });
-  zeldaMarks(g, m, w, hh, 2);
-  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (S.event.active && !S.event.done) { const q = m(cn.x, cn.y); g.fillStyle = '#d62828'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); }
+  zeldaMarks(g, m, w, hh, 2); evwMarks(g, m, 1, w, hh);
+  const cn = NODEMAP[ERAS[S.era - 1].crisis.node]; if (false) { const q = m(cn.x, cn.y); g.fillStyle = '#d62828'; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.fill(); }
   S.players.forEach(function (p) { const q = m(p.x, p.y); g.fillStyle = p.color; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); });
 }
 
@@ -516,7 +516,8 @@ document.addEventListener('click', function (ev) {
     case 'hrs': openHorses(); break;
     case 'hride': { const H = hrInit(p); hrEquip(p, H.cur === el.dataset.h ? null : el.dataset.h); GSM.saveNow(); openHorses(); break; }
     case 'hsty': { hrInit(p).sty[el.dataset.k] = +el.dataset.i; GSM.saveNow(); openHorses(); break; }
-    case 'gohome': homeEnter(); break;
+    case 'gohome': homeEnter(el.dataset.node); break;
+    case 'buyhome': { const nd = el.dataset.node, pp = pl(); if (HM.buyAsk !== nd) { HM.buyAsk = nd; renderNode(); break; } HM.buyAsk = null; if (pp.coin < homeNextPrice(pp)) { UI.toast('엽전이 부족해요. (' + homeNextPrice(pp) + '냥 필요)'); renderNode(); break; } if (GSM.dispatch('HOME_BUY', { slot: pp.id, node: nd })) UI.toast('🏡 새 집을 샀어요! 꾸며 보세요.'); renderNode(); break; }
     case 'skill': skPick(p, el.dataset.s); openGrowth(); break;
     case 'gtab': openGrowth(el.dataset.t); break;
     case 'gwear': gearWear(p, el.dataset.s, el.dataset.g); openGrowth('gear'); break;
@@ -637,7 +638,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ && !window.__NO2D) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { wpFuse: wpFuse, stickWrap: stickWrap, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { openMap: openMap, wpFuse: wpFuse, stickWrap: stickWrap, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
 
 // 탭을 닫거나 숨길 때도 저장(무기 내구도·목재·요리 보존)
 try { window.addEventListener('pagehide', function () { GSM.saveNow(); }); document.addEventListener('visibilitychange', function () { if (document.hidden) GSM.saveNow(); }); } catch (e) { }
