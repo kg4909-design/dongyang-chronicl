@@ -34,11 +34,11 @@ const NA = { ready: false, img: null, lv: 2, auto: true, cache: {}, ms: 16, slow
     /* 나머지 옛 그림도 같은 팩으로 */
     const ic = function (k) { return cut('i_' + k); }; SPR.gather = { herb: ic('herb'), stone: ic('stone'), wood: ic('wood'), shell: ic('shell') };
     SPR.boat = cut('boat'); SPR.baekdu = bd('rock_snow');
-    ['hare', 'deer', 'crane', 'fox', 'monkey'].forEach(function (k) {
+    ['hare', 'crane', 'fox', 'monkey'].forEach(function (k) {
       const r = NA_POS['z_' + k], fw = r[2] >= r[3] * 1.7 ? r[2] / 2 : r[2], c = mkc(fw, r[3]), g = c.getContext('2d'); g.drawImage(NA.img, r[0], r[1], fw, r[3], 0, 0, fw, r[3]); LSPR.animal[k] = c;
     });
     const half = function (k, flip) { const r = NA_POS[k], fw = r[2] / 2, out = []; for (let f = 0; f < 2; f++) { const c = mkc(fw, r[3]), g = c.getContext('2d'); if (flip) { g.translate(fw, 0); g.scale(-1, 1); } g.drawImage(NA.img, r[0] + f * fw, r[1], fw, r[3], 0, 0, fw, r[3]); out.push(c); } return out; };
-    LSPR.animal.tiger = half('z_tiger')[0]; LSPR.horse = half('z_horse', true);
+    LSPR.animal.tiger = half('z_tiger')[0]; LSPR.animal.deer = half('z_deer')[0]; LSPR.horse = half('z_horse'); SPR.stall = bd('stall');
     /* 유적: 돌 아치문 / 성벽: 벽돌 / 다리: 주황 널빤지 */
     SPR.ruin = bd('ruin'); TILE.wall = cut('t_wall');
     (function () { const c = mkc(16, 16), g = c.getContext('2d'); g.fillStyle = '#e6803a'; g.fillRect(0, 0, 16, 16); for (let y = 0; y < 16; y += 4) { g.fillStyle = '#ffad5d'; g.fillRect(0, y, 16, 2); g.fillStyle = '#96533f'; g.fillRect(0, y + 3, 16, 1); } g.fillStyle = '#96533f'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); TILE.bridge = c; })();

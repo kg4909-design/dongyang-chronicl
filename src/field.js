@@ -137,6 +137,7 @@ function fieldItems(items, x0, y0, x1, y1) {
   FD.merch.forEach(function (m) {
     if (m.x < x0 - 60 || m.x > x1 + 60 || m.y < y0 - 80 || m.y > y1 + 40) return;
     items.push({ k: 'x', y: m.y, draw: function () {
+      if (NA.ready && SPR.stall) { shadow(m.x, m.y + 2, 40, 8); spr(SPR.stall, m.x - 14, m.y); ctx.drawImage(charSpr('#c9402a', 'merchant', 0, 0), m.x + 26, m.y - 44, 32, 48); ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💰', m.x - 14, m.y - SPR.stall.height * 2 - 6 + Math.sin(t * 3 + m.x) * 2); return; }
       ctx.fillStyle = 'rgba(30,30,20,.3)'; ctx.beginPath(); ctx.ellipse(m.x, m.y, 26, 7, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#7a5230'; ctx.fillRect(m.x - 24, m.y - 22, 36, 18); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(m.x - 24, m.y - 22, 36, 3); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(m.x - 14, m.y - 3, 6, 0, 7); ctx.arc(m.x + 4, m.y - 3, 6, 0, 7); ctx.fill();
       ctx.fillStyle = '#e8c870'; ctx.fillRect(m.x - 20, m.y - 36, 28, 14); ctx.fillStyle = '#c9402a'; ctx.fillRect(m.x - 20, m.y - 36, 28, 4);   // 보따리와 차양

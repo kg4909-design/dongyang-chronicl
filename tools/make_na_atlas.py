@@ -106,7 +106,37 @@ def _tiger():
             elif (r, g, b) == (228, 109, 58) and x % 5 == 2 and 5 < y % 16 < 12: ar[y, x, :3] = (59, 40, 40)  # 줄무늬
     return Image.fromarray(ar)
 SPRITES['z_tiger'] = _tiger()
-SPRITES['z_horse'] = Image.open(PACK / 'Actor/Animal/Horse/SpriteSheetBrownSide.png').convert('RGBA')
+from PIL import ImageDraw
+def _quad(kind):
+    """사슴·말을 직접 그린 오른쪽 보는 옆모습(2프레임 가로로 이어 붙임). 윤곽·색은 팩 팔레트와 맞춤."""
+    W, H = 26, 22; out = Image.new('RGBA', (W * 2, H), (0, 0, 0, 0))
+    deer = kind == 'deer'
+    B = (204, 140, 78, 255) if deer else (150, 92, 52, 255); L = (243, 215, 170, 255) if deer else (176, 118, 72, 255)
+    M = (110, 72, 44, 255) if deer else (46, 30, 24, 255); K = (20, 27, 27, 255)
+    for f in range(2):
+        im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        bx0, bx1, by0, by1 = (4, 16, 9, 14) if deer else (3, 17, 8, 14)
+        d.ellipse((bx0, by0, bx1, by1), fill=B); d.rectangle((bx0 + 2, by1 - 2, bx1 - 2, by1), fill=L)
+        d.polygon([(bx1 - 2, by0 + 1), (bx1 + 2, by0 - 5), (bx1 + 4, by0 - 5), (bx1 + 2, by0 + 3)], fill=B)       # 목
+        hx = bx1 + 3
+        d.ellipse((hx - 1, by0 - 8, hx + 4, by0 - 4), fill=B); d.rectangle((hx + 3, by0 - 6, hx + 6, by0 - 4), fill=L)   # 머리·주둥이
+        d.point((hx + 3, by0 - 6), fill=K)
+        lo = 1 if f else 0
+        for lx, ph in ((bx0 + 1, 0), (bx0 + 3, 1), (bx1 - 4, 1), (bx1 - 2, 0)):
+            yo = lo if ph else -lo; d.rectangle((lx, by1 - 1, lx + 1, by1 + 5 + yo), fill=B); d.point((lx, by1 + 5 + yo), fill=M)
+        if deer:
+            for (sx, sy) in ((7, 10), (10, 9), (12, 11), (8, 12)): d.point((sx, sy), fill=(255, 246, 228, 255))
+            d.point((bx0 - 1, by0 + 1), fill=(255, 246, 228, 255)); d.point((bx0 - 1, by0 + 2), fill=(255, 246, 228, 255))
+            for (ax, ay) in ((hx, by0 - 9), (hx - 1, by0 - 11), (hx + 1, by0 - 12), (hx + 2, by0 - 9), (hx + 3, by0 - 11), (hx + 4, by0 - 12)): d.point((ax, ay), fill=M)
+        else:
+            d.rectangle((bx1 - 1, by0 - 6, bx1 + 1, by0 + 1), fill=M); d.rectangle((bx0 - 3, by0 + 1, bx0, by0 + 6), fill=M)   # 갈기·꼬리
+            d.point((hx, by0 - 9), fill=B); d.point((hx + 1, by0 - 9), fill=B)
+        a = np.array(im); m = (a[:, :, 3] > 0).astype(np.uint8)
+        e = cv2.dilate(m, np.ones((3, 3), np.uint8)) - m
+        a[e > 0] = K; out.paste(Image.fromarray(a), (f * W, 0))
+    return out
+_st = Image.new('RGBA', (46, 42), (0, 0, 0, 0)); _st.alpha_composite(hou.crop((256, 236, 302, 252)), (0, 0)); _st.alpha_composite(hou.crop((256, 254, 302, 280)), (0, 16)); SPRITES['stall'] = _st
+SPRITES['z_deer'] = _quad('deer'); SPRITES['z_horse'] = _quad('horse')
 
 def tile(sh, c, r): return sh.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))
 TILES = {}

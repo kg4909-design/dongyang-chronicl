@@ -7,11 +7,12 @@ FACS.wae = { n: '일본군', body: '#2e3a4a', hat: '#4a4a4a', acc: '#b33', hk: '
 const BPART = {
   banner: { n: '본영 깃발', ic: '🚩', wood: 3, stone: 0, hp: 20, val: 2, one: 1, tip: '내 마을의 중심이에요. 하나만 세울 수 있고, 적은 여기를 노려요' },
   fence: { n: '목책', ic: '🪵', wood: 2, stone: 0, hp: 6, val: 1, tip: '나무 울타리. 싸고 빨리 지어요' },
+  gate: { n: '대문', ic: '⛩️', wood: 3, stone: 0, hp: 8, val: 1, tip: '울타리 사이에 세우는 문. 나는 지나갈 수 있어요(🔄로 방향 돌리기)' },
   wall: { n: '돌성벽', ic: '🧱', wood: 0, stone: 3, hp: 16, val: 2, tip: '튼튼한 성벽. 적을 오래 막아요' },
   tower: { n: '망루', ic: '🗼', wood: 4, stone: 2, hp: 12, val: 3, tip: '가까운 적에게 화살을 쏴요' },
   house: { n: '초가집', ic: '🏠', wood: 6, stone: 1, hp: 10, val: 3, tip: '마을이 커져요(마을 등급)' }
 };
-const BORDER = ['banner', 'fence', 'wall', 'tower', 'house'];
+const BORDER = ['banner', 'fence', 'gate', 'wall', 'tower', 'house'];
 const BLEVEL = [[0, '움막 터'], [8, '작은 마을'], [20, '번성한 마을'], [38, '성읍']];
 /* 시대별 침입: 군대 이름표(FACS 키) · 알림 · 승리 때 보여 줄 역사 이야기 (사실만 쉽게 풀어 썼어요) */
 const BINV = {
@@ -20,7 +21,7 @@ const BINV = {
   3: { fk: 'mongol', who: '몽골 군대', title: '몽골의 고려 침입(1231년~)', text: '몽골은 1231년부터 여러 차례 고려를 침입했어요. 고려 조정은 강화도로 옮겨 오래 맞섰고, 백성들은 곳곳에서 힘을 모아 버텼어요.' },
   4: { fk: 'wae', who: '일본군', title: '임진왜란(1592년)', text: '1592년 일본군이 조선에 쳐들어왔어요. 이순신의 수군과 각지의 의병, 백성들이 힘을 모아 나라를 지켜 냈어요.' }
 };
-const BLD = { mode: false, tool: 'build', sel: 'fence', hover: null, ev: { st: 'idle', t: 0, cd: 100, n: 0 }, fx: [], sig: '', camp: { id: -9, x: 0, y: 0, foes: [], cleared: true, claimed: true, fac: 'bandit' }, fid: 9000, shotT: 0, tip: 0 };
+const BLD = { rot: 0, mode: false, tool: 'build', sel: 'fence', hover: null, ev: { st: 'idle', t: 0, cd: 100, n: 0 }, fx: [], sig: '', camp: { id: -9, x: 0, y: 0, foes: [], cleared: true, claimed: true, fac: 'bandit' }, fid: 9000, shotT: 0, tip: 0 };
 function bld(p) { if (!p.base) p.base = { parts: [], n: 0, lost: 0 }; return p.base; }
 function bldPartAt(b, tx, ty) { for (let i = 0; i < b.parts.length; i++) if (b.parts[i].tx === tx && b.parts[i].ty === ty) return b.parts[i]; return null; }
 function bldScore(b) { let s = 0; b.parts.forEach(function (q) { if (q.hp > 0) s += BPART[q.k].val; }); return s; }
@@ -29,7 +30,7 @@ function bldStone(p) { return (p.gather && p.gather.stone) || 0; }
 function bldWood(p) { return woodGet(p); }
 function bldPay(p, w, s) { woodAdd(p, -w); if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) - s; } UI.emit('hud'); }
 function bldGive(p, w, s) { woodAdd(p, w); if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) + s; } UI.emit('hud'); }
-function bldBlk(q) { const id = q.ty * GW + q.tx; if (id >= 0 && id < blk.length) blk[id] = q.hp > 0 ? 1 : 0; }
+function bldBlk(q) { const id = q.ty * GW + q.tx; if (id >= 0 && id < blk.length) blk[id] = (q.hp > 0 && q.k !== 'gate') ? 1 : 0; }
 function bldMsg(t) { UI.toast(t); }
 
 /* ---------- 재료 모으기: 가까운 나무는 두 번 베면 쓰러지고(목재), 산은 돌을 네 번 캘 수 있어요 ---------- */
@@ -75,13 +76,17 @@ function bldTap(cx, cy) {
     if (part.k === 'banner' && b.parts.length > 1) { bldMsg('다른 건물을 먼저 허물어야 깃발을 거둘 수 있어요'); return; }
     b.parts.splice(b.parts.indexOf(part), 1); blk[ty * GW + tx] = 0; if (rf) { bldGive(p, Math.floor(P.wood / 2), Math.floor(P.stone / 2)); bldMsg('🔨 허물었어요 (재료 절반 돌려받음)'); } else bldMsg('무너진 터를 치웠어요'); CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.7) * TS, t: 0 }); return;
   }
+  if (BLD.tool === 'rotate') {
+    if (!part) { bldMsg('돌릴 건물을 눌러요 (울타리·성벽·대문·집)'); return; } if (part.k === 'banner' || part.k === 'tower') { bldMsg('이 건물은 돌릴 필요가 없어요'); return; }
+    part.r = ((part.r | 0) + 1) % 4; GSM.saveNow(); CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.7) * TS, t: 0 }); return;
+  }
   if (BLD.tool === 'fix') {
     if (!part) { bldMsg('고칠 건물을 눌러요'); return; } const P = BPART[part.k]; if (part.hp >= bldMax(part)) { bldMsg('멀쩡해요'); return; }
     const fm = Math.max(0.1, 1 - 0.3 * skLv(p, 'fixer')), w = Math.ceil(P.wood / 2 * fm), s = Math.ceil(P.stone / 2 * fm); if (bldWood(p) < w || bldStone(p) < s) { bldMsg('수리 재료가 모자라요 (🪵' + w + (s ? ' 🪨' + s : '') + ')'); return; }
     bldPay(p, w, s); xpGive(p, XPV.fix); part.hp = bldMax(part); bldBlk(part); fxNum((tx + 0.5) * TS, ty * TS, '🔨 수리!', '#9be37a'); return;
   }
   const k = BLD.sel, why = bldCheck(p, b, k, tx, ty); if (why) { bldMsg('🚫 ' + why); return; }
-  const P = BPART[k], CO = bldCost(p, k); bldPay(p, CO.w, CO.s); b.xpd = b.xpd || {}; if (!b.xpd[ty * GW + tx]) { b.xpd[ty * GW + tx] = 1; xpGive(p, XPV.build * P.val); } /* 같은 칸은 한 번만(짓고 허물기 반복 방지) */ const q = { k: k, tx: tx, ty: ty, hp: bldHpNew(p, k), mx: bldHpNew(p, k) }; b.parts.push(q); bldBlk(q);
+  const P = BPART[k], CO = bldCost(p, k); bldPay(p, CO.w, CO.s); b.xpd = b.xpd || {}; if (!b.xpd[ty * GW + tx]) { b.xpd[ty * GW + tx] = 1; xpGive(p, XPV.build * P.val); } /* 같은 칸은 한 번만(짓고 허물기 반복 방지) */ const q = { k: k, tx: tx, ty: ty, hp: bldHpNew(p, k), mx: bldHpNew(p, k), r: BLD.rot | 0 }; b.parts.push(q); bldBlk(q);
   CB.fx.push({ k: 'dust', x: (tx + 0.5) * TS, y: (ty + 0.8) * TS, t: 0 }); fxNum((tx + 0.5) * TS, ty * TS - 8, P.ic + ' 완성!', '#ffe9a0');
   if (k === 'banner') bldMsg('🚩 내 마을의 시작이에요! 이제 목책·성벽·망루·집을 지어 키워 봐요. 일정 시간이 지나면 적이 쳐들어와요.');
   bldRefresh();
@@ -151,24 +156,60 @@ function bldUpdate(dt) {
 }
 
 /* ---------- 그리기 ---------- */
-function bldDrawPart(q, t) {
+const BLINK = { fence: 1, wall: 1, gate: 1, tower: 1, banner: 1 };
+function bldNb(b, tx, ty) {      /* 이어질 이웃 {n,e,s,w} (멀쩡한 울타리·성벽·대문·망루·깃발) */
+  const g = function (dx, dy) { const o = bldPartAt(b, tx + dx, ty + dy); return !!(o && o.hp > 0 && BLINK[o.k]); };
+  return { n: g(0, -1), e: g(1, 0), s: g(0, 1), w: g(-1, 0) };
+}
+function bldDrawPart(q, t, ghost) {
   const P = BPART[q.k], x = q.tx * TS, y = (q.ty + 1) * TS, R = function (c, a, b2, w, h) { ctx.fillStyle = c; ctx.fillRect(x + a, y + b2, w, h); }, hurt = q.hp < bldMax(q) * 0.5;
-  if (q.hp <= 0) { R('rgba(30,30,20,.22)', 2, -6, 28, 6); R('#8a7a62', 4, -8, 8, 6); R('#6e6250', 14, -6, 9, 5); R('#9a8a70', 22, -9, 6, 6); R('#5a3f22', 8, -3, 14, 3); return; }
-  ctx.fillStyle = 'rgba(30,50,20,.24)'; ctx.beginPath(); ctx.ellipse(x + 16, y - 2, 15, 5, 0, 0, 7); ctx.fill();
-  if (q.flash > 0) ctx.globalAlpha = 0.6;
-  if (q.k === 'fence') { const c1 = hurt ? '#7a5a38' : '#9a6a30', c2 = '#6b4220'; R(c2, 1, -12, 30, 3); R(c2, 1, -6, 30, 3); for (let i = 0; i < 4; i++) { R(c1, 2 + i * 8, -20, 5, 20); R('#c8924a', 2 + i * 8, -20, 5, 3); } if (hurt) { R('#4a2c12', 10, -14, 4, 8); } }
-  else if (q.k === 'wall') { R('#8d8d8d', 0, -24, 32, 24); R('#b8b8b8', 0, -26, 32, 4); R('#6f6f6f', 0, -8, 32, 2); R('#6f6f6f', 0, -16, 32, 2); R('#6f6f6f', 10, -24, 2, 8); R('#6f6f6f', 22, -16, 2, 8); R('#6f6f6f', 6, -8, 2, 8); R('#b8b8b8', 0, -30, 6, 6); R('#b8b8b8', 13, -30, 6, 6); R('#b8b8b8', 26, -30, 6, 6); if (hurt) { R('#4a4a4a', 12, -20, 3, 12); R('#4a4a4a', 18, -14, 5, 3); } }
-  else if (q.k === 'tower') { R('#8d8d8d', 4, -16, 24, 16); R('#6f6f6f', 4, -8, 24, 2); R('#7a5226', 12, -44, 8, 28); R('#9a6a30', 4, -50, 24, 7); R('#7a5226', 6, -56, 3, 7); R('#7a5226', 23, -56, 3, 7); R('#b3261e', 8, -62, 16, 6); R('#8a1a14', 12, -66, 8, 4); if (hurt) R('#3a2a1a', 8, -30, 5, 10); }
-  else if (q.k === 'house') { R('#d9c7a0', 3, -18, 26, 18); R('#b8a680', 3, -4, 26, 4); R('#4a2a14', 13, -13, 7, 13); R('#7a5a38', 2, -26, 28, 9); R('#5a4a3a', 5, -33, 22, 8); R('#3d3224', 9, -38, 14, 6); if (hurt) { R('#3a2a1a', 20, -24, 5, 10); } }
-  else if (q.k === 'banner') { R('#5b4020', 14, -50, 4, 50); R('#c0392b', 18, -50, 20, 14); R('#e0b030', 22, -46, 8, 6); R('#8a6a3a', 10, -4, 12, 4); }
+  const K = '#14181b', RO = function (c, a, b2, w, h) { R(K, a - 2, b2 - 2, w + 4, h + 4); R(c, a, b2, w, h); }, r = (q.r | 0);
+  if (q.hp <= 0) { R('rgba(30,30,20,.22)', 2, -6, 28, 6); RO('#a39a8c', 4, -8, 8, 6); RO('#6e655a', 14, -6, 9, 5); RO('#cfc9bc', 22, -9, 6, 6); RO('#96533f', 8, -3, 14, 3); return; }
+  ctx.fillStyle = 'rgba(20,30,15,.30)'; ctx.beginPath(); ctx.ellipse(x + 16, y - 2, 15, 5, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(20,30,15,.18)'; ctx.beginPath(); ctx.ellipse(x + 16, y - 2, 11, 3, 0, 0, 7); ctx.fill();
+  if (q.flash > 0) ctx.globalAlpha = 0.6; if (ghost) ctx.globalAlpha = 0.6;
+  const nb = (q.k === 'fence' || q.k === 'wall' || q.k === 'gate') ? bldNb(bld(human()), q.tx, q.ty) : null;
+  let hasH = false, hasV = false; if (nb) { hasH = nb.e || nb.w; hasV = nb.n || nb.s; if (!hasH && !hasV) { hasH = (r & 1) === 0; hasV = !hasH; } }
+  const LI = hurt ? '#e0955f' : '#ffad5d', MI = hurt ? '#b5562f' : '#e66a3a', DK = '#96533f';
+  if (q.k === 'fence') {
+    if (hasH) { const x0 = nb.w ? 0 : (hasV ? 12 : 4), x1 = nb.e ? 32 : (hasV ? 20 : 28); RO(MI, x0, -15, x1 - x0, 3); RO(MI, x0, -8, x1 - x0, 3); R(LI, x0, -15, x1 - x0, 1); R(LI, x0, -8, x1 - x0, 1); }
+    if (hasV) { const y0 = nb.n ? -46 : (hasH ? -26 : -32), y1 = nb.s ? -2 : -12; RO(MI, 13, y0, 3, y1 - y0 - 2); RO(MI, 18, y0 + 4, 3, y1 - y0 - 6); R(LI, 13, y0, 1, y1 - y0 - 2); }
+    RO(DK, 12, -22, 8, 22); R(LI, 12, -22, 8, 4); R(MI, 12, -18, 3, 18);
+    if (hurt) R('#14181b', 14, -12, 4, 8);
+  } else if (q.k === 'wall') {
+    const S1 = '#cfc9bc', S2 = '#a39a8c', S3 = '#6e655a';
+    if (hasH) { const x0 = nb.w ? 0 : (hasV ? 8 : 2), x1 = nb.e ? 32 : (hasV ? 24 : 30); RO(S2, x0, -22, x1 - x0, 22); R(S1, x0, -22, x1 - x0, 4); R(S3, x0, -8, x1 - x0, 2); R(S3, x0, -15, x1 - x0, 2); for (let bx = x0 + 6; bx < x1 - 2; bx += 10) { R(S3, bx, -22 + 4, 2, 9); R(S3, bx + 5, -8, 2, 6); } }
+    if (hasV) { const y0 = nb.n ? -44 : (hasH ? -30 : -36), y1 = nb.s ? -2 : -4; RO(S2, 10, y0, 12, y1 - y0); R(S1, 10, y0, 12, 4); R(S3, 10, y0 + 8, 12, 2); }
+    RO(S2, 8, -30, 16, 30); R(S1, 8, -30, 16, 5); R(S3, 8, -14, 16, 2); R(S3, 15, -24, 2, 10);
+    if (hurt) { R('#3a352e', 12, -22, 3, 14); R('#3a352e', 18, -14, 5, 3); }
+  } else if (q.k === 'gate') {
+    const front = hasH || (!hasV && (r & 1) === 0);
+    if (front) {
+      if (nb.w) { RO(MI, 0, -15, 6, 3); RO(MI, 0, -8, 6, 3); } if (nb.e) { RO(MI, 26, -15, 6, 3); RO(MI, 26, -8, 6, 3); }
+      RO(DK, 3, -34, 6, 34); RO(DK, 23, -34, 6, 34); R(LI, 3, -34, 2, 34); R(LI, 23, -34, 2, 34); RO('#c0392b', -2, -44, 36, 8); R('#ff8a7a', -2, -44, 36, 2); RO(DK, 4, -38, 24, 3);
+      R('rgba(20,15,10,.55)', 9, -30, 14, 30);
+    } else {
+      if (nb.n) RO(MI, 14, -46, 4, 14); if (nb.s) RO(MI, 14, -8, 4, 10);
+      RO(DK, 11, -34, 10, 34); R(LI, 11, -34, 3, 34); RO('#c0392b', 7, -44, 18, 8); R('#ff8a7a', 7, -44, 18, 2); R('rgba(20,15,10,.55)', 15, -28, 2, 28);
+    }
+    if (hurt) R('#14181b', 14, -20, 4, 10);
+  } else if (q.k === 'tower') { RO('#a39a8c', 4, -16, 24, 16); R('#6e655a', 4, -8, 24, 2); RO(MI, 12, -44, 8, 28); RO(LI, 4, -50, 24, 7); RO(DK, 6, -56, 3, 7); RO(DK, 23, -56, 3, 7); RO('#c0392b', 8, -62, 16, 6); RO('#8a1a14', 12, -66, 8, 4); if (hurt) R('#3a2a1a', 8, -30, 5, 10); }
+  else if (q.k === 'house') {
+    RO('#f1e3bd', 3, -18, 26, 18); R('#cdb98a', 3, -4, 26, 4); RO(MI, 2, -26, 28, 9); RO('#e6b45a', 5, -33, 22, 8); RO('#c98a3a', 9, -38, 14, 6);
+    if (r === 0) RO('#5c3b2a', 13, -13, 7, 13);                                   /* 앞: 문 */
+    else if (r === 1) { RO('#8fb7d9', 7, -14, 6, 6); RO('#8fb7d9', 19, -14, 6, 6); }  /* 뒤: 문 없이 창 */
+    else if (r === 2) { RO('#5c3b2a', 4, -13, 6, 13); RO('#8fb7d9', 17, -14, 7, 6); }  /* 왼쪽 문 */
+    else { RO('#5c3b2a', 22, -13, 6, 13); RO('#8fb7d9', 8, -14, 7, 6); }              /* 오른쪽 문 */
+    if (hurt) { R('#3a2a1a', 20, -24, 5, 10); }
+  }
+  else if (q.k === 'banner') { RO('#96533f', 14, -50, 4, 50); RO('#c0392b', 18, -50, 20, 14); R('#ffd24a', 22, -46, 8, 6); RO('#a39a8c', 10, -4, 12, 4); }
   ctx.globalAlpha = 1;
-  if (q.hp < bldMax(q)) { const w = 26 * q.hp / bldMax(q); R('rgba(0,0,0,.55)', 3, -(q.k === 'tower' ? 70 : q.k === 'banner' ? 58 : 40), 26, 5); R(q.hp / bldMax(q) > 0.5 ? '#5ec96a' : '#e5584a', 4, -(q.k === 'tower' ? 69 : q.k === 'banner' ? 57 : 39), w - 2, 3); }
+  if (!ghost && q.hp < bldMax(q)) { const w = 26 * q.hp / bldMax(q); R('rgba(0,0,0,.55)', 3, -(q.k === 'tower' ? 70 : q.k === 'banner' ? 58 : 46), 26, 5); R(q.hp / bldMax(q) > 0.5 ? '#5ec96a' : '#e5584a', 4, -(q.k === 'tower' ? 69 : q.k === 'banner' ? 57 : 45), w - 2, 3); }
 }
 function bldItems(items, x0, y0, x1, y1) {
   if (S.view === 'teacher') return; const b = bld(human());
   b.parts.forEach(function (q) { const x = q.tx * TS, y = q.ty * TS; if (x < x0 - 60 || x > x1 + 40 || y < y0 - 40 || y > y1 + 100) return; items.push({ k: 'x', y: (q.ty + 1) * TS - 1, draw: function (t) { bldDrawPart(q, t); } }); });
   BLD.fx.forEach(function (f) { items.push({ k: 'x', y: Math.max(f.y1, f.y2) + 30, draw: function () { ctx.strokeStyle = f.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke(); } }); });
-  if (BLD.mode && BLD.hover) { const h = BLD.hover; items.push({ k: 'x', y: 1e9, draw: function () { const p = human(), b2 = bld(p); let ok; if (BLD.tool === 'build') ok = !bldCheck(p, b2, BLD.sel, h.tx, h.ty); else ok = !!bldPartAt(b2, h.tx, h.ty); ctx.fillStyle = ok ? 'rgba(90,220,110,.38)' : 'rgba(230,70,60,.38)'; ctx.fillRect(h.tx * TS, h.ty * TS, TS, TS); ctx.strokeStyle = ok ? '#7dff8c' : '#ff7a6a'; ctx.lineWidth = 2; ctx.strokeRect(h.tx * TS + 1, h.ty * TS + 1, TS - 2, TS - 2); } }); }
+  if (BLD.mode && BLD.hover) { const h = BLD.hover; items.push({ k: 'x', y: 1e9, draw: function () { const p = human(), b2 = bld(p); let ok; if (BLD.tool === 'build') ok = !bldCheck(p, b2, BLD.sel, h.tx, h.ty); else ok = !!bldPartAt(b2, h.tx, h.ty); ctx.fillStyle = ok ? 'rgba(90,220,110,.38)' : 'rgba(230,70,60,.38)'; ctx.fillRect(h.tx * TS, h.ty * TS, TS, TS); ctx.strokeStyle = ok ? '#7dff8c' : '#ff7a6a'; ctx.lineWidth = 2; ctx.strokeRect(h.tx * TS + 1, h.ty * TS + 1, TS - 2, TS - 2); if (BLD.tool === 'build') bldDrawPart({ k: BLD.sel, tx: h.tx, ty: h.ty, hp: 99, mx: 99, r: BLD.rot | 0 }, 0, true); } }); }
 }
 function bldScreen() {
   if (S.view === 'teacher' || M.open) return; const ev = BLD.ev, I = BINV[S.era] || BINV[2], p = human(), b = bld(p); let line = '', col = '';
@@ -187,13 +228,13 @@ function bldScreen() {
     '@media (max-height:480px){#bldbar{bottom:84px}.bb{min-width:46px;height:46px;font-size:10px}.bb span{font-size:17px}}';
   document.head.appendChild(st);
   const bar = document.createElement('div'); bar.id = 'bldbar'; bar.hidden = true; document.body.appendChild(bar); BLD.bar = bar;
-  bar.addEventListener('click', function (e) { const bt = e.target.closest('button'); if (!bt) return; const a = bt.dataset.b; if (a === 'close') { bldMode(false); return; } if (BPART[a]) { BLD.tool = 'build'; BLD.sel = a; } else if (a === 'fix' || a === 'remove') BLD.tool = a; bldRefresh(); });
+  bar.addEventListener('click', function (e) { const bt = e.target.closest('button'); if (!bt) return; const a = bt.dataset.b; if (a === 'close') { bldMode(false); return; } if (BPART[a]) { BLD.tool = 'build'; BLD.sel = a; } else if (a === 'rot') { BLD.rot = ((BLD.rot | 0) + 1) % 4; if (BLD.tool !== 'build') BLD.tool = 'rotate'; } else if (a === 'turn') BLD.tool = 'rotate'; else if (a === 'fix' || a === 'remove') BLD.tool = a; bldRefresh(); });
   const cv2 = document.getElementById('cv'); cv2.addEventListener('pointermove', function (e) { if (!BLD.mode) return; BLD.hover = { tx: Math.floor((cam.x + (e.clientX - vw / 2) / cam.z) / TS), ty: Math.floor((cam.y + (e.clientY - vh / 2) / cam.z) / TS) }; });
 })();
 function bldRefresh() { try { const bt = document.getElementById('bottom'), r = bt ? bt.getBoundingClientRect() : null, bb = (r && r.height > 0 && getComputedStyle(bt).display !== 'none') ? Math.ceil(innerHeight - r.top + 6) : 0; BLD.bar.style.bottom = '92px'; BLD.bar.style.visibility = bb ? 'hidden' : 'visible'; } catch (e) { } /* 아래 메뉴줄이 보이면 그 위로 */
   const p = human(), b = bld(p), w = bldWood(p), s = bldStone(p);
   BLD.bar.innerHTML = '<div class="bb res"><span>🎒</span>🪵' + w + ' 🪨' + s + '</div>' + BORDER.map(function (k) { const P = BPART[k], CO = bldCost(p, k), ok = w >= CO.w && s >= CO.s; return '<button class="bb' + (BLD.tool === 'build' && BLD.sel === k ? ' on' : '') + (ok ? '' : ' no') + '" data-b="' + k + '" title="' + P.tip + '"><span>' + P.ic + '</span>' + P.n + '<small>🪵' + P.wood + (P.stone ? ' 🪨' + P.stone : '') + '</small></button>'; }).join('') +
-    '<button class="bb' + (BLD.tool === 'fix' ? ' on' : '') + '" data-b="fix"><span>🔨</span>수리</button><button class="bb' + (BLD.tool === 'remove' ? ' on' : '') + '" data-b="remove"><span>🗑️</span>허물기</button><button class="bb" data-b="close"><span>✖</span>닫기</button>';
+    '<button class="bb" data-b="rot" title="새로 지을 건물의 방향을 돌려요"><span>' + ['↔', '↕', '↔', '↕'][BLD.rot | 0] + '</span>방향 ' + ((BLD.rot | 0) + 1) + '</button><button class="bb' + (BLD.tool === 'rotate' ? ' on' : '') + '" data-b="turn" title="이미 지은 건물을 눌러 돌려요"><span>🔄</span>돌리기</button><button class="bb' + (BLD.tool === 'fix' ? ' on' : '') + '" data-b="fix"><span>🔨</span>수리</button><button class="bb' + (BLD.tool === 'remove' ? ' on' : '') + '" data-b="remove"><span>🗑️</span>허물기</button><button class="bb" data-b="close"><span>✖</span>닫기</button>';
 }
 function bldMode(on) {
   if (S.view === 'teacher') return; if (on && nearNode(human(), 250) !== null) { UI.toast('🏗️ 마을 밖으로 나가서 지어요 (마을 안에서는 건축할 수 없어요)'); return; } BLD.mode = on; BLD.bar.hidden = !on; if (on) { bldRefresh(); if (!BLD.tip) { BLD.tip = 1; const p = human(); UI.toast('🏗️ 나무는 두 번 베면 목재, 산 가까이서 공격하면 돌! 모은 재료로 먼저 🚩 본영 깃발을 세워요.'); } } else BLD.hover = null;
