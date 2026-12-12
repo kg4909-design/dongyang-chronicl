@@ -339,3 +339,15 @@
 - 한국 탑다운 도트 팩은 검색에서 찾지 못했다(한옥 결과는 3D 언리얼 에셋뿐). 중국은 대부분 유료이고, B.B.Bits의 Three Kingdoms Gate Tower Tileset만 상업 이용 무료로 안내돼 있다(16px, 직접 받아 확인 필요).
 [Lessons Learned] 나라별 구분은 그림을 새로 모으기보다 한 팩을 색으로 갈아입히면 톤 일관성이 지켜진다 → 단, 모양 차이(처마·담장)는 별도 소품으로 보충해야 한다.
 [Lessons Learned] 색 변환은 영역(지붕/벽)을 위치로 나눠야 한다 → 같은 빨강이 지붕과 기둥에 함께 있어 색만으로는 구분되지 않는다.
+
+## Ninja Adventure 그림 적용 + HD-2D 빛 연출 (2026-12-12, 2D 엔진)
+- 그림: `tools/make_na_atlas.py "<팩 폴더>"` → `art/na/atlas.png`(미리보기)·`src/na_data.js`(base64+좌표+자동타일 표). 팩 원본은 저장소에 없다(필요한 조각만 CC0 아틀라스로 남김). 바닥 규칙은 `art/na/floor_rules.json`.
+- 적용: `src/na.js`(build.py가 world.js 뒤에 넣음)가 이미지를 불러온 뒤 `TILE.grass`·`SPR.tree/hut/hanok/hanokS/hall/mtn/gate`·`charSpr`를 갈아끼운다. 불러오기 전·실패 시엔 옛 도트 그림이 그대로 나온다. 길·모래 가장자리는 `naGround`(이웃 8칸 → 자동 타일), 건물 나라별 색은 아틀라스를 만들 때 색 변환(kr 기와·초가, cn 회색 지붕+붉은 기둥, jp 원본).
+- 스프라이트 기준점은 그림 객체의 `ax/ay`(도트 단위)로 둔다. `spr()`가 `img.ay`가 있으면 그것을 쓴다. 높이를 `HGT`에 넣어 이름표 높이를 맞춘다.
+- 빛 연출: 비네트·아침 안개·대각선 빛줄기는 한 번 그려 둔 그림을 화면 위 DOM(`#nafx`)으로 얹고(합성은 GPU), 반딧불만 320x180 작은 캔버스에 그린다. 레벨 0 끔/1 빛줄기/2 반딧불, 프레임 평균 24ms 초과가 2초 이어지면 자동으로 한 단계 내린다. `?fx=0~2` 또는 localStorage `dyc_fx`로 고정. 접지 그림자는 겹친 타원 3개(`naShadow`), 플레이어 색은 발밑 고리(`naRing`).
+- 떠 있는 조이스틱(ui.js `floatJoy`): 터치로 화면 왼쪽 55%에서 14px 넘게 끌면 그 자리에 조이스틱이 생긴다(톡 누르면 기존 탭 걸어가기). 마우스는 기존 고정 조이스틱.
+- 시험: `test/na_look.py`(스크린샷), `na_eras.py`(시대별 마을), `na_perf.py`(효과 단계별 프레임), `na_joy.py`. e2e 겹침 검사는 통과.
+- 아직 옛 그림: 적(`foeSpr`), 동물(`LSPR`), 채집품·유적·배·백두산·마을 NPC 이름표. 실제 태블릿 FPS·손맛은 미확인(헤드리스 측정만: fx0 18.9ms → fx2 21.3ms).
+[Lessons Learned] 화면 전체에 겹치는 효과는 매 프레임 캔버스에 큰 그림을 다시 그리지 말고 미리 구운 그림을 DOM으로 얹는다 → 같은 효과가 헤드리스 기준 16ms에서 2ms로 줄었다.
+[Lessons Learned] `page.evaluate`에 인자를 여러 개 넘길 땐 배열 하나로 넘기고 `([a,b])=>`로 받는다(안 하면 조용히 undefined).
+[Lessons Learned] 함수 선언(`charSpr`)은 같은 IIFE 안에서 재대입할 수 있어 옛 그림을 대체할 때 호출처를 안 고쳐도 된다. 단 캐시(`CHARC`)는 교체 시 비운다.

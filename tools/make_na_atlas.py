@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Ninja Adventure(Pixel-Boy, CC0) 팩에서 게임에 쓸 조각만 모아 아틀라스 한 장으로 만들어요.
+사용: python3 tools/make_na_atlas.py "<팩 폴더>" [바닥 규칙 json]
+결과: art/na/atlas.png (미리보기용) + src/na_data.js (게임에 들어가는 base64 + 좌표)
+팩 원본은 저장소에 넣지 않아요(필요한 조각만 atlas.png 로 남김, CC0)."""
+import sys, json, base64, colorsys, pathlib, io
+import numpy as np, cv2
+from PIL import Image
+
+root = pathlib.Path(__file__).resolve().parent.parent
+PACK = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/nafull/Ninja Adventure - Asset Pack')
+RULES = json.load(open(sys.argv[2] if len(sys.argv) > 2 else root / 'art/na/floor_rules.json'))
+TS = PACK / 'Backgrounds/Tilesets/'
+flo = Image.open(TS / 'TilesetFloor.png').convert('RGBA')
+nat = Image.open(TS / 'TilesetNature.png').convert('RGBA')
+hou = Image.open(TS / 'TilesetHouse.png').convert('RGBA')
+wat = Image.open(TS / 'TilesetWater.png').convert('RGBA')
+
+def keep_main(im):
+    a = np.array(im)[:, :, 3]; m = (a > 0).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.dilate(m, np.ones((3, 3), np.uint8)), connectivity=8)
+    if n <= 2: return im
+    best = 1 + int(np.argmax(st[1:, 4])); arr = np.array(im); arr[lab != best] = 0
+    o = Image.fromarray(arr); bb = o.getbbox(); return o.crop(bb) if bb else o
+
+def recolor(im, rule, ymax=None, ymin=0):
+    arr = np.array(im).astype(np.float32) / 255; out = arr.copy(); h, w = arr.shape[:2]
+    for y in range(ymin, ymax if ymax is not None else h):
+        for x in range(w):
+            r, g, b, a = arr[y, x]
+            if a == 0: continue
+            hh, ss, vv = colorsys.rgb_to_hsv(r, g, b)
+            if vv < 0.22: continue
+            res = rule(hh * 360, ss, vv)
+            if res is None: continue
+            nh, ns, nv = res; rr, gg, bb = colorsys.hsv_to_rgb((nh % 360) / 360, max(0, min(1, ns)), max(0, min(1, nv)))
+            out[y, x, :3] = (rr, gg, bb)
+    return Image.fromarray((out * 255).astype(np.uint8))
+
+isred = lambda h, s: (h < 22 or h > 335) and s > 0.35
+isorange = lambda h, s: 10 <= h <= 50 and s > 0.45
+house_red = keep_main(hou.crop((192, 0, 256, 50))); house_or = keep_main(hou.crop((0, 0, 64, 50)))
+ROOF = int(house_red.height * 0.56); RO2 = int(house_or.height * 0.55)
+kr = recolor(house_red, lambda h, s, v: (222, 0.16 + 0.10 * (1 - v), v * 0.72) if isred(h, s) else None, ymax=ROOF)
+def kwall(h, s, v):
+    if isred(h, s): return (26, 0.55, v * 0.78)
+    if 25 <= h <= 55 and s < 0.6: return (40, 0.07, min(1, v * 1.06 + 0.05))
+kr = recolor(kr, kwall, ymin=ROOF)
+kc = recolor(house_or, lambda h, s, v: (44, 0.50, min(1, v * 0.98)) if isorange(h, s) else None, ymax=RO2)
+def mud(h, s, v):
+    if s > 0.5 and 8 <= h <= 32: return (26, 0.50, v * 0.72)
+    if 15 <= h <= 55 and s <= 0.5 and v > 0.45: return (40, 0.15, min(1, v * 1.14))
+kc = recolor(kc, mud, ymin=RO2)
+cn = recolor(house_red, lambda h, s, v: (175, 0.20, v * 0.62) if isred(h, s) else None, ymax=ROOF)
+wood = keep_main(hou.crop((400, 226, 466, 306)))   # 큰 목조 집 → 나라별 지붕색
+def roofhue(hue, sat, vf):
+    return lambda h, s, v: (hue, sat, v * vf) if (8 <= h <= 40 and s > 0.25) else None
+hall_kr = recolor(wood, roofhue(215, 0.16, 0.80), ymax=int(wood.height * 0.62))
+hall_cn = recolor(wood, roofhue(2, 0.62, 0.95), ymax=int(wood.height * 0.62))
+hall_jp = wood
+
+SPRITES = {   # 이름: PIL 이미지
+    'pine': keep_main(nat.crop((32, 0, 64, 32))), 'round': keep_main(nat.crop((256, 0, 288, 32))),
+    'cherry_s': keep_main(nat.crop((224, 0, 256, 32))), 'pinegrp': keep_main(nat.crop((0, 32, 64, 76))),
+    'big': keep_main(nat.crop((64, 32, 131, 76))), 'cherry': keep_main(nat.crop((192, 32, 258, 76))),
+    'big2': keep_main(nat.crop((256, 32, 322, 76))), 'rock': keep_main(nat.crop((270, 222, 338, 272))),
+    'h_kr': kr, 'h_kc': kc, 'h_cn': cn, 'h_jp': house_red, 'h_or': house_or,
+    'hall_kr': hall_kr, 'hall_cn': hall_cn, 'hall_jp': hall_jp,
+    'dome': keep_main(hou.crop((47, 127, 96, 161))), 'torii': keep_main(hou.crop((6, 80, 44, 114))),
+    'shop': keep_main(hou.crop((304, 0, 368, 50))), 'thatch': keep_main(hou.crop((400, 112, 466, 193))),
+}
+CHARS = {'mu': 'FighterRed', 'ji': 'Monk2', 'jeong': 'Noble', 'mae': 'Villager4', 'npc1': 'Master', 'npc2': 'Child',
+         'npc3': 'Hunter', 'npc4': 'Woman', 'npc5': 'OldMan', 'npc6': 'Villager', 'npc7': 'Princess', 'npc8': 'Boy'}
+for k, name in CHARS.items():
+    SPRITES['c_' + k] = Image.open(PACK / 'Actor/Character' / name / 'SpriteSheet.png').convert('RGBA')
+
+def tile(sh, c, r): return sh.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))
+TILES = {}
+for i, (c, r) in enumerate([(0, 12), (1, 12), (2, 12), (3, 12), (4, 12), (2, 11), (3, 11)]): TILES['grass%d' % i] = tile(flo, c, r)
+for i, (c, r) in enumerate([(0, 11), (1, 11), (2, 10), (3, 10), (4, 10), (5, 10)]): TILES['deco%d' % i] = tile(nat, c, r)
+BLOCKS = {'dirt': flo.crop((0, 7 * 16, 11 * 16, 13 * 16)), 'sand': flo.crop((0, 0, 11 * 16, 6 * 16))}
+
+# ---- 아틀라스 배치(선반 방식) ----
+items = []
+for k, im in SPRITES.items(): items.append((k, im))
+for k, im in BLOCKS.items(): items.append(('b_' + k, im))
+for k, im in TILES.items(): items.append(('t_' + k, im))
+items.sort(key=lambda kv: -kv[1].height)
+AW = 512; x = y = 0; rowh = 0; pos = {}
+for k, im in items:
+    if x + im.width > AW: x = 0; y += rowh + 1; rowh = 0
+    pos[k] = [x, y, im.width, im.height]; x += im.width + 1; rowh = max(rowh, im.height)
+AH = y + rowh
+atlas = Image.new('RGBA', (AW, AH), (0, 0, 0, 0))
+for k, im in items: atlas.paste(im, tuple(pos[k][:2]))
+(root / 'art/na').mkdir(parents=True, exist_ok=True); atlas.save(root / 'art/na/atlas.png')
+
+# 바닥 규칙: 8방향 이웃 비트 → 블록 안 (칸,줄)
+names = ['top_side', 'top_right_corner', 'right_side', 'bottom_right_corner', 'bottom_side', 'bottom_left_corner', 'left_side', 'top_left_corner']
+lut = {}
+for k, v in RULES.items():
+    if v['terrain'] != 1: continue
+    c, r = map(int, k.split(',')); sig = ''.join('1' if v[n] else '0' for n in names)
+    if 7 <= r < 13 and c < 11: lut.setdefault(sig, [c, r - 7])
+buf = io.BytesIO(); atlas.save(buf, 'PNG')
+b64 = base64.b64encode(buf.getvalue()).decode()
+js = '/* 자동 생성: tools/make_na_atlas.py · Ninja Adventure by Pixel-Boy (CC0) */\nconst NA_PNG = "data:image/png;base64,' + b64 + '";\nconst NA_POS = ' + json.dumps(pos, separators=(',', ':')) + ';\nconst NA_LUT = ' + json.dumps(lut, separators=(',', ':')) + ';\n'
+(root / 'src/na_data.js').write_text(js, encoding='utf8')
+print('atlas', atlas.size, 'png', len(buf.getvalue()) // 1024, 'KB', 'lut', len(lut), 'sprites', len(SPRITES))

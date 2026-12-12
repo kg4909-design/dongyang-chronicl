@@ -361,10 +361,10 @@ function mainSpr(n) { const e = S.era; return e === 1 ? SPR.hut : e === 2 ? SPR.
 function topY(n) {   // 이름표를 달 높이(월드 y)
   const c = tileOf(n), by = (c.cy - 1) * TS;
   if (n.id === 'baekdu') return by - 124; if (n.id === 'greatwall') return by - 100;
-  return by - 2 * (S.era === 1 ? 30 : S.era === 2 ? 38 : 62);
+  return by - 2 * (S.era === 1 ? HGT.hut : S.era === 2 ? HGT.hanok : HGT.hall);
 }
-function spr(img, x, y, ox, oy) { ctx.drawImage(img, Math.round(x - ox * 2), Math.round(y - oy * 2), img.width * 2, img.height * 2); }
-function shadow(x, y, rx, ry) { ctx.fillStyle = 'rgba(30,50,20,.26)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+function spr(img, x, y, ox, oy) { if (img.ay !== undefined) { ox = img.ax; oy = img.ay; } ctx.drawImage(img, Math.round(x - ox * 2), Math.round(y - oy * 2), img.width * 2, img.height * 2); }
+function shadow(x, y, rx, ry) { if (NA.ready) { naShadow(x, y, rx, ry); return; } ctx.fillStyle = 'rgba(30,50,20,.26)'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
 function drawObj(o, t) {
   switch (o.k) {
     case 'tree': if (o.cutT > S.t) { shadow(o.x, o.y - 5, 10, 4); ctx.fillStyle = '#7a5226'; ctx.fillRect(o.x - 5, o.y - 12, 10, 8); ctx.fillStyle = '#c8924a'; ctx.fillRect(o.x - 5, o.y - 12, 10, 3); break; } shadow(o.x, o.y - 5, 15, 6); if (o.shk > S.t) { const sh = Math.sin((S.t - o.shk) * 60) * 3 * (o.shk - S.t) / 0.3; spr(SPR.tree[o.v], o.x + Math.round(sh), o.y - 6, 9, 23); } else spr(SPR.tree[o.v], o.x, o.y - 6, 9, 23); break;
@@ -390,7 +390,7 @@ function drawPlayer(p, t) {
   }
   if (p.horse) { shadow(x, y + 1, 22, 6); const hf = p.moving ? (((t * 10) | 0) & 1) : 0, fl = p.face < 0 ? -1 : 1; ctx.save(); ctx.translate(x, y); ctx.scale(fl, 1); ctx.drawImage(LSPR.horse[hf], -26, -34, 52, 36); ctx.restore(); ctx.drawImage(charSpr(p.color, p.job, dir, 0), x - 16, y - 66, 32, 48); return; }
   if (combatDrawPlayer(p, t, x, y, dir, fr)) return;
-  shadow(x, y + 1, 12, 5);
+  shadow(x, y + 1, 12, 5); if (NA.ready) naRing(x, y, p.color);
   ctx.drawImage(charSpr(p.color, p.job, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
   combatDrawPlayerAfter(p, x, y);
 }
@@ -409,7 +409,7 @@ function render(t) {
     const id = ty * GW + tx, c = terr[id]; let im;
     if (c === T.DEEP) im = TILE.deep[wf]; else if (c === T.SHAL) im = TILE.shal[wf]; else if (c === T.RIVY) im = TILE.rivy[wf]; else if (c === T.RIVB) im = TILE.rivb[wf];
     else if (c === T.WALL) im = TILE.wall; else if (c === T.BRIDGE) im = TILE.bridge;
-    else { const r = hash2(tx, ty, 3); const v = c === T.GRASS ? (r < 0.5 ? 0 : r < 0.75 ? 4 : r < 0.85 ? 5 : r < 0.92 ? 2 : r < 0.97 ? 1 : 3) : (r * 6) | 0; im = (c === T.GRASS ? TILE.grass : c === T.SAND ? TILE.sand : TILE.road)[v]; }
+    else { const r = hash2(tx, ty, 3); const v = c === T.GRASS ? (r < 0.5 ? 0 : r < 0.75 ? 4 : r < 0.85 ? 5 : r < 0.92 ? 2 : r < 0.97 ? 1 : 3) : (r * 6) | 0; im = (c === T.GRASS ? TILE.grass : c === T.SAND ? TILE.sand : TILE.road)[v]; if (NA.ready && c !== T.GRASS) im = naGround(c, tx, ty); }
     ctx.drawImage(im, tx * TS, ty * TS, TS, TS);
     if (c <= T.SHAL && foamMask[id]) ctx.drawImage(TILE.foam[foamMask[id]], tx * TS, ty * TS, TS, TS);
   }
@@ -434,7 +434,7 @@ function render(t) {
 
   // ---- 화면 좌표 레이어 (글자) ----
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawAtmosphere(t); drawCombatScreen(); zeldaScreen(); bldScreen();
+  drawAtmosphere(t); naFx(t); drawCombatScreen(); zeldaScreen(); bldScreen();
   NODES.forEach(function (n) {
     const X = sx(n.x), Y = sy(topY(n)) - 12;
     if (X < -120 || X > vw + 120 || Y < -60 || Y > vh + 140) return;

@@ -565,6 +565,18 @@ cv.addEventListener('pointerup', function (e) {
   function end(e) { if (e.pointerId !== id) return; id = null; k.style.transform = ''; S.players.forEach(function (p) { p.joy = null; }); }
   j.addEventListener('pointerup', end); j.addEventListener('pointercancel', end);
 })();
+/* 떠 있는 조이스틱: 화면 왼쪽을 손가락으로 끌면 그 자리에 조이스틱이 생겨요(짧게 톡 누르면 기존대로 걸어가기) */
+(function floatJoy() {
+  const j = $('joy'), k = $('knob'); let f = null; const R = 40;
+  cv.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' || S.view === 'teacher' || S.focus || M.open || BLD.mode || e.clientX > vw * 0.55) return; f = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }; });
+  cv.addEventListener('pointermove', function (e) {
+    if (!f || e.pointerId !== f.id) return; let dx = e.clientX - f.x, dy = e.clientY - f.y; const m = Math.hypot(dx, dy);
+    if (!f.on) { if (m < 14) return; f.on = true; try { cv.setPointerCapture(f.id); } catch (x) { } const w = j.offsetWidth, h = j.offsetHeight; j.style.left = Math.max(4, Math.min(vw - w - 4, f.x - w / 2)) + 'px'; j.style.top = Math.max(60, Math.min(vh - h - 4, f.y - h / 2)) + 'px'; j.style.bottom = 'auto'; }
+    if (m > R) { dx = dx / m * R; dy = dy / m * R; } k.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; if (S.focus || S.view === 'teacher') return; human().joy = { x: dx / R, y: dy / R };
+  });
+  function end(e) { if (!f || e.pointerId !== f.id) return; const on = f.on; f = null; if (on) { j.style.left = j.style.top = j.style.bottom = ''; k.style.transform = ''; S.players.forEach(function (p) { p.joy = null; }); } }
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+})();
 const keys = {};
 const KCODE = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', KeyE: 'e', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright' };
 function kn(e) { return KCODE[e.code] || e.key.toLowerCase(); }   /* 한글 입력 상태에서도 물리 키 위치로 읽어요 */
