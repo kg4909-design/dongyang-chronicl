@@ -26,6 +26,18 @@ const NA = { ready: false, img: null, lv: 2, auto: true, cache: {}, ms: 16, slow
     const rk = bd('rock'); SPR.mtn = [rk, rk];
     SPR.gate = bd('torii'); SPR.gate.ay = SPR.gate.height - 6;
     HGT.hut = SPR.hut.height; HGT.hanok = hk.kr.height; HGT.hall = SPR.hall.kr.height;
+    /* 바닥 물: NA 하늘색 한 톤 + 물결 표시(타일마다 4가지×2프레임으로 격자 무늬를 줄임) */
+    const wt = function (base, mark, hi, f, v) { const c = mkc(16, 16), g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 16, 16); const o = f ? 2 : 0, P = function (col, x, y, w) { g.fillStyle = col; g.fillRect(((x + o) % 14 + 14) % 14, y, w, 1); };
+      P(mark, 2 + v * 3, 3 + v, 4); P(mark, 9 - v * 2, 9 + (v & 1), 3); P(hi, 5 + v, 12 - v, 3); P(hi, 11, 5 + v, 2); return c; };
+    const wset = function (base, mark, hi) { const a = []; for (let v = 0; v < 4; v++) for (let f = 0; f < 2; f++) a.push(wt(base, mark, hi, f, v)); return a; };
+    TILE.deep = wset('#65d0e8', '#4eb6d4', '#8fe6f4'); TILE.shal = wset('#71ddee', '#58c2dc', '#a6f0fa'); TILE.rivb = wset('#79dcec', '#5fc4da', '#b0f2fa'); TILE.rivy = wset('#dcc26e', '#c6aa56', '#efd98c');
+    /* 나머지 옛 그림도 같은 팩으로 */
+    const ic = function (k) { return cut('i_' + k); }; SPR.gather = { herb: ic('herb'), stone: ic('stone'), wood: ic('wood'), shell: ic('shell') };
+    SPR.boat = cut('boat'); SPR.baekdu = bd('rock_snow');
+    ['hare', 'deer', 'crane', 'fox', 'monkey'].forEach(function (k) {
+      const r = NA_POS['z_' + k], fw = r[2] >= r[3] * 1.7 ? r[2] / 2 : r[2], c = mkc(fw, r[3]), g = c.getContext('2d'); g.drawImage(NA.img, r[0], r[1], fw, r[3], 0, 0, fw, r[3]); LSPR.animal[k] = c;
+    });
+    LSPR.animal.tiger = (function () { const r = NA_POS.a_tiger, fw = r[2] / 2, c = mkc(fw, r[3]), g = c.getContext('2d'); g.drawImage(NA.img, r[0], r[1], fw, r[3], 0, 0, fw, r[3]); return c; })();
     NA.deco = []; for (let i = 0; i < 6; i++) NA.deco.push(cut('t_deco' + i));
     NA.sheet = {}; Object.keys(NA_POS).forEach(function (k) { if (k.indexOf('c_') === 0) NA.sheet[k.slice(2)] = NA_POS[k]; });
     NA.cache = {}; CHARC_RESET(); for (const k in FSPR) delete FSPR[k];
@@ -137,4 +149,4 @@ function naShadow(x, y, rx, ry) {
   ctx.fillStyle = 'rgba(20,34,18,.14)'; ctx.beginPath(); ctx.ellipse(x, y, rx * 0.5, ry * 0.5, 0, 0, 7); ctx.fill();
 }
 function naRing(x, y, col) { ctx.strokeStyle = col; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y + 2, 13, 5, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
-window.__NA = NA;
+window.__NA = NA; NA.dbg = function () { return { LSPR: LSPR, SPR: SPR }; };

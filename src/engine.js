@@ -394,6 +394,7 @@ function drawPlayer(p, t) {
   ctx.drawImage(charSpr(p.color, p.job, dir, fr), x - 16, y - 46 - (fr ? (fr === 1 ? 0 : 0) : 0), 32, 48);
   combatDrawPlayerAfter(p, x, y);
 }
+function wv(a, tx, ty) { return a.length > 2 ? 2 * ((hash2(tx, ty, 9) * (a.length / 2)) | 0) : 0; }
 function render(t) {
   if (S.view === 'teacher') return;
   const h = human(), z = cam.z, hw = vw / 2 / z, hh = vh / 2 / z;
@@ -407,7 +408,7 @@ function render(t) {
   const wf = ((t * 1.6) | 0) & 1;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const id = ty * GW + tx, c = terr[id]; let im;
-    if (c === T.DEEP) im = TILE.deep[wf]; else if (c === T.SHAL) im = TILE.shal[wf]; else if (c === T.RIVY) im = TILE.rivy[wf]; else if (c === T.RIVB) im = TILE.rivb[wf];
+    if (c === T.DEEP) im = TILE.deep[wf + wv(TILE.deep, tx, ty)]; else if (c === T.SHAL) im = TILE.shal[wf + wv(TILE.shal, tx, ty)]; else if (c === T.RIVY) im = TILE.rivy[wf + wv(TILE.rivy, tx, ty)]; else if (c === T.RIVB) im = TILE.rivb[wf + wv(TILE.rivb, tx, ty)];
     else if (c === T.WALL) im = TILE.wall; else if (c === T.BRIDGE) im = TILE.bridge;
     else { const r = hash2(tx, ty, 3); const v = c === T.GRASS ? (r < 0.5 ? 0 : r < 0.75 ? 4 : r < 0.85 ? 5 : r < 0.92 ? 2 : r < 0.97 ? 1 : 3) : (r * 6) | 0; im = (c === T.GRASS ? TILE.grass : c === T.SAND ? TILE.sand : TILE.road)[v]; if (NA.ready && c !== T.GRASS) im = naGround(c, tx, ty); }
     ctx.drawImage(im, tx * TS, ty * TS, TS, TS);

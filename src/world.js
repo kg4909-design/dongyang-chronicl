@@ -150,7 +150,7 @@ function tileOf(n) { return { cx: Math.floor(n.x / TS), cy: Math.floor(n.y / TS)
     if (vnoise(tx * 0.06, ty * 0.06, 11) < 0.62 || rng() < 0.55) continue; putMtn(tx, ty);
   }
   // 마을 건물 칸(시대마다 그림만 바뀌고 자리는 같아요)
-  const SLOTS = [['main', -2, -2, 4], ['h', -5, 0, 2], ['h', 4, 0, 2], ['h', -5, 3, 2], ['h', 4, 3, 2]];
+  const SLOTS = [['main', -2, -2, 4], ['h', -7, 0, 4], ['h', 4, 0, 4], ['h', -7, 4, 4], ['h', 4, 4, 4]];
   NODES.forEach(function (n) {
     const c = tileOf(n);
     if (n.t === 'lm') {

@@ -79,6 +79,21 @@ for nm in ['Samurai', 'GladiatorBlue', 'Hunter', 'NinjaGreen', 'NinjaBlue', 'Nin
 for k, pth in {'a_wolf': 'Animal/Hyena/SpriteSheet.png', 'a_boar': 'Animal/WildBoar/SpriteSheet.png', 'a_tiger': 'Animal/CatOrange/SpriteSheet.png', 'a_bear': 'Monster/Bear/SpriteSheet.png'}.items():
     SPRITES[k] = Image.open(PACK / 'Actor' / pth).convert('RGBA')
 
+def first_sheet(folder):
+    fs = sorted((PACK / 'Actor' / folder).glob('SpriteSheet*.png')); return Image.open(fs[0]).convert('RGBA')
+for k, nm in {'hare': 'Hamster', 'deer': 'Donkey', 'crane': 'Parrot', 'fox': 'DogOrange', 'monkey': 'Monkey'}.items():
+    SPRITES['z_' + k] = first_sheet('Animal/' + nm)
+for k, f in {'herb': 'Resource/Plant.png', 'stone': 'Resource/Rock.png', 'wood': 'Resource/Log.png', 'shell': 'Food/Shrimp.png'}.items():
+    SPRITES['i_' + k] = Image.open(PACK / 'Items' / f).convert('RGBA')
+SPRITES['boat'] = keep_main(Image.open(PACK / 'Backgrounds/Vehicles/Boat.png').convert('RGBA'))
+_rk = SPRITES['rock'].copy(); _a = np.array(_rk)
+for y in range(int(_rk.height * 0.42)):   # 백두산: 윗부분을 눈 색으로
+    for x in range(_rk.width):
+        if _a[y, x, 3]:
+            r, g, b = _a[y, x, :3].astype(int)
+            if r + g + b > 150: v = min(255, (r + g + b) // 3 + 90); _a[y, x, :3] = (v, v, min(255, v + 6))
+SPRITES['rock_snow'] = Image.fromarray(_a)
+
 def tile(sh, c, r): return sh.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))
 TILES = {}
 for i, (c, r) in enumerate([(0, 12), (1, 12), (2, 12), (3, 12), (4, 12), (2, 11), (3, 11)]): TILES['grass%d' % i] = tile(flo, c, r)
