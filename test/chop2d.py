@@ -16,5 +16,5 @@ with sync_playwright() as P:
     print('dist', E("([x,y])=>{const p=__DYC.human();return Math.hypot(x-p.x,y-p.y)}",[info['tx'],info['ty']]))
     for i in range(4):
         pg.click('#bAtk'); pg.wait_for_timeout(600)
-        print(i, E("()=>{const p=__DYC.human();return [p.cb.wood,p.xp,document.body.innerText.includes('나무')]}"))
+        print(i, E("()=>{const p=__DYC.human();return [p.gather.timber,p.xp,document.body.innerText.includes('나무')]}"))
     print(errs); b.close()

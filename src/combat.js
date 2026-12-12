@@ -106,11 +106,14 @@ function wlOf(c) { if (!c.wl) c.wl = { sword: 0, axe: 0 }; return c.wl; }
 function wMax(c, k) { return WPN[k].max + 12 * (wlOf(c)[k] || 0); }
 function wName(c, k) { const l = wlOf(c)[k] || 0; return (l ? WLV[l].n + ' ' : '') + WPN[k].n + (l ? ' +' + l : ''); }
 function wUpNeed(c, k) { const l = wlOf(c)[k] || 0; return l >= 3 ? null : WLV[l + 1].need; }
-function wUpHave(p, c, need) { return Object.keys(need).every(function (r) { return (r === 'wood' ? (c.wood || 0) : ((p.gather && p.gather[r]) || 0)) >= need[r]; }); }
+/* 목재는 저장되는 p.gather.timber 에 둔다(전투 임시 상태 p.cb 에 두면 사라질 수 있어요). 예전 c.wood 는 처음 읽을 때 옮겨 와요 */
+function woodGet(p) { p.gather = p.gather || {}; const c = p.cb; if (c && c.wood > 0) { p.gather.timber = (p.gather.timber || 0) + c.wood; c.wood = 0; } return p.gather.timber || 0; }
+function woodAdd(p, n) { const v = woodGet(p) + n; p.gather.timber = v < 0 ? 0 : v; }
+function wUpHave(p, c, need) { return Object.keys(need).every(function (r) { return (r === 'wood' ? woodGet(p) : ((p.gather && p.gather[r]) || 0)) >= need[r]; }); }
 function wpUpgrade(p, k) {
   const c = cbOf(p); wpOf(c); const need = wUpNeed(c, k); if (!need) { say(p, WPN[k].n + '는 더 강화할 수 없어요 (최고 단계)'); return false; }
   if (!wUpHave(p, c, need)) { say(p, '재료가 모자라요: ' + Object.keys(need).map(function (r) { return (GKIND[r] ? GKIND[r].n : '목재') + ' ' + need[r]; }).join(' · ')); return false; }
-  Object.keys(need).forEach(function (r) { if (r === 'wood') c.wood -= need[r]; else p.gather[r] -= need[r]; });
+  Object.keys(need).forEach(function (r) { if (r === 'wood') woodAdd(p, -need[r]); else p.gather[r] -= need[r]; });
   const l = ++wlOf(c)[k]; wpOf(c)[k] = wMax(c, k); fxNum(p.x, p.y - 64, '⚒️ ' + wName(c, k) + '!', '#ffd24a'); CB.shake = Math.max(CB.shake, 5); say(p, WLV[l].tip + ' → ' + wName(c, k)); UI.emit('hud'); return true;
 }
 function wpOf(c) { if (!c.wp) c.wp = { sword: WPN.sword.max, axe: WPN.axe.max }; if (c.wood == null) c.wood = 0; return c.wp; }
@@ -136,9 +139,9 @@ function wpWear(p, c, key, n) {
 function wpRepairCost(c) { const w = wpOf(c); let cost = 0; Object.keys(WPN).forEach(function (k) { if (w[k] < wMax(c, k)) cost += w[k] <= 0 ? 3 : 1; }); return cost; }
 function wpRepair(p) {
   const c = cbOf(p), w = wpOf(c); let used = 0; const fixed = [];
-  Object.keys(WPN).forEach(function (k) { if (w[k] >= wMax(c, k)) return; const cost = w[k] <= 0 ? 3 : 1; if (c.wood - used >= cost) { used += cost; w[k] = wMax(c, k); fixed.push(wName(c, k)); } });
+  Object.keys(WPN).forEach(function (k) { if (w[k] >= wMax(c, k)) return; const cost = w[k] <= 0 ? 3 : 1; if (woodGet(p) - used >= cost) { used += cost; w[k] = wMax(c, k); fixed.push(wName(c, k)); } });
   if (!fixed.length) { say(p, '목재가 모자라요. 나무를 베어 모아 와요'); return false; }
-  c.wood -= used; fxNum(p.x, p.y - 56, '🔨 수리 완료', '#9be37a'); say(p, fixed.join('·') + ' 수리 완료! (목재 ' + used + ')'); return true;
+  woodAdd(p, -used); fxNum(p.x, p.y - 56, '🔨 수리 완료', '#9be37a'); say(p, fixed.join('·') + ' 수리 완료! (목재 ' + used + ')'); return true;
 }
 /* ---------- 몹 강화: 마을에서 멀수록 단단하고, 일부 야영지엔 이름 붙은 강한 두목이 있어요 ---------- */
 function foeTier(x, y) { let d = 1e9; NODES.forEach(function (n) { const q = Math.hypot(n.x - x, n.y - y); if (q < d) d = q; }); const t = d / TS; return t < 38 ? 0 : t < 58 ? 1 : 2; }

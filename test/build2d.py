@@ -23,5 +23,5 @@ with sync_playwright() as p:
     for i in range(6):
         pg.evaluate("""()=>{const D=window.__DYC,p=D.human(),c=D.CBT.CB; const W=D.WOBJ; let t=null,bd=1e9; for(const o of W){if(o.k!=='tree'||o.cutT>D.S.t)continue;const d=Math.hypot(o.x-p.x,o.y-12-p.y);if(d<bd){bd=d;t=o}} if(t){const cb=D.CBT.cbOf?D.CBT.cbOf(p):p.cb; const dx=t.x-p.x,dy=t.y-p.y,l=Math.hypot(dx,dy)||1; p.cb.aim={x:dx/l,y:dy/l}; p.x=t.x-dx/l*30; p.y=t.y-dy/l*30+0; } }""")
         pg.keyboard.press('j'); pg.wait_for_timeout(700)
-    print('res', pg.evaluate("()=>{const D=window.__DYC,p=D.human();return [p.cb.wood,(p.gather||{}).stone]}"))
+    print('res', pg.evaluate("()=>{const D=window.__DYC,p=D.human();return [p.gather.timber,(p.gather||{}).stone]}"))
     print(errs[:5]); b.close()

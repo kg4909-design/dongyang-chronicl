@@ -1,7 +1,7 @@
 /* ===================== 건국 · 건축 · 침입 (수집·제작·성장 + 역사 이벤트) =====================
    나무를 베고 산에서 돌을 캐서 → 본영 깃발을 세우고 → 목책·돌성벽·망루·초가집을 지어 내 마을을 키워요.
    마을이 커지면 시대에 맞는 나라의 군대가 침입해 와요(고조선–한, 고구려–당, 고려–몽골, 조선–일본). 막으면 보상, 못 막아도 건물은 "무너진 터"로 남아 고칠 수 있어요.
-   저장: p.base = { parts:[{k,tx,ty,hp}], n(막은 횟수), lost } · 재료는 기존 c.wood(목재) / p.gather.stone(돌). 나머지는 일시 상태예요. */
+   저장: p.base = { parts:[{k,tx,ty,hp}], n(막은 횟수), lost } · 재료는 p.gather.timber(목재) / p.gather.stone(돌), 채집하면 drops.js 의 드롭으로 떨어져요. 나머지는 일시 상태예요. */
 FACS.mongol = { n: '몽골 군사', body: '#3a5a8a', hat: '#6a4a2a', acc: '#d8c9a0', hk: 'fur' };
 FACS.wae = { n: '일본군', body: '#2e3a4a', hat: '#4a4a4a', acc: '#b33', hk: 'cone' };
 const BPART = {
@@ -26,9 +26,9 @@ function bldPartAt(b, tx, ty) { for (let i = 0; i < b.parts.length; i++) if (b.p
 function bldScore(b) { let s = 0; b.parts.forEach(function (q) { if (q.hp > 0) s += BPART[q.k].val; }); return s; }
 function bldLevel(b) { const s = bldScore(b); let L = 0; for (let i = 0; i < BLEVEL.length; i++) if (s >= BLEVEL[i][0]) L = i; return L; }
 function bldStone(p) { return (p.gather && p.gather.stone) || 0; }
-function bldWood(p) { const c = cbOf(p); wpOf(c); return c.wood || 0; }
-function bldPay(p, w, s) { const c = cbOf(p); c.wood = (c.wood || 0) - w; if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) - s; } UI.emit('hud'); }
-function bldGive(p, w, s) { const c = cbOf(p); c.wood = (c.wood || 0) + w; if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) + s; } UI.emit('hud'); }
+function bldWood(p) { return woodGet(p); }
+function bldPay(p, w, s) { woodAdd(p, -w); if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) - s; } UI.emit('hud'); }
+function bldGive(p, w, s) { woodAdd(p, w); if (s) { p.gather = p.gather || {}; p.gather.stone = bldStone(p) + s; } UI.emit('hud'); }
 function bldBlk(q) { const id = q.ty * GW + q.tx; if (id >= 0 && id < blk.length) blk[id] = q.hp > 0 ? 1 : 0; }
 function bldMsg(t) { UI.toast(t); }
 
@@ -43,11 +43,11 @@ function bldGather(p, c) {
   if (o.k === 'tree') {
     o.hits = (o.hits || 0) + 1; o.shk = S.t + 0.3; CB.fx.push({ k: 'dust', x: o.x, y: o.y - 6, t: 0 }); CB.fx.push({ k: 'dust', x: o.x - 10, y: o.y - 30, t: 0 }); CB.fx.push({ k: 'dust', x: o.x + 10, y: o.y - 36, t: 0 }); CB.shake = Math.max(CB.shake, 3);
     if (o.hits < 2) { fxNum(o.x, o.y - 50, '툭!', '#e8d9a8'); return true; }
-    o.hits = 0; o.cutT = S.t + 150; const n = ((c.wp && c.wp.axe > 0) ? 3 : 2) + skLv(p, 'haul'); bldGive(p, n, 0); xpGive(p, XPV.tree, 'tree', o.x, o.y - 76); fxNum(o.x, o.y - 56, '🪵 +' + n, '#ffe9a0'); UI.toast('🪵 나무를 베었어요 (목재 ' + bldWood(p) + ')'); return true;
+    o.hits = 0; o.cutT = S.t + 150; const n = ((c.wp && c.wp.axe > 0) ? 3 : 2) + skLv(p, 'haul'); dropSpawn(o.x, o.y - 16, 'wood', n, p); xpGive(p, XPV.tree, 'tree', o.x, o.y - 76); fxNum(o.x, o.y - 56, '🌳 쿵!', '#ffe9a0'); DR.tipW = (DR.tipW || 0) + 1; if (DR.tipW <= 2) UI.toast('🪵 나무를 베었어요! 떨어진 나무토막 ' + n + '개에 다가가면 주워져요'); return true;
   }
   if (o.stk === undefined || (o.stk <= 0 && S.t > o.stkT)) o.stk = 4;
   if (o.stk <= 0) { fxNum(o.x, o.y - 70, '돌이 다 떨어졌어요', '#ddd'); return true; }
-  o.stk--; if (o.stk <= 0) o.stkT = S.t + 120; const sn = 1 + skLv(p, 'haul'); bldGive(p, 0, sn); xpGive(p, XPV.stone); CB.fx.push({ k: 'dust', x: p.x + ax * 30, y: p.y + ay * 30, t: 0 }); fxNum(o.x, o.y - 70, '🪨 +' + sn, '#e6e6e6'); UI.toast('🪨 돌을 캤어요 (돌 ' + bldStone(p) + ')'); return true;
+  o.stk--; if (o.stk <= 0) o.stkT = S.t + 120; const sn = 1 + skLv(p, 'haul'); dropSpawn(p.x + ax * 34, p.y + ay * 34 - 6, 'stone', sn, p); xpGive(p, XPV.stone); CB.fx.push({ k: 'dust', x: p.x + ax * 30, y: p.y + ay * 30, t: 0 }); fxNum(o.x, o.y - 70, '⛏️ 깡!', '#e6e6e6'); if (!DR.tip) { DR.tip = 1; UI.toast('🪨 돌조각이 튀었어요! 다가가면 주워져요'); } return true;
 }
 
 /* ---------- 짓기 · 고치기 · 허물기 ---------- */

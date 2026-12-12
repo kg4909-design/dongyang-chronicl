@@ -16,7 +16,7 @@ with sync_playwright() as P:
     for i in range(2): pg.keyboard.press('j'); pg.wait_for_timeout(700)
     print('tree +3?',E(tot)-b0)
     # 건축: 깃발 xp 4(val2*2), 허물고 재건 → 추가 없음
-    E("()=>{const p=__DYC.human();p.cb.wood=60;p.gather.stone=40;__BLD.mode(true)}")
+    E("()=>{const p=__DYC.human();p.gather.timber=60;p.gather.stone=40;__BLD.mode(true)}")
     def tap(dx,dy,sel,tool='build'):
         E("([s,t])=>{__BLD.BLD.sel=s;__BLD.BLD.tool=t}",[sel,tool])
         c=E("""([dx,dy])=>{const p=__DYC.human(),c=__BLD.cam;const wx=(Math.floor(p.x/32)+dx+.5)*32,wy=(Math.floor(p.y/32)+dy+.5)*32;return [innerWidth/2+(wx-c.x)*c.z,innerHeight/2+(wy-c.y)*c.z]}""",[dx,dy]); E("([x,y])=>__BLD.tap(x,y)",c)

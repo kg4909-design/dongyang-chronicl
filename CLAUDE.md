@@ -305,3 +305,12 @@
 - 시험: test/skills.py(수치 검증), test/chop2d.py(탭 이동 후 공격 버튼으로 벌목).
 [Lessons Learned] 재료를 한 곳(건축 막대)에서만 보여 주면 얻어도 "안 생겼다"고 느낀다 → 얻는 값은 항상 HUD·가방에 같이 표시.
 [Lessons Learned] 건물 최대 체력이 스킬로 달라지면 기준 상수(P.hp)로 비율·수리를 계산하면 어긋난다 → 칸별 최대치를 저장.
+
+## 드롭·줍기 + 목재 저장 위치 수정 (2026-12-12)
+- 목재는 저장되는 `p.gather.timber`에 둔다. 접근은 항상 `woodGet(p)`/`woodAdd(p,n)`(combat.js). 예전 `p.cb.wood`는 woodGet이 처음 읽을 때 옮겨 온다. `c.wood`를 직접 읽고 쓰지 않는다(3D src3d는 별개라 그대로).
+- 사용자 영상에서 "목재 0, 돌 ×2"였다: 돌은 p.gather(저장), 목재는 p.cb(전투 임시)에 있던 차이. 로컬 재현은 못 했지만 같은 저장 방식으로 맞췄다.
+- 채집은 즉시 지급이 아니라 드롭: 나무를 베면 나무토막 n개, 돌을 캐면 돌조각이 튀고(src/drops.js) 120px 안에서 자석처럼 끌려와 22px 안에서 자동 획득. 240초 뒤 사라지고 저장 안 함. 일반 아이템도 dropSpawn(x,y,kind,n,p)로 같은 방식에 얹는다.
+- 토스트는 화면 가운데를 가리므로 반복 안내는 처음 두 번만(DR.tipW).
+- 시험: test/drops.py. 이전 시험의 p.cb.wood는 p.gather.timber로 바꿨다.
+[Lessons Learned] 같은 종류의 값(재료)을 다른 저장 위치(p.gather vs p.cb)에 나눠 두면 한쪽만 사라진다 → 재료는 전부 p.gather, 접근 함수 하나로.
+[Lessons Learned] 즉시 지급은 "얻었는지" 느끼기 어렵다 → 바닥에 떨어뜨리고 줍게 해서 보상을 눈으로 보게 한다.
