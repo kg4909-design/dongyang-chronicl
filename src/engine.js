@@ -383,8 +383,8 @@ function drawPlayer(p, t) {
   const x = Math.round(p.x / 2) * 2, y = Math.round(p.y / 2) * 2, dir = p.dir | 0, fr = p.moving ? 1 + (((t * 8) | 0) & 1) : 0;
   if (p.boat) {
     const bob = Math.round(Math.sin(t * 3 + p.id) * 1) * 2; shadow(x, y + 4, 30, 8);
-    ctx.drawImage(SPR.boat, x - 34, y - 50 + bob, 68, 52);
-    const im = charSpr(p.color, p.job, dir === 1 ? 1 : 0, 0); ctx.drawImage(im, 0, 0, 16, 14, x - 28, y - 44 + bob, 32, 28);
+    { const bw = SPR.boat.width, bh = SPR.boat.height, w = NA.ready ? bw * 1.05 : 68, h = NA.ready ? bh * 1.05 : 52; ctx.drawImage(SPR.boat, x - w / 2, y - h + 2 + bob, w, h); }
+    const im = charSpr(p.color, p.job, dir === 1 ? 1 : 0, 0); ctx.drawImage(im, 0, NA.ready ? 8 : 0, 16, 14, x - 16 - (NA.ready ? 0 : 12), y - (NA.ready ? 34 : 44) + bob, 32, 28);
     if (p.moving) { ctx.fillStyle = 'rgba(255,255,255,.75)'; const o = ((t * 6) | 0) % 3; ctx.fillRect(x - p.face * 36 - 6 + o * 4, y - 2, 8, 2); ctx.fillRect(x - p.face * 46 + o * 3, y + 4, 6, 2); }
     return;
   }

@@ -93,6 +93,20 @@ for y in range(int(_rk.height * 0.42)):   # 백두산: 윗부분을 눈 색으�
             r, g, b = _a[y, x, :3].astype(int)
             if r + g + b > 150: v = min(255, (r + g + b) // 3 + 90); _a[y, x, :3] = (v, v, min(255, v + 6))
 SPRITES['rock_snow'] = Image.fromarray(_a)
+_tp = Image.open(TS / 'TilesetTemple.png').convert('RGBA')
+SPRITES['ruin'] = _tp.crop((128, 96, 176, 144)); SPRITES['t_wall'] = _tp.crop((70, 112, 86, 128))
+def _tiger():
+    sh = Image.open(PACK / 'Actor/Animal/Lion/SpriteSheetOrangeSide.png').convert('RGBA'); ar = np.array(sh)
+    for y in range(ar.shape[0]):
+        for x in range(ar.shape[1]):
+            r, g, b, al = [int(v) for v in ar[y, x]]
+            if not al: continue
+            if (r, g, b) == (59, 54, 67): ar[y, x, :3] = (190, 88, 40)        # 갈기 어두운 색 -> 짙은 주황
+            elif (r, g, b) == (78, 72, 74): ar[y, x, :3] = (228, 109, 58)      # 갈기 밝은 색 -> 주황
+            elif (r, g, b) == (228, 109, 58) and x % 5 == 2 and 5 < y % 16 < 12: ar[y, x, :3] = (59, 40, 40)  # 줄무늬
+    return Image.fromarray(ar)
+SPRITES['z_tiger'] = _tiger()
+SPRITES['z_horse'] = Image.open(PACK / 'Actor/Animal/Horse/SpriteSheetBrownSide.png').convert('RGBA')
 
 def tile(sh, c, r): return sh.crop((c * 16, r * 16, c * 16 + 16, r * 16 + 16))
 TILES = {}
