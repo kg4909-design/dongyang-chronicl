@@ -20,10 +20,10 @@ function newPlayer(i) {
     quests: [], done: [], seen: {}, wrong: {}, deeds: [], titles: [], heir: [], chron: [], speech: '', spUntil: 0, ai: { mode: 'wander', t: 2, node: null, work: 0, until: 0 },
     prog: 0, tut: 0, moved: 0, jobChosen: false, crafted: false, evDone: false, online: true,
     lv: 1, xp: 0, sp: 0, found: [], relics: [], gather: {}, gt: {}, npcs: {}, ruins: [],
-    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homes: {}, homeOwn: {}, homeMig: 0, homeTier: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
+    camps: 0, foeN: 0, tutCombat: 0, tutCombat2: 0, home: { y: [], m: [], s: [] }, homes: {}, homeOwn: {}, homeMig: 0, homeTier: 0, era: 1, eraOpen: 1, eraTop: 1, unlock: {}, eraMig: 0, fish: {}, pets: [], pet: null, friends: [], horse: false, festDay: -1, festGot: [], festTitles: [], festSeen: -1, fogMs: [], beacons: [] };
 }
 const S = {
-  v: 1, code: genCode(), era: 1, focus: false, aiOn: true, view: 'teacher', ended: false,
+  v: 1, code: genCode(), era: 1, cap: 4, focus: false, aiOn: true, view: 'teacher', ended: false,
   players: [0, 1, 2, 3].map(newPlayer), event: { active: false, gauge: 0, done: false, near: 0, t0: 0 }, coop: null, coopDone: [],
   mul: {}, groups: [], log: [], t: 0, cl: 0.06 * 360
 };
@@ -49,12 +49,12 @@ const GSM = {
     p.prog++;
     return c;
   },
-  saveNow: function () { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, S: { code: S.code, era: S.era, aiOn: S.aiOn, ended: S.ended, event: S.event, coop: S.coop, coopDone: S.coopDone, cl: S.cl, players: S.players.map(slim) } })); } catch (e) { } },
+  saveNow: function () { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, S: { code: S.code, era: S.era, cap: S.cap, aiOn: S.aiOn, ended: S.ended, event: S.event, coop: S.coop, coopDone: S.coopDone, cl: S.cl, players: S.players.map(slim) } })); } catch (e) { } },
   load: function () {
     try {
       const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false; const d = JSON.parse(raw); if (!d || d.v !== 1) return false;
-      const s = d.S; S.code = s.code; S.era = s.era; S.aiOn = s.aiOn; S.ended = s.ended; S.event = s.event; S.event.t0 = 0; S.coop = s.coop; S.coopDone = s.coopDone || []; S.cl = s.cl != null ? s.cl : S.cl;
-      S.players = s.players.map(function (sp, i) { const p = Object.assign(newPlayer(i), sp); p.fog = typeof sp.fog === 'string' ? fogUnpack(sp.fog) : null; p.dest = null; p.arrive = null; p.joy = null; p.moving = false; return p; });
+      const s = d.S; S.code = s.code; S.era = s.era; S.cap = s.cap || 4; S.aiOn = s.aiOn; S.ended = s.ended; S.event = s.event; S.event.t0 = 0; S.coop = s.coop; S.coopDone = s.coopDone || []; S.cl = s.cl != null ? s.cl : S.cl;
+      S.players = s.players.map(function (sp, i) { const p = Object.assign(newPlayer(i), sp); p.fog = typeof sp.fog === 'string' ? fogUnpack(sp.fog) : null; p.dest = null; p.arrive = null; p.joy = null; p.moving = false; if (!p.eraMig) { p.era = p.eraOpen = p.eraTop = S.era; p.eraMig = 1; unBackfill(p); } return p; });
       return true;
     } catch (e) { return false; }
   },
@@ -70,6 +70,8 @@ const GSM = {
       case 'TOGGLE_AI': S.aiOn = !S.aiOn; UI.emit('hud'); break;
       case 'TOGGLE_FOCUS': S.focus = !S.focus; Net.send('focus', { on: S.focus }); UI.emit('focus'); break;
       case 'NEXT_ERA': nextEra(); break;
+      case 'ERA_GO': if (p) eraGo(a.era, p); break;
+      case 'ERA_CAP': S.cap = Math.max(1, Math.min(4, a.cap | 0)); GSM.saveNow(); UI.emit('hud'); UI.emit('view'); break;
       case 'MOVE_TO': if (S.focus) return; p.dest = { x: clamp(a.x, 10, W - 10), y: clamp(a.y, 10, H - 10) }; p.arrive = a.node || null; break;
       case 'EMOTE': emote(p, a.k); break;
       case 'PICK_JOB': pickJob(p, a.job); break;
@@ -128,19 +130,30 @@ function recordEra(p) {
   p.chron.push({ era: S.era, gen: p.gen, job: p.job, stats: Object.assign({}, p.stats), coin: p.coin, titles: p.titles.filter(function (t) { return t.era === S.era; }).map(function (t) { return t.name; }),
     deeds: p.deeds.filter(function (d) { return d.era === S.era; }).map(function (d) { return d.text; }) });
 }
-function nextEra() {
-  S.players.forEach(recordEra);
-  if (S.era >= 4) { S.ended = true; GSM.saveNow(); Net.send('ended', {}, true); UI.emit('ending'); return; }
-  S.era++; S.event = { active: false, gauge: 0, done: false, near: 0, t0: S.t }; S.coop = null; S.mul = {};
-  S.players.forEach(function (p) {
-    let sold = 0; Object.keys(p.inv).forEach(function (g) { sold += Math.round(GOODS[g].b * 0.5 * p.inv[g]); });
-    SKEYS.forEach(function (k) { p.stats[k] = Math.round(p.stats[k] * 0.4) + 3 + p.heir.length; });
-    p.coin = Math.floor(p.coin * 0.5) + 50 + sold; p.inv = {}; p.quests = []; p.done = []; p.seen = {}; p.wrong = {}; p.gen++; p.jobChosen = false; p.crafted = false; p.evDone = false;
-    p.dest = null; p.arrive = null; spawn(p);
-    p.pickT = 0; p.gt = {};
+/* 시대 이동. 처음 들어가는 시대에서만 가문 계승(능력치 40%·엽전 절반)을 하고, 이미 가 본 시대로 오갈 때는 아무것도 지우지 않아요.
+   같은 월드에 있던 사람(AI 동료 포함)이 함께 움직여요. 2단계(방)에서는 학생마다 자기 화면의 S.era만 다르면 돼요. */
+function eraGo(to, by) {
+  const from = S.era; if (S.ended || to === from || to < 1 || to > 5) return false;
+  if (by && (to > by.eraOpen || (to <= 4 ? to > S.cap : S.cap < 4))) return false;
+  const mv = S.players.filter(function (p) { return p.era === from; });
+  if (to === 5) { mv.forEach(recordEra); S.ended = true; GSM.saveNow(); Net.send('ended', {}, true); UI.emit('ending'); return true; }
+  mv.forEach(function (p) { if (to > p.eraTop) recordEra(p); });
+  S.era = to; S.event = { active: false, gauge: 0, done: false, near: 0, t0: S.t }; S.coop = null; S.mul = {};
+  mv.forEach(function (p) {
+    const first = to > p.eraTop; p.era = to; p.eraOpen = Math.max(p.eraOpen, to); p.dest = null; p.arrive = null;
+    if (first) {
+      p.eraTop = to;
+      let sold = 0; Object.keys(p.inv).forEach(function (g) { sold += Math.round(GOODS[g].b * 0.5 * p.inv[g]); });
+      SKEYS.forEach(function (k) { p.stats[k] = Math.round(p.stats[k] * 0.4) + 3 + p.heir.length; });
+      p.coin = Math.floor(p.coin * 0.5) + 50 + sold; p.inv = {}; p.quests = []; p.done = []; p.seen = {}; p.wrong = {}; p.gen++; p.jobChosen = false; p.crafted = false; p.evDone = false;
+      p.pickT = 0; p.gt = {};
+    }
+    spawn(p);
   });
-  seedGroups(); GSM.logAdd('시대 전환 → ' + ERAS[S.era - 1].name); GSM.saveNow(); Net.send('era', { era: S.era }, true); UI.emit('era');
+  seedGroups(); GSM.logAdd('시대 이동 → ' + ERAS[to - 1].name); GSM.saveNow(); Net.send('era', { era: S.era }, true); UI.emit('era'); return true;
 }
+/* 시험·시연용: 사람 자리(없으면 0번)의 문을 열고 다음 시대로 가요(옛 "교사가 다음 시대" 동작) */
+function nextEra() { const p = humanSlot() >= 0 ? human() : S.players[0]; if (S.era >= 4) p.eraOpen = 5; else p.eraOpen = Math.max(p.eraOpen, S.era + 1); eraGo(S.era >= 4 ? 5 : S.era + 1, p); }
 
 /* ---- 의뢰 ---- */
 function questById(id) { return QUESTS.find(function (q) { return q.id === id; }); }
@@ -275,7 +288,7 @@ function crisisUpdate(dt) {
     E.gauge = Math.min(100, E.gauge + dt * present.length * 2.0 * (1 + avg / 60) * GSM.buffs().coop);
     if (E.gauge >= 100) {
       E.done = true; E.active = false;
-      present.forEach(function (p) { const c = GSM.gain(p, { coin: ev.coin, stat: ev.stat, amt: 2 }); p.titles.push({ era: S.era, name: ev.tname }); p.deeds.push({ era: S.era, text: ev.short + ' 성공' }); p.evDone = true; p.reward = c; });
+      present.forEach(function (p) { const c = GSM.gain(p, { coin: ev.coin, stat: ev.stat, amt: 2 }); if (!p.titles.some(function (t) { return t.era === S.era && t.name === ev.tname; })) p.titles.push({ era: S.era, name: ev.tname }); p.deeds.push({ era: S.era, text: ev.short + ' 성공' }); p.evDone = true; p.reward = c; unMark(p, S.era, 'crisis'); });
       GSM.logAdd('시대 위기 사건 성공! ' + present.map(function (p) { return p.fam; }).join('·')); GSM.saveNow(); Net.send('crisis_done', { era: S.era }, true);
       UI.emit('crisis');
     }

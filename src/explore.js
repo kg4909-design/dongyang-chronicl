@@ -70,7 +70,7 @@ function doDig(p, id) {
   const E = expEra(S.era), d = E.dig.filter(function (x) { return x.id === id; })[0]; if (!d || p.found.indexOf(id) >= 0) return null;
   if (Math.hypot(d.x - p.x, d.y - p.y) > 70) return null;
   p.found.push(id); const rel = RELICS[S.era][d.i]; const key = S.era + ':' + d.i;
-  const first = p.relics.indexOf(key) < 0; if (first) p.relics.push(key);
+  const first = p.relics.indexOf(key) < 0; if (first) p.relics.push(key); unMark(p, S.era, 'r' + d.i);
   const c = GSM.gain(p, { coin: first ? 12 : 4 }); p.deeds.push({ era: S.era, text: '유물 발견: ' + rel.n });
   let title = null;
   if (foundHere(p) >= E.dig.length) { title = DIG_TITLE[S.era - 1]; if (!p.titles.some(function (t) { return t.era === S.era && t.name === title; })) { p.titles.push({ era: S.era, name: title }); p.stats.ji += 1; } else title = null; }

@@ -2,7 +2,7 @@
 const $ = function (id) { return document.getElementById(id); };
 const bus = {};
 UI.on = function (n, f) { (bus[n] = bus[n] || []).push(f); };
-UI.emit = function (n) { (bus[n] || []).forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); };
+UI.emit = function (n, d) { (bus[n] || []).forEach(function (f) { try { f(d); } catch (e) { console.error(e); } }); };
 let toastTimer = 0, FX = null;
 UI.toast = function (m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2600); };
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
@@ -153,7 +153,7 @@ function openBag() {
 }
 function openQuests() {
   const p = pl(); let b = '';
-  const act = p.quests.map(questById);
+  const act = p.quests.map(questById).filter(function (q) { return q.era === S.era; });
   b += '<h4>📜 진행 중인 의뢰</h4>' + (act.length ? act.map(function (q) { return '<div class="qcard"><div class="face">' + q.giver[1] + '</div><div class="qb"><div class="qtt">' + esc(q.title) + '</div><div class="rw">목적지: ' + esc(nname(q.to)) + '</div></div></div>'; }).join('') : '<div class="note">주점(🏮)에서 의뢰를 받아 보세요. 지도에 ❗가 있는 마을이에요.</div>');
   if (S.coop && !S.coop.done) { const q = questById(S.coop.id); b += '<h4>🤝 파티 협동 의뢰</h4><div class="qcard"><div class="face">' + q.giver[1] + '</div><div class="qb"><div class="qtt">' + esc(q.title) + '</div><div class="rw">목적지: ' + esc(nname(q.to)) + '</div>' + bar(S.coop.gauge, 'blue') + '</div></div>'; }
   const c = ERAS[S.era - 1].crisis; b += '<h4>⚠️ 시대 위기 사건</h4><div class="qcard"><div class="face">⚠️</div><div class="qb"><div class="qtt">' + esc(c.title) + '</div><div class="say">' + esc(c.desc) + '</div><div class="rw">장소: ' + esc(nname(c.node)) + '</div>' + bar(S.event.gauge, 'red') + (S.event.done ? '<div class="tag ok">✅ 해결!</div>' : '') + '</div></div>';
@@ -295,6 +295,26 @@ function openWelcome() {
   showModal(card('🏯 ' + p.fam + '가문의 이야기', e.short + ' · ' + e.name,
     '<p class="lore">' + e.intro + '</p><div class="note">나는 <b>' + p.fam + '가문</b>의 ' + p.gen + '대손이에요. 어떤 인물로 살아 볼까요?</div>' + jobPicker(), true), true);
 }
+/* ---- 시대의 문 ---- */
+function gateRow(p, era, it) { const ok = unHas(p, era, it.id); return '<div class="gate-r' + (ok ? ' ok' : '') + '"><span class="gi">' + unIcon(era, it) + '</span><span class="gn">' + esc(unName(era, it)) + (it.req && it.src === 'S' ? ' <em class="chk">확인 필요</em>' : '') + '</span><span class="gs">' + (ok ? '✅' : '⬜') + '</span></div>'; }
+function openGate() {
+  const p = pl(), e = S.era, pr = unProg(p, e), its = unItems(e); let b = '';
+  b += '<p class="lore">이 시대의 <b>사건과 유적·유물</b>을 모두 경험하면 다음 시대의 문이 열려요. 한 번 열린 시대는 언제든 다시 갈 수 있어요.</p>';
+  b += '<h4>📌 꼭 해야 해요 · ' + pr.done + '/' + pr.total + '</h4>' + bar(pr.total ? pr.done / pr.total * 100 : 0, pr.all ? '' : 'blue') + its.filter(function (it) { return it.req; }).map(function (it) { return gateRow(p, e, it); }).join('');
+  b += '<h4>⭐ 더 알아보기 (선택) · ' + pr.bDone + '/' + pr.bTotal + '</h4>' + its.filter(function (it) { return !it.req; }).map(function (it) { return gateRow(p, e, it); }).join('');
+  b += '<h4>🚪 시대 이동</h4><div class="grid2">';
+  for (let n = 1; n <= 4; n++) {
+    const sh = ERAS[n - 1].short + ' ' + ERAS[n - 1].name;
+    if (n === e) b += '<button class="btn" disabled>▶ ' + sh + ' (지금)</button>';
+    else if (n > p.eraOpen) b += '<button class="btn" disabled>🔒 ' + ERAS[n - 1].short + ' (' + (n === p.eraOpen + 1 ? '필수 항목을 모두 경험하면 열려요' : '앞 시대를 먼저 열어요') + ')</button>';
+    else if (n > S.cap) b += '<button class="btn" disabled>🔒 ' + ERAS[n - 1].short + ' (선생님이 오늘은 닫아 두었어요)</button>';
+    else b += '<button class="btn ' + (n > p.eraTop ? 'pri' : '') + '" data-act="egoto" data-e="' + n + '">' + (n > e ? '▶ ' : '◀ ') + sh + '</button>';
+  }
+  if (p.eraOpen >= 5) b += '<button class="btn pri" data-act="egoto" data-e="5">🏆 여행을 마치고 엔딩 보기</button>';
+  b += '</div>';
+  if (localStorage.getItem('dycSim') === '1') b += '<div class="note">🛠 시험용 <button class="btn" data-act="devdoor">문 바로 열기</button></div>';
+  showModal(card('🚪 시대의 문', ERAS[e - 1].short + ' · ' + ERAS[e - 1].name, b));
+}
 function openEra() {
   const p = pl(); if (S.ended) return; const e = ERAS[S.era - 1], last = p.chron[p.chron.length - 1];
   let b = '<p class="lore">' + e.intro + '</p>';
@@ -330,7 +350,7 @@ function updateHUD() {
   else if (S.coop && !S.coop.done) { const q = questById(S.coop.id); if ((S.coop.present || 0) > 0) top += '<div class="card gg"><b>🤝 ' + esc(q.title.replace('[협동] ', '')) + '</b>' + bar(S.coop.gauge, 'blue') + '<small>' + ((S.coop.present || 0) >= q.coop.n ? '함께 하는 중! ' + Math.floor(S.coop.gauge) + '%' : q.coop.n + '명 이상 모여야 해요') + '</small></div>'; }
   $('top').innerHTML = top;
   $('aiBtn').textContent = '🤖 AI 파티 ' + (S.aiOn ? 'ON' : 'OFF'); $('aiBtn').classList.toggle('on', S.aiOn);
-  $('eraBtn').textContent = S.ended ? '🏆 끝' : '⏭ ' + (S.era < 4 ? '다음 시대' : '엔딩');
+  $('eraBtn').textContent = S.ended ? '🏆 끝' : '🚪 시대의 문' + (unProg(p, S.era).all && p.eraOpen > S.era ? ' ❗' : '');
   document.querySelectorAll('#simbar [data-view]').forEach(function (b) { b.classList.toggle('on', String(S.view) === b.dataset.view); });
   applySimMin();
   $('hudL').hidden = $('hudR').hidden = $('top').hidden = $('bottom').hidden = $('joy').hidden = S.view === 'teacher';
@@ -340,8 +360,9 @@ function renderTeacher() {
   const e = ERAS[S.era - 1]; const nm = function (id) { return NODEMAP[id].n[S.era - 1]; };
   const live = S.players.reduce(function (s, p) { return s + p.deeds.filter(function (d) { return d.era === S.era; }).length; }, 0);
   let h = '<div class="trow0"><div><div class="mt">👩‍🏫 교사 대시보드</div><div class="ms">학급 코드를 학생에게 알려 주세요</div></div><div class="code">' + S.code + '</div><button class="btn" data-act="reset">🔄 처음부터</button></div>';
-  h += '<div class="tgrid"><div class="card tc"><h4>🕰️ 시대 잠금 · 전환</h4><div class="eras">' + ERAS.map(function (x) { const st = x.id < S.era ? 'done' : x.id === S.era ? 'now' : 'lock'; return '<div class="ebtn ' + st + '"><b>' + x.short + '</b><small>' + x.name + '</small><span>' + (st === 'done' ? '✅ 끝' : st === 'now' ? '▶ 진행 중' : '🔒 잠김') + '</span></div>'; }).join('') + '</div>' +
-    '<button class="btn pri big1" data-act="nexterA"' + (S.ended ? ' disabled' : '') + '>' + (S.era < 4 ? '⏭ ' + ERAS[S.era].short + '(' + ERAS[S.era].name + ') 열기 · 모든 학생을 후손으로 계승' : '🏆 마지막 시대 마치기 (엔딩)') + '</button><div class="note">전환하면 학생들의 업적이 가문 연대기에 기록되고, 후손이 능력치 일부와 엽전을 이어받아요.</div></div>' +
+  h += '<div class="tgrid"><div class="card tc"><h4>🕰️ 학생별 시대 현황</h4><table class="era-tb"><tr><th>가문</th><th>지금</th><th>열린 시대</th><th>필수 항목</th></tr>' + S.players.map(function (q) { const pr = unProg(q, q.era); return '<tr><td>' + esc(q.fam) + '</td><td>' + ERAS[q.era - 1].short + '</td><td>' + Math.min(4, q.eraOpen) + '시대까지' + (q.eraOpen > 4 ? ' · 엔딩' : '') + '</td><td>' + pr.done + '/' + pr.total + '</td></tr>'; }).join('') + '</table>' +
+    '<h4>🔒 오늘은 몇 시대까지?</h4><div class="eras">' + ERAS.map(function (x) { return '<button class="ebtn ' + (x.id <= S.cap ? 'now' : 'lock') + '" data-act="capset" data-cap="' + x.id + '"><b>' + x.short + '</b><small>' + x.name + '</small><span>' + (x.id <= S.cap ? '✅ 열림' : '🔒 오늘은 닫힘') + '</span></button>'; }).join('') + '</div>' +
+    '<div class="note">학생은 각자 자기 속도로 시대의 문을 열어요(필수 항목을 모두 경험하면 열림). 선생님은 진행을 보고, 필요하면 위에서 오늘 갈 수 있는 시대의 끝을 정해요. 시대를 대신 넘기는 버튼은 없어요.</div></div>' +
     '<div class="card tc"><h4>📣 수업 집중</h4><button class="btn big1 ' + (S.focus ? 'warn' : '') + '" data-act="focusT">' + (S.focus ? '🔔 집중 모드 켜짐 — 눌러서 끄기' : '🔕 집중 모드 켜기 (모든 학생 화면 잠금)') + '</button><div class="note">켜면 학생 화면에 “선생님의 말씀을 들어주세요”가 뜨고 조작이 잠겨요.</div>' +
     '<h4>📋 진행 소식</h4><div class="feed">' + (S.log.length ? S.log.map(function (l) { return '<div>• ' + esc(l.s) + '</div>'; }).join('') : '<div class="note">아직 소식이 없어요. 학생 시점으로 전환해 플레이해 보세요.</div>') + '</div></div></div>';
   h += '<h4>👥 1~7모둠 현황 <small>(1모둠만 실시간 · 2~7모둠은 시뮬레이션)</small></h4><div class="groups">';
@@ -530,6 +551,10 @@ document.addEventListener('click', function (ev) {
     case 'feed': { const r = GSM.dispatch('FEED', { slot: p.id, id: +el.dataset.id }); if (r && r.need) UI.toast('먹이(약초 🌿 또는 조개 🐚)가 필요해요. 채집해 오세요!'); else if (r) openFriend(r); break; }
     case 'job': { GSM.dispatch('PICK_JOB', { slot: p.id, job: el.dataset.j }); closeModal(true); break; }
     case 'nexterA': if (confirm('모든 학생을 다음 시대로 넘길까요? (되돌릴 수 없어요)')) GSM.dispatch('NEXT_ERA'); break;
+    case 'egoto': { const to = +el.dataset.e, first = to === 5 || to > p.eraTop; if (first && !confirm(to === 5 ? '여행을 마치고 엔딩을 볼까요?' : '새 시대로 가면 후손이 능력치 일부(40%)와 엽전 절반을 이어받아요. 갈까요?')) break; closeModal(true); GSM.dispatch('ERA_GO', { slot: p.id, era: to }); break; }
+    case 'gate': openGate(); break;
+    case 'capset': GSM.dispatch('ERA_CAP', { cap: +el.dataset.cap }); break;
+    case 'devdoor': GSM.dispatch('NEXT_ERA'); closeModal(true); break;
     case 'focusT': GSM.dispatch('TOGGLE_FOCUS'); renderTeacher(); break;
     case 'view': GSM.dispatch('SET_VIEW', { view: +el.dataset.v }); break;
     case 'reset': if (confirm('저장된 진행을 지우고 처음부터 다시 시작할까요?')) GSM.reset(); break;
@@ -537,7 +562,7 @@ document.addEventListener('click', function (ev) {
 });
 $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
 $('aiBtn').addEventListener('click', function () { GSM.dispatch('TOGGLE_AI'); });
-$('eraBtn').addEventListener('click', function () { if (S.ended) return; if (confirm('즉시 다음 시대로 전환해 볼까요? (테스트용)')) GSM.dispatch('NEXT_ERA'); });
+$('eraBtn').addEventListener('click', function () { if (S.ended || S.view === 'teacher') return; openGate(); });
 $('bBag').addEventListener('click', openBag); $('bQuest').addEventListener('click', openQuests); $('bChron').addEventListener('click', openChron); $('bMap').addEventListener('click', openMap);
 $('bChat').addEventListener('click', function () { $('emotePop').hidden = !$('emotePop').hidden; });
 $('interact').addEventListener('click', doInteract);
@@ -549,7 +574,9 @@ UI.on('view', function () {
   updateHUD(); $('focus').hidden = !(S.focus && S.view !== 'teacher');
 });
 UI.on('focus', function () { $('focus').hidden = !(S.focus && S.view !== 'teacher'); });
-UI.on('era', function () { closeModal(true); if (S.view === 'teacher') renderTeacher(); else openEra(); updateHUD(); UI.toast('시대 전환! ' + ERAS[S.era - 1].name); });
+UI.on('era', function () { closeModal(true); if (S.view === 'teacher') renderTeacher(); else if (!human().jobChosen) openEra(); else { cam.x = human().x; cam.y = human().y; } updateHUD(); UI.toast('시대 이동! ' + ERAS[S.era - 1].name); });
+UI.on('door', function () { const p = human(), e = S.era; updateHUD(); if (S.view === 'teacher' || M.open) { UI.toast('🚪 시대의 문이 열렸어요!'); return; } showModal(card('🚪 시대의 문이 열렸어요!', ERAS[e - 1].short + ' 필수 항목을 모두 경험했어요', '<p class="lore">' + (e < 4 ? ERAS[e].short + '(' + ERAS[e].name + ')으로 갈 수 있어요. 더 알아보고 싶으면 이 시대에 머물러도 괜찮아요.' : '모든 시대를 지나왔어요! 여행을 마치고 엔딩을 볼 수 있어요.') + '</p><div class="row"><button class="btn" data-act="close">조금 더 있을래요</button><button class="btn pri" data-act="gate">시대의 문 열기</button></div>')); });
+UI.on('unlock', function (d) { const p = human(), it = unItems(d.era).filter(function (x) { return x.id === d.id; })[0]; if (S.view !== 'teacher' && it) { const pr = unProg(p, d.era); UI.toast('📖 ' + unName(d.era, it) + ' 경험!' + (it.req ? ' (필수 ' + pr.done + '/' + pr.total + ')' : ' (더 알아보기)')); } updateHUD(); });
 UI.on('crisis', function () { const p = human(); if (S.view !== 'teacher' && p.evDone && p.reward) { if (!M.mand) openCrisisWin(); } else UI.toast('🎉 친구들이 시대 위기 사건을 해결했어요!'); updateHUD(); });
 UI.on('coop', function () { const p = human(); if (S.view !== 'teacher' && p.coopWin && !M.mand) { const q = questById(p.coopWin); p.coopWin = null; showModal(card('🤝 협동 의뢰 성공!', null, '<p class="lore">' + q.win + '</p><div class="note">보상: 엽전 ' + q.r.coin + ' · ' + STATS[q.r.stat].n + ' +1</div><div class="row"><button class="btn pri" data-act="close">좋아요!</button></div>')); } else UI.toast('🤝 협동 의뢰 성공!'); updateHUD(); });
 UI.on('ending', function () { closeModal(true); if (S.view === 'teacher') renderTeacher(); openEnding(); });
@@ -638,7 +665,7 @@ UI.emit('view'); updateHUD();
 requestAnimationFrame(frame);
 if (window.BWJ && !window.__NO2D) { try { BWJ.init({ game: '동양사 연대기', ver: 'v0.1' }); } catch (e) { console.error(e); } }
 let bt = 0; const bi = setInterval(function () { bt++; if (measureBadge() || bt > 40) { if (bt > 40) clearInterval(bi); } measureBadge(); if (bt > 40) clearInterval(bi); }, 300);
-window.__DYC = { openMap: openMap, wpFuse: wpFuse, stickWrap: stickWrap, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
+window.__DYC = { UNLOCK: UNLOCK, unMark: unMark, unProg: unProg, unHas: unHas, eraGo: eraGo, openGate: openGate, openMap: openMap, wpFuse: wpFuse, stickWrap: stickWrap, stickGive: stickGive, stickName: stickName, FUZ: FUZ, GKIND: GKIND, GSM: GSM, UI: UI, startQuiz: startQuiz, QUIZ: QUIZ, clockText: clockText, clockInfo: clockInfo, FLD: { openRelic: openRelic, doInteract: doInteract, FD: FD, fieldBuild: fieldBuild, openMerchant: openMerchant, denSpawn: denSpawn }, ZEL: { zeldaGrass: zeldaGrass, zeldaBeacons: zeldaBeacons, zeldaBow: zeldaBow, zeldaJust: zeldaJust, barrelBoom: barrelBoom, ZB: ZB, beaconLight: beaconLight, zeldaMarks: zeldaMarks, BEACON_R: BEACON_R }, POCKET: POCKET, CBT: { DISH: DISH, dishOf: dishOf, cookKind: cookKind, cookIt: cookIt, eatDish: eatDish, WPN: WPN, WLV: WLV, WCOL: WCOL, wlOf: wlOf, wMax: wMax, wName: wName, wUpNeed: wUpNeed, wUpHave: wUpHave, wpUpgrade: wpUpgrade, foeTier: foeTier, wpOf: wpOf, wpPick: wpPick, wpWear: wpWear, wpRepair: wpRepair, wpRepairCost: wpRepairCost, FACS: FACS, pHpMax: pHpMax, CB: CB, cbOf: cbOf, cbAttack: cbAttack, cbRoll: cbRoll, cbGuard: cbGuard, FTYPE: FTYPE }, HOME: { homeEnter: homeEnter, homeScore: homeScore, HM: HM, HITEMS: HITEMS },  LIFE: { clockInfo: clockInfo, weatherOf: weatherOf, ANIMALS: ANIMALS, festList: festList, festToday: festToday, waterNear: waterNear, lifePOI: lifePOI, fishCast: fishCast, openFish: openFish, fogPct: fogPct }, S: S, GSM: GSM, UI: UI, NODEMAP: NODEMAP, NODES: NODES, T: T, nearNode: nearNode, update: update, human: human, M: M, QUESTS: QUESTS, QUIZ: QUIZ, isLand: isLand, findPath: findPath, walkable: walkable, terr: terr, blk: blk, GW: GW, GH: GH, WOBJ: WOBJ, TS: TS, expEra: expEra, nearPOI: nearPOI, ruinList: ruinList, npcState: npcState };
 
 // 탭을 닫거나 숨길 때도 저장(무기 내구도·목재·요리 보존)
 try { window.addEventListener('pagehide', function () { GSM.saveNow(); }); document.addEventListener('visibilitychange', function () { if (document.hidden) GSM.saveNow(); }); } catch (e) { }

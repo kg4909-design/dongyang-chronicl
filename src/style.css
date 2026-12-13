@@ -189,3 +189,9 @@ body.simmin #hudL{top:60px}
 #home .hit canvas.hi{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;flex:none}
 #home .hinfo2{display:flex;gap:4px;padding:4px}
 #home .hbar .btn{flex:none}
+
+/* 시대의 문 */
+.gate-r{display:flex;align-items:center;gap:8px;padding:5px 8px;margin:3px 0;border-radius:8px;background:rgba(138,90,43,.08);font-size:14px}.gate-r.ok{background:#dbecd2}
+.gate-r .gi{font-size:18px;flex:none}.gate-r .gn{flex:1;min-width:0}.gate-r .gs{flex:none}.chk{font-style:normal;font-size:11px;background:#f1e3b8;border-radius:6px;padding:1px 5px;margin-left:4px}
+.era-tb{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0}.era-tb th,.era-tb td{padding:4px 6px;border-bottom:1px solid rgba(138,90,43,.2);text-align:left}
+.eras button.ebtn{cursor:pointer}

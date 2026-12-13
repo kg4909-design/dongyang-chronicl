@@ -154,8 +154,9 @@ async def main():
         await pg.screenshot(path=SH+'18_focus.png')
         await pg.click('[data-view="teacher"]'); await pg.click('[data-act="focusT"]')
         # 시대 전환 1→2
-        await pg.click('[data-act="nexterA"]'); await pg.wait_for_timeout(200)
-        check(await pg.evaluate("()=>__DYC.S.era")==2, '교사 → 2시대 전환')
+        check(await pg.query_selector('[data-act="nexterA"]') is None and await pg.query_selector('[data-act="capset"]') is not None, '교사 화면: 시대 대신 넘기기 없음, 상한 설정 있음')
+        await pg.evaluate("()=>__DYC.GSM.dispatch('NEXT_ERA')"); await pg.wait_for_timeout(200)
+        check(await pg.evaluate("()=>__DYC.S.era")==2, '시대 이동(시험용 문 열기) → 2시대')
         stats_pre = await pg.evaluate("()=>__DYC.S.players[0].chron[0]")
         check(stats_pre and stats_pre['era']==1, '가문 연대기에 1시대 기록: %s'%(stats_pre and stats_pre['titles']))
         await pg.click('[data-view="0"]'); await pg.wait_for_timeout(300)
@@ -166,7 +167,7 @@ async def main():
         check(st2[0]==2, '2대손으로 계승')
         # 끝까지
         for _ in range(3):
-            await pg.click('[data-view="teacher"]'); await pg.click('[data-act="nexterA"]'); await pg.wait_for_timeout(200)
+            await pg.click('[data-view="teacher"]'); await pg.evaluate("()=>__DYC.GSM.dispatch('NEXT_ERA')"); await pg.wait_for_timeout(200)
             await pg.click('[data-view="0"]'); await pg.wait_for_timeout(200)
             if await pg.is_visible('#mc'):
                 j = await pg.query_selector('#mc [data-j]')
